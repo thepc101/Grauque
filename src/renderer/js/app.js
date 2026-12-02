@@ -1546,20 +1546,9 @@ class GrauqueApp {
       if (orbState) statusOrb = this.mountStatusOrb(orbSlot, orbState, statusOrb);
     };
 
-    // A moment of visible thinking — the orb gets its moment on every
-    // prompt, and the model's deeper reasoning gets time to land.
-    const MIN_THINKING_MS = 3000;
-    const thinkingHoldUntil = Date.now() + MIN_THINKING_MS;
-    let thinkingHoldReleased = false;
-    let thinkingHoldTimer = null;
+    // A moment of visible thinking — the orb runs while the model works,
+    // and the answer reveals the moment content arrives. No artificial delay.
     let finalized = false;
-
-    const releaseThinkingHold = () => {
-      if (thinkingHoldReleased || finalized) return;
-      thinkingHoldReleased = true;
-      setStatus('Responding', 'working');
-      scheduleRender();
-    };
 
     // High-performance streaming render scheduler to eliminate DOM thrashing and lag
     let renderPending = false;
@@ -1581,7 +1570,7 @@ class GrauqueApp {
         `;
       }
 
-      if (thinkingHoldReleased && pendingText) {
+      if (pendingText) {
         bodyEl.innerHTML = this.mdRenderer.render(pendingText) + '<span class="typing-cursor"></span>';
       } else {
         bodyEl.innerHTML = '<span class="typing-cursor"></span>';
@@ -1662,18 +1651,13 @@ class GrauqueApp {
         }
       },
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
+        if (fullText && statusEl && statusEl.textContent !== 'Responding') {
+          setStatus('Responding', 'working');
+        }
         assistantMsg.content = fullText;
         assistantMsg.reasoning = fullReasoning;
         pendingText = fullText;
         pendingReasoning = fullReasoning;
-        // Hold the thinking orb until its moment has passed, then reveal.
-        if (fullText && !thinkingHoldReleased && !thinkingHoldTimer && !finalized) {
-          const wait = Math.max(0, thinkingHoldUntil - Date.now());
-          thinkingHoldTimer = setTimeout(() => {
-            thinkingHoldTimer = null;
-            releaseThinkingHold();
-          }, wait);
-        }
         scheduleRender();
       },
       onMetrics: (metrics) => {
@@ -1688,11 +1672,6 @@ class GrauqueApp {
         const finalize = () => {
           if (finalized) return;
           finalized = true;
-          if (thinkingHoldTimer) {
-            clearTimeout(thinkingHoldTimer);
-            thinkingHoldTimer = null;
-          }
-          thinkingHoldReleased = true;
           renderPending = false;
           assistantMsg.content = fullText;
           assistantMsg.reasoning = fullReasoning;
@@ -1777,21 +1756,10 @@ class GrauqueApp {
           this.scrollToBottom();
         };
 
-        // A stopped request finalizes instantly; otherwise the orb
-        // keeps its moment even when the model answers fast.
-        if (finalMetrics && finalMetrics.stopped) {
-          finalize();
-          return;
-        }
-        const wait = Math.max(0, thinkingHoldUntil - Date.now());
-        setTimeout(finalize, wait);
+        finalize();
       },
       onError: (err) => {
         finalized = true;
-        if (thinkingHoldTimer) {
-          clearTimeout(thinkingHoldTimer);
-          thinkingHoldTimer = null;
-        }
         try { statusOrb?.destroy?.(); } catch (_) {}
         document.getElementById(`status-row-${assistantIndex}`)?.remove();
         const message = String(err.message || err);

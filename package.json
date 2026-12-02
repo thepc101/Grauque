@@ -1,7 +1,7 @@
 {
   "name": "grauque",
   "productName": "Grauque",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "A pristine Groq-powered assistant for macOS: skills, MCP tools, local web search, and instant study tools.",
   "main": "src/main/main.js",
   "scripts": {

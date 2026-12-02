@@ -88,7 +88,7 @@ class GroqClient {
     }
 
     const configuredTemperature = Number.parseFloat(settings.temperature);
-    const configuredMaxTokens = Number.parseInt(settings.maxTokens, 10) || 4096;
+    const configuredMaxTokens = Number.parseInt(settings.maxTokens, 10) || 2048;
     const latestUserMessage = [...recentMessages].reverse().find(message => message.role === 'user');
     const latestUserText = typeof latestUserMessage?.content === 'string' ? latestUserMessage.content : '';
     const isQuizReq = /\/quiz\b|\bquiz\b|\bknowledge check\b|\bpractice test\b|\bmultiple[- ]choice assessment\b|\btest me\b/i.test(latestUserText);
@@ -96,8 +96,11 @@ class GroqClient {
       latestUserText.match(/\b(?:create|generate|make|exactly)\s+(?:exactly\s+)?(\d{1,2})\b[^.!?\n]{0,40}\bquestions?\b/i);
     const requestedQuestionCount = Math.max(3, Math.min(12, Number.parseInt(questionCountMatch?.[1], 10) || 5));
     const quizTokenBudget = 900 + requestedQuestionCount * 520;
-    // Enough room for complete quizzes even when an image selects a vision model.
-    let maxTokens = Math.min(8192, Math.max(configuredMaxTokens, 1024, isQuizReq ? quizTokenBudget : 0));
+    // Strict cap for efficiency: answers stay short and fast. Quizzes keep
+    // a size-based budget so they always render complete.
+    const maxTokens = isQuizReq
+      ? Math.min(8192, Math.max(configuredMaxTokens, quizTokenBudget))
+      : Math.min(configuredMaxTokens, 2048);
     const temperature = isQuizReq
       ? Math.min(Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7, 0.3)
       : (Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7);
@@ -176,12 +179,11 @@ class GroqClient {
       finalMetrics: null
     };
 
-    // Deep effort burns output budget on thinking — give it room to answer.
-    const reasoningEffort = { 'openai/gpt-oss-120b': 'high', 'openai/gpt-oss-20b': 'medium' };
+    // Deep effort burns output budget on thinking — keep it light for
+    // fast, efficient answers. The starvation fallback below still guards
+    // the rare case where even brief reasoning eats a small budget.
+    const reasoningEffort = { 'openai/gpt-oss-120b': 'low', 'openai/gpt-oss-20b': 'low' };
     const effort = reasoningEffort[model] || null;
-    if (effort === 'high') {
-      maxTokens = Math.max(maxTokens, 8192);
-    }
 
     await this.streamRound({
       apiKey,
@@ -398,12 +400,13 @@ class GroqClient {
 
       // Deep reasoning can burn the whole output budget before a single word
       // of the answer — the stream ends "length" with nothing to show. Retry
-      // once at a lighter effort so the question still gets answered.
+      // once at a lighter effort with room to actually answer.
       const starved = finishReason === 'length' && !stats.fullText.trim();
       if (starved && effort && !effortFellBack && this.activeController === controller) {
         const nextEffort = effort === 'high' ? 'medium' : 'low';
         return this.streamRound({
-          apiKey, model, temperature, maxTokens,
+          apiKey, model, temperature,
+          maxTokens: Math.max(maxTokens, 2048),
           payloadMessages, payloadTools, toolMap,
           onToolCall, onChunk, onMetrics, onDone, onError,
           stats,
