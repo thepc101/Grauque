@@ -1,6 +1,6 @@
 ---
 name: Quiz
-triggers: quiz|quiz me|test me|knowledge check|practice test|practice questions|assessment
+triggers: quiz|quiz me|test me|knowledge check|practice test|practice questions|practice quiz|pop quiz|assessment
 description: Build interactive multiple-choice quizzes on any topic or attached document.
 ---
 

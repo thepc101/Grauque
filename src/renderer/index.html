@@ -12,15 +12,36 @@
   <div class="app-container">
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
-      <div class="sidebar-header">
-        <div class="brand-title-row">
-          <svg data-orb="idle" data-orb-size="14" aria-label="Grauque"></svg>
-          <span class="brand-name">Grauque</span>
-        </div>
-        <button class="collapse-sidebar-btn" id="btn-collapse-sidebar" title="Hide sidebar (⌘B)">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <div class="sidebar-controls">
+        <button class="sidebar-control-btn" id="btn-toggle-sidebar" title="Toggle sidebar (⌘B)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
             <line x1="9" y1="3" x2="9" y2="21"></line>
+          </svg>
+        </button>
+        <button class="sidebar-control-btn" id="btn-nav-back" title="Previous chat">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 19-7-7 7-7"></path>
+            <path d="M19 12H5"></path>
+          </svg>
+        </button>
+        <button class="sidebar-control-btn" id="btn-nav-fwd" title="Next chat">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"></path>
+            <path d="m12 5 7 7-7 7"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-brand">
+        <div class="brand-title-row">
+          <svg data-orb="idle" data-orb-size="20" aria-hidden="true"></svg>
+          <span class="brand-name">Grauque</span>
+        </div>
+        <button class="sidebar-brand-action" id="btn-focus-search" title="Search chats (⌘K)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
         </button>
       </div>
@@ -44,7 +65,26 @@
       <div class="sidebar-history" id="chat-history-list"></div>
 
       <div class="sidebar-footer">
-        <button class="settings-btn" id="btn-open-settings">
+        <button class="sidebar-row-btn" id="btn-open-memory" title="What Grauque remembers about you">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 8v4M12 16h.01"></path>
+          </svg>
+          <span id="memory-badge-count">Memory</span>
+        </button>
+        <button class="sidebar-row-btn" id="btn-export-chat" title="Export this conversation as Markdown">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v12"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <path d="M4 19h16"></path>
+          </svg>
+          <span>Export chat</span>
+        </button>
+        <button class="sidebar-row-btn" id="btn-open-settings">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
           <span>Settings</span>
         </button>
       </div>
@@ -52,47 +92,14 @@
 
     <!-- Main Content Area -->
     <main class="main-content">
-      <header class="top-bar">
-        <div class="top-bar-left">
-          <button class="sidebar-toggle-btn" id="btn-toggle-sidebar" title="Toggle sidebar (⌘B)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="9" y1="3" x2="9" y2="21"></line>
-            </svg>
-          </button>
-          <select class="model-select" id="bottom-model-select" title="Model">
-            <option value="openai/gpt-oss-120b" selected>Grauque Max</option>
-            <option value="qwen/qwen3.8-27b">Grauque Image</option>
-            <option value="openai/gpt-oss-20b">Grauque Medium</option>
-            <option value="allam-2-7b">Grauque Low</option>
-          </select>
-          <h2 class="chat-title-display" id="chat-title-display"></h2>
-        </div>
-
-        <div class="top-bar-right">
-          <button class="top-action-btn" id="btn-open-memory" title="What Grauque remembers about you">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"></circle>
-              <path d="M12 8v4M12 16h.01"></path>
-            </svg>
-            <span id="memory-badge-count" class="memory-count"></span>
-          </button>
-          <button class="top-action-btn" id="btn-export-chat" title="Export conversation as Markdown">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3v12"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <path d="M4 19h16"></path>
-            </svg>
-          </button>
-        </div>
-      </header>
+      <div class="titlebar-spacer"></div>
 
       <!-- Message Feed -->
       <section class="messages-container" id="messages-container">
         <!-- Empty State / Welcome -->
         <div class="welcome-screen" id="welcome-screen">
           <div class="welcome-orb">
-            <svg data-orb="idle" data-orb-size="22" aria-label="Grauque is ready"></svg>
+            <svg data-orb="idle" data-orb-size="30" aria-label="Grauque is ready"></svg>
           </div>
           <h1 class="welcome-title">How can I help?</h1>
         </div>
@@ -138,6 +145,12 @@
             </div>
 
             <div class="toolbar-right">
+              <select class="composer-model" id="bottom-model-select" title="Model">
+                <option value="openai/gpt-oss-120b" selected>Grauque Max</option>
+                <option value="qwen/qwen3.8-27b">Grauque Image</option>
+                <option value="openai/gpt-oss-20b">Grauque Medium</option>
+                <option value="allam-2-7b">Grauque Low</option>
+              </select>
               <span class="live-speed-label" id="live-speed-label"></span>
               <button class="mic-icon-btn" id="btn-mic-prompt" title="Dictate (Groq Whisper)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -170,6 +183,74 @@
         </div>
       </footer>
     </main>
+  </div>
+
+  <!-- Quiz setup popup — asks questions & difficulty before generating -->
+  <div class="modal-overlay" id="quiz-setup-modal">
+    <div class="modal-dialog quiz-setup-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">New quiz</h3>
+        <button class="modal-close-btn" id="btn-cancel-quiz-setup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="quiz-topic-input">Topic</label>
+          <input type="text" class="form-input" id="quiz-topic-input" placeholder="What should the quiz cover?" spellcheck="false" />
+          <div class="form-hint">Picked up from your conversation — edit it if you want something else.</div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label"><span>Questions</span></label>
+            <div class="stepper">
+              <button class="stepper-btn" id="quiz-count-minus" title="Fewer questions">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              </button>
+              <span class="stepper-value" id="quiz-count-value">10</span>
+              <button class="stepper-btn" id="quiz-count-plus" title="More questions">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              </button>
+            </div>
+            <div class="form-hint">Between 5 and 20.</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label"><span>Difficulty</span></label>
+            <div class="difficulty-segment">
+              <button type="button" data-value="Beginner">Easier</button>
+              <button type="button" data-value="Intermediate" class="selected">Standard</button>
+              <button type="button" data-value="Advanced">Harder</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="btn-cancel-quiz-setup">Cancel</button>
+        <button class="btn-primary" id="btn-start-quiz">Start quiz</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quiz side panel — opens beside the chat, minimizes to a grip -->
+  <div class="quiz-panel" id="quiz-panel" aria-hidden="true">
+    <div class="quiz-panel-grip" id="quiz-panel-grip" title="Open quiz">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m12 5 7 7-7 7"></path>
+      </svg>
+      <span class="grip-label">Quiz</span>
+    </div>
+    <div class="quiz-panel-header">
+      <span class="quiz-panel-title" id="quiz-panel-title">Quiz</span>
+      <button class="quiz-panel-btn" id="btn-minimize-quiz" title="Minimize">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m5 12 7-7 7 7"></path>
+        </svg>
+      </button>
+      <button class="quiz-panel-btn" id="btn-close-quiz" title="Close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div class="quiz-panel-body" id="quiz-panel-body"></div>
   </div>
 
   <!-- Settings Modal -->
@@ -232,21 +313,43 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="setting-mcp-json">MCP servers</label>
-          <textarea class="form-input" id="setting-mcp-json" rows="4" spellcheck="false" placeholder='[{"name": "filesystem", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"]}]'></textarea>
-          <div class="form-hint" id="mcp-status-desc">No servers configured.</div>
-          <div class="form-hint">
-            JSON array — local servers run a command, remote ones use a URL:<br>
-            <span class="mono-hint">{"name": "…", "command": "…", "args": ["…"], "env": {}}</span> or <span class="mono-hint">{"name": "…", "url": "https://…"}</span>.
-            Grauque can use their tools automatically while answering.
+          <label class="form-label">Tools</label>
+          <div class="form-hint">Give Grauque extra abilities — reading your files, fetching web pages, or anything built for MCP. It uses them automatically while answering.</div>
+
+          <div class="mcp-presets" id="mcp-presets">
+            <button type="button" class="mcp-preset" data-preset="files">
+              <span class="mcp-preset-name">My files</span>
+              <span class="mcp-preset-desc">Read files from your Documents folder</span>
+            </button>
+            <button type="button" class="mcp-preset" data-preset="web">
+              <span class="mcp-preset-name">Web pages</span>
+              <span class="mcp-preset-desc">Read the full text of any web page</span>
+            </button>
           </div>
+
+          <div class="mcp-server-list" id="mcp-server-list"></div>
+          <div class="form-hint" id="mcp-status-desc">No tools connected yet.</div>
+
+          <details class="mcp-add-details">
+            <summary>Add your own</summary>
+            <div class="mcp-add-form">
+              <input type="text" class="form-input" id="mcp-add-name" placeholder="Name — e.g. Weather" spellcheck="false" />
+              <div class="mcp-kind-row">
+                <button type="button" class="mcp-kind-btn selected" id="mcp-kind-local">An app on this Mac</button>
+                <button type="button" class="mcp-kind-btn" id="mcp-kind-web">A web address</button>
+              </div>
+              <input type="text" class="form-input" id="mcp-add-command" placeholder="Command — e.g. npx -y some-mcp-server" spellcheck="false" />
+              <input type="text" class="form-input" id="mcp-add-url" placeholder="https://example.com/mcp" spellcheck="false" style="display:none;" />
+              <button type="button" class="btn-secondary" id="mcp-add-confirm">Add tool</button>
+            </div>
+          </details>
         </div>
 
         <div class="form-group">
           <label class="form-label">Skills</label>
           <div class="skills-list" id="skills-list-container"></div>
           <div class="form-hint">
-            Drop <span class="mono-hint">.md</span> files into <span class="mono-hint">~/Library/Application Support/Grauque/skills/</span> to add your own. Skills describe how Grauque should handle a kind of request, and they're picked up automatically from what you type — no menus.
+            Drop <span class="mono-hint">.md</span> files into <span class="mono-hint">~/Library/Application Support/Grauque/skills/</span> to add your own — a template is waiting there for you. Skills tell Grauque how to handle a kind of request, and they're picked up automatically from what you type.
           </div>
         </div>
 

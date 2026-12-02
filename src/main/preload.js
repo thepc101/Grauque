@@ -45,5 +45,6 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   // System info & URL Opening
   openExternal: (url) => ipcRenderer.invoke('system:open-external', url),
   platform: process.platform,
-  arch: process.arch
+  arch: process.arch,
+  homeDir: process.env.HOME || ''
 });

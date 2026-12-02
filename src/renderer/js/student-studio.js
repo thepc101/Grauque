@@ -49,7 +49,7 @@ Please format the response in two parts:
   }
 
   getStudyGuidePrompt(topic, notes = '', attachedDocTitle = '') {
-    let p = `Generate a comprehensive NotebookLM-style Exam Study Guide and High-Yield Cram Sheet for: "${topic}".\n`;
+    let p = `Generate a comprehensive Exam Study Guide and High-Yield Cram Sheet for: "${topic}".\n`;
     if (attachedDocTitle) {
       p += `\nGround this guide directly on the attached source document: "${attachedDocTitle}".\n`;
     }
@@ -250,17 +250,10 @@ Please include:
     wrap.innerHTML = `
       <div class="deck-header">
         <div class="deck-title-row">
-          <span class="deck-badge">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-            </svg>
-            Interactive Flashcard Deck
-          </span>
           <span class="deck-title-text">${this.escape(deckData.title || 'Flashcards')}</span>
+          <span class="deck-counter" id="${deckId}-counter">1 / ${cards.length}</span>
         </div>
         <div class="deck-header-actions">
-          <span class="deck-counter" id="${deckId}-counter">Card 1 / ${cards.length}</span>
           <button class="deck-tool-btn" id="${deckId}-btn-shuffle" title="Shuffle deck cards">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="16 3 21 3 21 8"></polyline>
@@ -271,13 +264,13 @@ Please include:
             </svg>
             <span>Shuffle</span>
           </button>
-          <button class="deck-tool-btn" id="${deckId}-btn-anki" title="Export Deck to Anki format (.txt)">
+          <button class="deck-tool-btn" id="${deckId}-btn-anki" title="Export deck to Anki (.txt)">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            <span>Export Anki</span>
+            <span>Anki</span>
           </button>
         </div>
       </div>
@@ -415,7 +408,7 @@ Please include:
       if (textFront) textFront.textContent = card.front;
       if (textBack) textBack.textContent = card.back;
       if (catFront) catFront.textContent = card.category || 'High-Yield';
-      if (counter) counter.textContent = `Card ${state.currentIndex + 1} / ${state.cards.length}`;
+      if (counter) counter.textContent = `${state.currentIndex + 1} / ${state.cards.length}`;
       if (progress) progress.style.width = `${((state.currentIndex + 1) / state.cards.length) * 100}%`;
 
       const statMastered = document.getElementById(`${deckId}-stat-mastered`);
@@ -498,7 +491,7 @@ Please include:
     URL.revokeObjectURL(url);
   }
 
-  // --- NotebookLM Audio Overview Deep Dive Widget ---
+  // --- Audio Overview widget ---
   createAudioOverviewWidget(title, summaryScript, widgetId) {
     const audioId = widgetId || ('audio_' + Math.random().toString(36).substring(2, 9));
     const container = document.createElement('div');
@@ -517,7 +510,7 @@ Please include:
             </svg>
           </div>
           <div class="audio-title-meta">
-            <span class="audio-badge">NotebookLM Audio Overview</span>
+            <span class="audio-badge">Audio Overview</span>
             <h4 class="audio-main-title">${this.escape(title || 'Study Deep Dive Briefing')}</h4>
           </div>
         </div>
@@ -540,7 +533,7 @@ Please include:
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" id="${audioId}-play-icon">
               <polygon points="5 3 19 12 5 21 5 3"></polygon>
             </svg>
-            <span id="${audioId}-play-label">Play Deep Dive</span>
+            <span id="${audioId}-play-label">Play audio</span>
           </button>
 
           <button class="audio-stop-btn" id="${audioId}-stop" title="Stop Audio">
@@ -557,7 +550,7 @@ Please include:
         </div>
 
         <details class="audio-transcript-details">
-          <summary>Show Audio Overview Transcript</summary>
+          <summary>Show transcript</summary>
           <div class="audio-transcript-text">${this.escape(summaryScript)}</div>
         </details>
       </div>

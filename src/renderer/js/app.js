@@ -5,6 +5,8 @@ class GrauqueApp {
     this.settings = {};
     this.isGenerating = false;
     this.continueResponseTarget = null;
+    this.quizPromptComposed = false;
+    this.quizQuestionCount = 10;
     this.currentAttachedImage = null; // base64 data url
     this.searchFilterQuery = '';
     this.activeSpeakingIndex = null;
@@ -28,20 +30,16 @@ class GrauqueApp {
   initElements() {
     // Sidebar
     this.sidebar = document.getElementById('sidebar');
-    this.btnCollapseSidebar = document.getElementById('btn-collapse-sidebar');
     this.btnToggleSidebar = document.getElementById('btn-toggle-sidebar');
+    this.btnNavBack = document.getElementById('btn-nav-back');
+    this.btnNavFwd = document.getElementById('btn-nav-fwd');
+    this.btnFocusSearch = document.getElementById('btn-focus-search');
     this.btnNewChat = document.getElementById('btn-new-chat');
     this.sidebarSearchInput = document.getElementById('sidebar-search-input');
     this.btnClearSearch = document.getElementById('btn-clear-search');
     this.chatHistoryList = document.getElementById('chat-history-list');
     this.btnOpenSettings = document.getElementById('btn-open-settings');
-
-    // Main
-    this.chatTitleDisplay = document.getElementById('chat-title-display');
-    this.bottomModelSelect = document.getElementById('bottom-model-select');
     this.btnExportChat = document.getElementById('btn-export-chat');
-    this.messagesContainer = document.getElementById('messages-container');
-    this.welcomeScreen = document.getElementById('welcome-screen');
 
     // Composer
     this.inputBoxCard = document.getElementById('input-box-card');
@@ -53,6 +51,27 @@ class GrauqueApp {
     // Combined attachment input (image or PDF)
     this.btnAttachFile = document.getElementById('btn-attach-file');
     this.unifiedFileInput = document.getElementById('unified-file-input');
+
+    // Model
+    this.bottomModelSelect = document.getElementById('bottom-model-select');
+    this.messagesContainer = document.getElementById('messages-container');
+    this.welcomeScreen = document.getElementById('welcome-screen');
+
+    // Quiz setup popup + side panel
+    this.quizSetupModal = document.getElementById('quiz-setup-modal');
+    this.quizTopicInput = document.getElementById('quiz-topic-input');
+    this.quizCountValue = document.getElementById('quiz-count-value');
+    this.quizCountMinus = document.getElementById('quiz-count-minus');
+    this.quizCountPlus = document.getElementById('quiz-count-plus');
+    this.btnCancelQuizSetup = document.getElementById('btn-cancel-quiz-setup');
+    this.btnStartQuiz = document.getElementById('btn-start-quiz');
+    this.quizPanel = document.getElementById('quiz-panel');
+    this.quizPanelTitle = document.getElementById('quiz-panel-title');
+    this.quizPanelBody = document.getElementById('quiz-panel-body');
+    this.quizPanelGrip = document.getElementById('quiz-panel-grip');
+    this.btnMinimizeQuiz = document.getElementById('btn-minimize-quiz');
+    this.btnCloseQuiz = document.getElementById('btn-close-quiz');
+    this.quizQuestionCount = 10;
 
     // PDF attachment state
     this.pdfPreviewStrip = document.getElementById('pdf-preview-strip');
@@ -92,8 +111,15 @@ class GrauqueApp {
     this.settingEnableOptSpace = document.getElementById('setting-enable-opt-space');
     this.btnRequestAx = document.getElementById('btn-request-ax');
     this.axStatusDesc = document.getElementById('ax-status-desc');
-    this.settingMcpJson = document.getElementById('setting-mcp-json');
+    this.mcpPresets = document.getElementById('mcp-presets');
+    this.mcpServerList = document.getElementById('mcp-server-list');
     this.mcpStatusDesc = document.getElementById('mcp-status-desc');
+    this.mcpAddName = document.getElementById('mcp-add-name');
+    this.mcpAddCommand = document.getElementById('mcp-add-command');
+    this.mcpAddUrl = document.getElementById('mcp-add-url');
+    this.mcpKindLocal = document.getElementById('mcp-kind-local');
+    this.mcpKindWeb = document.getElementById('mcp-kind-web');
+    this.mcpAddConfirm = document.getElementById('mcp-add-confirm');
     this.skillsListContainer = document.getElementById('skills-list-container');
 
     // Memory modal
@@ -207,11 +233,18 @@ class GrauqueApp {
 
   bindEvents() {
     // Sidebar
-    this.btnCollapseSidebar?.addEventListener('click', () => {
-      this.sidebar.classList.toggle('collapsed');
-    });
     this.btnToggleSidebar?.addEventListener('click', () => {
       this.sidebar.classList.toggle('collapsed');
+    });
+
+    this.btnNavBack?.addEventListener('click', () => this.navigateChat(-1));
+    this.btnNavFwd?.addEventListener('click', () => this.navigateChat(1));
+
+    this.btnFocusSearch?.addEventListener('click', () => {
+      if (this.sidebar.classList.contains('collapsed')) {
+        this.sidebar.classList.remove('collapsed');
+      }
+      this.sidebarSearchInput?.focus();
     });
 
     // New chat
@@ -417,6 +450,54 @@ class GrauqueApp {
 
     // Export chat
     this.btnExportChat?.addEventListener('click', () => this.exportCurrentChat());
+
+    // Tools (MCP) — one-click presets, a simple add form, easy removal
+    this.mcpPresets?.addEventListener('click', (e) => {
+      const preset = e.target.closest('.mcp-preset');
+      if (!preset) return;
+      const kind = preset.getAttribute('data-preset');
+      const home = (window.grauqueApi && window.grauqueApi.homeDir) || '';
+      const entry = kind === 'files'
+        ? { name: 'My files', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', home ? `${home}/Documents` : '~/Documents'] }
+        : { name: 'Web pages', command: 'npx', args: ['-y', '@modelcontextprotocol/server-fetch'] };
+      this.addMcpServer(entry);
+    });
+
+    this.mcpKindLocal?.addEventListener('click', () => this.setMcpKind('local'));
+    this.mcpKindWeb?.addEventListener('click', () => this.setMcpKind('web'));
+    this.mcpAddConfirm?.addEventListener('click', () => this.addOwnMcpServer());
+
+    this.mcpServerList?.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('.mcp-remove-btn');
+      if (!removeBtn) return;
+      this.removeMcpServer(removeBtn.getAttribute('data-name'));
+    });
+
+    // Quiz setup popup — questions and difficulty before it runs
+    this.quizCountMinus?.addEventListener('click', () => this.stepQuizCount(-1));
+    this.quizCountPlus?.addEventListener('click', () => this.stepQuizCount(1));
+    this.btnCancelQuizSetup?.addEventListener('click', () => this.closeQuizSetup());
+    this.btnStartQuiz?.addEventListener('click', () => this.startQuizFromSetup());
+    this.quizSetupModal?.addEventListener('click', (e) => {
+      if (e.target === this.quizSetupModal) this.closeQuizSetup();
+    });
+
+    // Difficulty segmented control
+    document.querySelectorAll('.difficulty-segment button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.difficulty-segment button').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+    });
+
+    // Quiz side panel — minimize to a grip, expand, close
+    this.btnMinimizeQuiz?.addEventListener('click', () => {
+      this.quizPanel?.classList.add('minimized');
+    });
+    this.btnCloseQuiz?.addEventListener('click', () => this.closeQuizPanel());
+    this.quizPanelGrip?.addEventListener('click', () => {
+      this.quizPanel?.classList.remove('minimized');
+    });
 
     // Memory modal
     this.btnOpenMemory?.addEventListener('click', () => this.openMemoryModal());
@@ -755,9 +836,39 @@ class GrauqueApp {
     if (!chat) return;
 
     this.clearAttachedPdf();
-    this.chatTitleDisplay.textContent = chat.title || 'New Conversation';
     this.renderMessages(chat.messages);
     this.renderHistoryList();
+    this.updateNavButtons();
+  }
+
+  // Step through conversations with the sidebar arrows.
+  sortedConversations() {
+    return [...this.conversations].sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) {
+        return a.pinned ? -1 : 1;
+      }
+      return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+    });
+  }
+
+  navigateChat(direction) {
+    const sorted = this.sortedConversations();
+    if (sorted.length === 0) return;
+    const currentIndex = sorted.findIndex(chat => chat.id === this.activeConversationId);
+    const nextIndex = currentIndex + direction;
+    if (currentIndex === -1 || nextIndex < 0 || nextIndex >= sorted.length) return;
+    this.setActiveConversation(sorted[nextIndex].id);
+  }
+
+  updateNavButtons() {
+    const sorted = this.sortedConversations();
+    const currentIndex = sorted.findIndex(chat => chat.id === this.activeConversationId);
+    if (this.btnNavBack) {
+      this.btnNavBack.disabled = currentIndex <= 0;
+    }
+    if (this.btnNavFwd) {
+      this.btnNavFwd.disabled = currentIndex === -1 || currentIndex >= sorted.length - 1;
+    }
   }
 
   deleteConversation(id, event) {
@@ -878,9 +989,6 @@ class GrauqueApp {
       chat.title = val || oldTitle;
       chat.updatedAt = Date.now();
       this.saveConversations();
-      if (this.activeConversationId === chat.id) {
-        this.chatTitleDisplay.textContent = chat.title;
-      }
       this.renderHistoryList();
     };
 
@@ -1020,12 +1128,11 @@ class GrauqueApp {
 
       this.wireAssistantActionButtons(row, idx, msg);
 
-      // Check for structured quiz data
+      // A quiz lives in the side panel; chat keeps a quiet launcher for it.
       const quizData = this.quizManager.extractQuizData(msg.content);
       if (quizData) {
         const bodyEl = row.querySelector(`#body-${idx}`);
-        const interactiveQuiz = this.quizManager.renderInteractiveQuiz(quizData, `quiz-widget-${idx}`);
-        bodyEl.appendChild(interactiveQuiz);
+        this.renderQuizLauncher(bodyEl, quizData, `open-quiz-${idx}`);
       }
 
       // Check for structured flashcard deck
@@ -1036,11 +1143,11 @@ class GrauqueApp {
         if (flashcardWidget) bodyEl.appendChild(flashcardWidget);
       }
 
-      // Check for NotebookLM Audio Overview
+      // Check for an audio overview
       const isAudioOverview = (msg.content || '').includes('Audio Overview') || (msg.content || '').includes('Deep Dive');
       if (isAudioOverview) {
         const bodyEl = row.querySelector(`#body-${idx}`);
-        const audioWidget = this.studentStudio.createAudioOverviewWidget('NotebookLM Audio Overview', msg.content, `audio-widget-${idx}`);
+        const audioWidget = this.studentStudio.createAudioOverviewWidget('Audio Overview', msg.content, `audio-widget-${idx}`);
         if (audioWidget && bodyEl) bodyEl.prepend(audioWidget);
       }
     }
@@ -1267,6 +1374,13 @@ class GrauqueApp {
 
     if ((!text && !attachedImage && !attachedPdf) || this.isGenerating) return;
 
+    // A quiz request opens the setup popup — questions and difficulty first.
+    if (!this.quizPromptComposed && text && !attachedImage && !attachedPdf && this.isQuizRequest(text)) {
+      this.openQuizSetup(this.extractQuizTopic(text));
+      return;
+    }
+    this.quizPromptComposed = false;
+
     const apiKey = (this.settings.apiKey || '').trim();
     if (!apiKey) {
       this.continueResponseTarget = null;
@@ -1292,7 +1406,6 @@ class GrauqueApp {
       if (!titleSource && attachedImage) titleSource = 'Image Analysis';
       titleSource = titleSource || 'New Conversation';
       chat.title = titleSource.length > 36 ? titleSource.substring(0, 36) + '...' : titleSource;
-      this.chatTitleDisplay.textContent = chat.title;
       this.renderHistoryList();
     }
 
@@ -1558,8 +1671,8 @@ class GrauqueApp {
 
         const quizData = this.quizManager.extractQuizData(fullText);
         if (quizData) {
-          const interactiveQuiz = this.quizManager.renderInteractiveQuiz(quizData, `quiz-widget-${assistantIndex}`);
-          bodyEl.appendChild(interactiveQuiz);
+          this.renderQuizLauncher(bodyEl, quizData, `open-quiz-${assistantIndex}`);
+          this.openQuizPanel(quizData);
         }
 
         const flashcardData = this.studentStudio.extractFlashcardData(fullText);
@@ -1775,6 +1888,99 @@ class GrauqueApp {
     this.memoryModal?.classList.remove('open');
   }
 
+  // --- Quiz setup popup + side panel --------------------------------------
+
+  isQuizRequest(text) {
+    return /\b(?:quiz|test)\s+me\b/i.test(text) ||
+      /^(?:please\s+)?(?:can\s+you\s+|could\s+you\s+)?(?:make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?quiz\b/i.test(text);
+  }
+
+  extractQuizTopic(text) {
+    let topic = String(text || '').trim();
+    topic = topic.replace(/^(?:please\s+)?(?:can\s+you\s+|could\s+you\s+)?(?:quiz|test)\s+me\s+(?:on\s+|about\s+|for\s+)?/i, '');
+    topic = topic.replace(/^(?:make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?quiz\s+(?:on\s+|about\s+|for\s+)?/i, '');
+    topic = topic.replace(/[.!?]+$/, '').trim();
+    if (topic.length >= 3) return topic;
+
+    // No topic given — use what this conversation is about.
+    const chat = this.conversations.find(c => c.id === this.activeConversationId);
+    if (chat && chat.title && chat.title !== 'New Conversation') return chat.title;
+    return '';
+  }
+
+  openQuizSetup(topic) {
+    if (!this.quizSetupModal) return;
+    if (this.quizTopicInput) this.quizTopicInput.value = topic || '';
+    this.quizQuestionCount = 10;
+    this.updateQuizCountValue();
+    const standard = document.querySelector('.difficulty-segment button[data-value="Intermediate"]');
+    document.querySelectorAll('.difficulty-segment button').forEach(b => b.classList.remove('selected'));
+    (standard || document.querySelector('.difficulty-segment button'))?.classList.add('selected');
+    this.quizSetupModal.classList.add('open');
+    setTimeout(() => this.quizTopicInput?.focus(), 40);
+  }
+
+  closeQuizSetup() {
+    this.quizSetupModal?.classList.remove('open');
+  }
+
+  stepQuizCount(delta) {
+    this.quizQuestionCount = Math.max(5, Math.min(20, this.quizQuestionCount + delta));
+    this.updateQuizCountValue();
+  }
+
+  updateQuizCountValue() {
+    if (this.quizCountValue) this.quizCountValue.textContent = this.quizQuestionCount;
+  }
+
+  startQuizFromSetup() {
+    const topic = (this.quizTopicInput?.value || '').trim();
+    if (!topic) {
+      this.quizTopicInput?.focus();
+      return;
+    }
+    const difficultyBtn = document.querySelector('.difficulty-segment button.selected');
+    const difficulty = difficultyBtn?.getAttribute('data-value') || 'Intermediate';
+    this.closeQuizSetup();
+
+    this.quizPromptComposed = true;
+    this.chatInput.value = `Quiz me on ${topic}. ${this.quizQuestionCount} questions, ${difficulty} difficulty.`;
+    this.handleSend();
+  }
+
+  openQuizPanel(quizData) {
+    if (!quizData || !this.quizPanel || !this.quizPanelBody) return;
+    if (this.quizPanelTitle) {
+      this.quizPanelTitle.textContent = quizData.title || 'Quiz';
+    }
+    this.quizPanelBody.replaceChildren();
+    this.quizPanelBody.appendChild(this.quizManager.renderInteractiveQuiz(quizData, 'quiz-panel-widget'));
+    this.quizPanel.classList.add('open');
+    this.quizPanel.classList.remove('minimized');
+    this.quizPanel.setAttribute('aria-hidden', 'false');
+  }
+
+  closeQuizPanel() {
+    if (!this.quizPanel) return;
+    this.quizPanel.classList.remove('open', 'minimized');
+    this.quizPanel.setAttribute('aria-hidden', 'true');
+  }
+
+  // In chat, a quiz becomes a quiet line with an open button; the quiz itself
+  // lives in the side panel so the conversation stays readable.
+  renderQuizLauncher(bodyEl, quizData, launcherId) {
+    if (!bodyEl || !quizData) return;
+    const count = quizData.questions.length;
+    const launcher = document.createElement('div');
+    launcher.className = 'quiz-inline-launcher';
+    launcher.innerHTML = `
+      <span class="quiz-launcher-text">Quiz on ${this.escapeHtml(quizData.title || 'this topic')} — ${count} question${count === 1 ? '' : 's'} ready.</span>
+      <button class="quiz-launcher-btn" id="${launcherId}">Open</button>
+    `;
+    bodyEl.replaceChildren(launcher);
+    launcher.querySelector(`#${launcherId}`)?.addEventListener('click', () => this.openQuizPanel(quizData));
+  }
+
   async handleAddManualMemory() {
     const text = this.inputNewMemory?.value.trim();
     if (!text) return;
@@ -1798,12 +2004,13 @@ class GrauqueApp {
     this.settingEnableDoubleOpt.checked = this.settings.enableDoubleOption !== false;
     this.settingEnableOptSpace.checked = this.settings.enableOptionSpace !== false;
 
-    if (this.settingMcpJson) {
-      this.settingMcpJson.value = JSON.stringify(this.settings.mcpServers || [], null, 2);
+    if (!Array.isArray(this.settings.mcpServers)) {
+      this.settings.mcpServers = [];
     }
 
     this.apiTestBadge.textContent = '';
     this.refreshAccessibilityStatus();
+    this.renderMcpServerList();
     this.refreshMcpStatus();
     this.refreshSkillsList();
     this.settingsModal.classList.add('open');
@@ -1905,21 +2112,8 @@ class GrauqueApp {
     this.settings.enableOptionSpace = this.settingEnableOptSpace.checked;
     this.settings.theme = 'dark';
 
-    // MCP servers are edited as JSON — validate before saving.
-    if (this.settingMcpJson) {
-      const raw = this.settingMcpJson.value.trim();
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (!Array.isArray(parsed)) throw new Error('expected an array');
-          this.settings.mcpServers = parsed;
-        } catch (e) {
-          this.showToast('MCP config isn’t valid JSON — not saved.');
-          return;
-        }
-      } else {
-        this.settings.mcpServers = [];
-      }
+    if (!Array.isArray(this.settings.mcpServers)) {
+      this.settings.mcpServers = [];
     }
 
     if (window.grauqueApi) {
@@ -1929,6 +2123,103 @@ class GrauqueApp {
     this.applySettingsToUI();
     this.closeSettings();
     this.refreshMcpStatus();
+  }
+
+  // --- Tools (MCP) — kept simple ------------------------------------------
+
+  setMcpKind(kind) {
+    const localSelected = kind === 'local';
+    this.mcpKindLocal?.classList.toggle('selected', localSelected);
+    this.mcpKindWeb?.classList.toggle('selected', !localSelected);
+    if (this.mcpAddCommand) this.mcpAddCommand.style.display = localSelected ? '' : 'none';
+    if (this.mcpAddUrl) this.mcpAddUrl.style.display = localSelected ? 'none' : '';
+  }
+
+  renderMcpServerList() {
+    if (!this.mcpServerList) return;
+    const servers = Array.isArray(this.settings.mcpServers) ? this.settings.mcpServers : [];
+    this.mcpServerList.replaceChildren();
+
+    if (servers.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'form-hint';
+      empty.textContent = 'No tools added yet. Tap a preset above to start.';
+      this.mcpServerList.appendChild(empty);
+      return;
+    }
+
+    servers.forEach(server => {
+      const row = document.createElement('div');
+      row.className = 'mcp-server-row';
+      const kind = server.url ? 'Online' : 'On this Mac';
+      row.innerHTML = `
+        <span class="mcp-server-name">${this.escapeHtml(server.name || 'Untitled tool')}</span>
+        <span class="mcp-server-kind">${kind}</span>
+        <button class="mcp-remove-btn" data-name="${this.escapeHtml(server.name || '')}" title="Remove">&times;</button>
+      `;
+      this.mcpServerList.appendChild(row);
+    });
+  }
+
+  async addMcpServer(entry) {
+    if (!entry || !entry.name) return;
+    if (!Array.isArray(this.settings.mcpServers)) {
+      this.settings.mcpServers = [];
+    }
+    if (this.settings.mcpServers.some(s => s.name === entry.name)) {
+      this.showToast(`"${entry.name}" is already connected.`);
+      return;
+    }
+    this.settings.mcpServers.push(entry);
+    this.saveMcpLive();
+    this.renderMcpServerList();
+    this.refreshMcpStatus();
+    this.showToast(`Added ${entry.name}`);
+  }
+
+  async addOwnMcpServer() {
+    const name = (this.mcpAddName?.value || '').trim();
+    if (!name) {
+      this.mcpAddName?.focus();
+      return;
+    }
+    const isWeb = this.mcpKindWeb?.classList.contains('selected');
+    const entry = { name };
+    if (isWeb) {
+      const url = (this.mcpAddUrl?.value || '').trim();
+      if (!/^https?:\/\//i.test(url)) {
+        this.showToast('Enter the full web address (starting with https://).');
+        return;
+      }
+      entry.url = url;
+    } else {
+      const raw = (this.mcpAddCommand?.value || '').trim();
+      if (!raw) {
+        this.mcpAddCommand?.focus();
+        return;
+      }
+      const parts = raw.split(/\s+/);
+      entry.command = parts[0];
+      entry.args = parts.slice(1);
+    }
+    await this.addMcpServer(entry);
+    if (this.mcpAddName) this.mcpAddName.value = '';
+    if (this.mcpAddCommand) this.mcpAddCommand.value = '';
+    if (this.mcpAddUrl) this.mcpAddUrl.value = '';
+  }
+
+  async removeMcpServer(name) {
+    if (!Array.isArray(this.settings.mcpServers)) return;
+    this.settings.mcpServers = this.settings.mcpServers.filter(s => s.name !== name);
+    this.saveMcpLive();
+    this.renderMcpServerList();
+    this.refreshMcpStatus();
+  }
+
+  async saveMcpLive() {
+    if (window.grauqueApi) {
+      await window.grauqueApi.saveSettings(this.settings);
+    }
   }
 
   async refreshMcpStatus() {

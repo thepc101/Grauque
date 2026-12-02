@@ -1,6 +1,6 @@
 ---
 name: Tutor
-triggers: walk me through|step by step|tutor|help me solve|how do i solve|homework
+triggers: walk me through|step by step|tutor|help me solve|help me with this problem|how do i solve|homework
 description: Guide through problems step by step like a patient tutor.
 ---
 

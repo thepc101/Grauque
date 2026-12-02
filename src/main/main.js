@@ -208,6 +208,33 @@ app.whenReady().then(() => {
   // Start any configured MCP servers.
   mcpManager.applyConfig(loadSettings().mcpServers);
 
+  // Make sure the skills folder exists and has a template waiting,
+  // so anyone can write their own skill.
+  try {
+    const skillsDir = path.join(app.getPath('userData'), 'skills');
+    fs.mkdirSync(skillsDir, { recursive: true });
+    const templatePath = path.join(skillsDir, 'My skill — copy me.md');
+    if (!fs.existsSync(templatePath)) {
+      fs.writeFileSync(templatePath, `---
+name: My skill
+triggers: do this thing|handle these requests
+description: What this skill helps with, in plain words.
+---
+
+How Grauque should handle these requests:
+
+- First rule.
+- Second rule.
+
+Write instructions here, in plain language. Grauque follows them
+whenever what you type matches the triggers above.
+Rename this file, change the header, and it becomes a real skill.
+`);
+    }
+  } catch (err) {
+    console.warn('[Grauque] Could not prepare skills folder:', err.message);
+  }
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createMainWindow();

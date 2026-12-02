@@ -122,14 +122,14 @@ Where:
         },
         {
           role: 'user',
-          content: 'Now build an interactive 3D flashcard study deck with Leitner spaced repetition, plus a NotebookLM spoken audio overview deep dive.',
+          content: 'Now build an interactive 3D flashcard study deck with Leitner spaced repetition, plus a spoken audio overview.',
           timestamp: Date.now() - 3600000
         },
         {
           role: 'assistant',
           model: 'Grauque Max',
-          reasoning: 'Structuring 3 high-yield flashcards with front/back cues, category badges, and keyboard shortcuts. Compiling a NotebookLM-style 2-minute spoken study briefing on chemiosmosis and ATP synthase rotor dynamics.',
-          content: `### NotebookLM Audio Overview: Cellular Respiration Deep Dive
+          reasoning: 'Structuring 3 high-yield flashcards with front/back cues, category badges, and keyboard shortcuts. Compiling a spoken study briefing on chemiosmosis and ATP synthase rotor dynamics.',
+          content: `### Audio Overview: Cellular Respiration
 Welcome to your 2-minute high-yield exam briefing on Cellular Respiration. Today we break down chemiosmosis, how Complex I through IV pump protons to create the proton motive force, and the rotational mechanics of ATP synthase.
 
 \`\`\`flashcard-json
@@ -249,7 +249,7 @@ Welcome to your 2-minute high-yield exam briefing on Cellular Respiration. Today
   fs.writeFileSync(path.join(outputDir, 'grauque-main.png'), imgMain.toPNG());
   console.log('[Capture] Saved grauque-main.png (' + imgMain.getSize().width + 'x' + imgMain.getSize().height + ')');
 
-  // Scroll to show Flashcards & NotebookLM Audio Overview
+  // Scroll to show flashcards and the audio overview
   await win.webContents.executeJavaScript(`
     const audioCard = document.querySelector('.notebooklm-audio-widget');
     if (audioCard) {

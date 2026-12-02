@@ -251,19 +251,12 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
     header.className = 'quiz-header';
     header.innerHTML = `
       <div class="quiz-title-row">
-        <span class="quiz-badge">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:4px;">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          </svg>
-          Active Recall Assessment
-        </span>
-        <span class="quiz-difficulty">${this.escapeHtml(quizData.difficulty || 'Comprehensive')}</span>
+        <h3 class="quiz-main-title">${this.escapeHtml(quizData.title || 'Knowledge Assessment')}</h3>
+        <span class="quiz-difficulty">${this.escapeHtml(quizData.difficulty || '')}</span>
       </div>
-      <h3 class="quiz-main-title">${this.escapeHtml(quizData.title || 'Knowledge Assessment')}</h3>
       <div class="quiz-score-bar" id="${container.id}-score-bar">
-        <span>Progress: <b id="${container.id}-answered">0</b> / ${totalQuestions} answered</span>
-        <span>Score: <b id="${container.id}-score" style="color:var(--accent);">0</b> / ${totalQuestions}</span>
+        <span><b id="${container.id}-answered">0</b> / ${totalQuestions} answered</span>
+        <span>Score: <b id="${container.id}-score">0</b></span>
       </div>
       <div class="quiz-progress-track">
         <div class="quiz-progress-fill" id="${container.id}-progress-fill" style="width:0%;"></div>

@@ -1,6 +1,6 @@
 ---
 name: Flashcards
-triggers: flash ?cards?|study deck|revision cards
+triggers: flash ?cards?|study deck|revision cards|study cards|memorize the|drill me
 description: Create interactive flashcard decks with spaced-repetition practice.
 ---
 
