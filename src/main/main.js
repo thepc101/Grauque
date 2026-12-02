@@ -43,7 +43,8 @@ function loadSettings() {
         parsed.model.includes('llama') ||
         parsed.model.includes('deepseek') ||
         parsed.model.includes('gemma') ||
-        parsed.model.includes('mixtral')
+        parsed.model.includes('mixtral') ||
+        parsed.model.includes('qwen')
       )) {
         parsed.model = 'openai/gpt-oss-120b';
       }

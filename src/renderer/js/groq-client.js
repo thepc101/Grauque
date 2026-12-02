@@ -281,6 +281,12 @@ class GroqClient {
         payloadBody.tools = payloadTools;
         payloadBody.tool_choice = 'auto';
       }
+      // Let the model spend time thinking, for quality: deeper effort on the
+      // bigger models, lighter on the fast ones.
+      const reasoningEffort = { 'openai/gpt-oss-120b': 'high', 'openai/gpt-oss-20b': 'medium' };
+      if (reasoningEffort[model]) {
+        payloadBody.reasoning_effort = reasoningEffort[model];
+      }
 
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',

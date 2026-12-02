@@ -54,8 +54,13 @@ class GrauqueApp {
 
     // Model
     this.bottomModelSelect = document.getElementById('bottom-model-select');
+    this.modelMenuBtn = document.getElementById('model-menu-btn');
+    this.modelMenuPop = document.getElementById('model-menu-pop');
+    this.modelMenuLabel = document.getElementById('model-menu-label');
     this.messagesContainer = document.getElementById('messages-container');
     this.welcomeScreen = document.getElementById('welcome-screen');
+    this.welcomeWord = document.getElementById('welcome-word');
+    this.welcomeWordPop = document.getElementById('welcome-word-pop');
 
     // Quiz setup popup + side panel
     this.quizSetupModal = document.getElementById('quiz-setup-modal');
@@ -167,8 +172,8 @@ class GrauqueApp {
 
     this.settings.theme = 'dark';
 
-    // Default to gpt-oss-120b if old deprecated model was saved
-    if (!this.settings.model || this.settings.model.includes('llama') || this.settings.model.includes('gemma') || this.settings.model.includes('mixtral')) {
+    // Default to gpt-oss-120b if an old deprecated model was saved
+    if (!this.settings.model || this.settings.model.includes('llama') || this.settings.model.includes('gemma') || this.settings.model.includes('mixtral') || this.settings.model.includes('qwen') || this.settings.model.includes('deepseek')) {
       this.settings.model = 'openai/gpt-oss-120b';
     }
 
@@ -193,6 +198,20 @@ class GrauqueApp {
       this.ensureModelInDropdown(this.bottomModelSelect, activeModel);
       this.bottomModelSelect.value = activeModel;
     }
+    this.syncModelMenu();
+  }
+
+  // Keep the composer's model menu in step with the saved model.
+  syncModelMenu() {
+    const activeModel = this.settings.model || 'openai/gpt-oss-120b';
+    if (this.modelMenuLabel) {
+      this.modelMenuLabel.textContent = this.getModelDisplayName(activeModel);
+    }
+    this.modelMenuPop?.querySelectorAll('button[data-model]').forEach(btn => {
+      const selected = btn.getAttribute('data-model') === activeModel;
+      btn.classList.toggle('selected', selected);
+      btn.setAttribute('aria-selected', String(selected));
+    });
   }
 
   getModelDisplayName(modelId, isSettings = false) {
@@ -385,16 +404,57 @@ class GrauqueApp {
       }
     });
 
-    // Welcome suggestion chips — fill the composer, don't fire
-    document.querySelectorAll('.suggestion-card').forEach(card => {
-      card.addEventListener('click', () => {
-        const prompt = card.getAttribute('data-prompt');
-        if (!prompt) return;
-        this.chatInput.value = prompt;
-        this.chatInput.focus();
-        this.chatInput.style.height = 'auto';
-        this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
-      });
+    // Welcome — the dotted-underlined word picks what to ask
+    this.welcomeWord?.addEventListener('click', () => {
+      const isOpen = this.welcomeWordPop?.classList.toggle('open');
+      this.welcomeWord?.setAttribute('aria-expanded', String(Boolean(isOpen)));
+    });
+
+    this.welcomeWordPop?.addEventListener('click', (e) => {
+      const option = e.target.closest('button[data-word]');
+      if (!option) return;
+      const word = option.getAttribute('data-word') || 'anything';
+      const prompt = option.getAttribute('data-prompt') || '';
+      if (this.welcomeWord) this.welcomeWord.textContent = word;
+      this.chatInput.value = prompt;
+      this.chatInput.style.height = 'auto';
+      this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
+      this.welcomeWordPop?.classList.remove('open');
+      this.welcomeWord?.setAttribute('aria-expanded', 'false');
+      this.chatInput.focus();
+    });
+
+    // Model menu — Grauque with a level, logo on the button
+    this.modelMenuBtn?.addEventListener('click', () => {
+      const isOpen = this.modelMenuPop?.classList.toggle('open');
+      this.modelMenuBtn?.setAttribute('aria-expanded', String(Boolean(isOpen)));
+    });
+
+    this.modelMenuPop?.addEventListener('click', (e) => {
+      const option = e.target.closest('button[data-model]');
+      if (!option) return;
+      const modelId = option.getAttribute('data-model');
+      if (!modelId) return;
+      this.settings.model = modelId;
+      if (this.bottomModelSelect) this.bottomModelSelect.value = modelId;
+      this.syncModelMenu();
+      this.modelMenuPop?.classList.remove('open');
+      this.modelMenuBtn?.setAttribute('aria-expanded', 'false');
+      if (window.grauqueApi) {
+        window.grauqueApi.saveSettings(this.settings);
+      }
+    });
+
+    // Close floating menus when clicking elsewhere
+    window.addEventListener('click', (e) => {
+      if (this.welcomeWordPop?.classList.contains('open') && !e.target.closest('.welcome-word-wrap')) {
+        this.welcomeWordPop.classList.remove('open');
+        this.welcomeWord?.setAttribute('aria-expanded', 'false');
+      }
+      if (this.modelMenuPop?.classList.contains('open') && !e.target.closest('.model-menu')) {
+        this.modelMenuPop.classList.remove('open');
+        this.modelMenuBtn?.setAttribute('aria-expanded', 'false');
+      }
     });
 
     // External links open in the default browser
@@ -631,17 +691,8 @@ class GrauqueApp {
     if (this.btnAttachFile) {
       this.btnAttachFile.classList.add('has-file');
     }
-
-    // Auto-switch to vision model (qwen/qwen3.8-27b) when image is attached!
-    const modelSelect = this.bottomModelSelect;
-    if (modelSelect && modelSelect.value !== 'qwen/qwen3.8-27b') {
-      this.ensureModelInDropdown(modelSelect, 'qwen/qwen3.8-27b');
-      modelSelect.value = 'qwen/qwen3.8-27b';
-      this.settings.model = 'qwen/qwen3.8-27b';
-      if (window.grauqueApi) {
-        window.grauqueApi.saveSettings(this.settings);
-      }
-    }
+    // Images are handled automatically — the request itself switches to
+    // a vision model in the background. The selected level stays as-is.
   }
 
   clearAttachedImage() {
@@ -1441,23 +1492,10 @@ class GrauqueApp {
     if (this.isGenerating) return;
 
     const lastUserMsg = chat.messages[chat.messages.length - 1];
-    const attachedImage = lastUserMsg?.imageUrl;
 
-    // Determine model
-    const hasImageInChat = Boolean(attachedImage || chat.messages.some(m => Boolean(m.imageUrl)));
-    let modelToUse = this.settings.model || 'openai/gpt-oss-120b';
-    if (hasImageInChat) {
-      modelToUse = 'qwen/qwen3.8-27b';
-      const modelSelect = this.bottomModelSelect;
-      if (modelSelect && modelSelect.value !== 'qwen/qwen3.8-27b') {
-        this.ensureModelInDropdown(modelSelect, 'qwen/qwen3.8-27b');
-        modelSelect.value = 'qwen/qwen3.8-27b';
-        this.settings.model = 'qwen/qwen3.8-27b';
-        if (window.grauqueApi) {
-          window.grauqueApi.saveSettings(this.settings);
-        }
-      }
-    }
+    // Determine model. Images never change the user's chosen level —
+    // the request itself switches to a vision model in the background.
+    const modelToUse = this.settings.model || 'openai/gpt-oss-120b';
 
     const assistantIndex = chat.messages.length;
     const assistantMsg = {
@@ -1508,6 +1546,21 @@ class GrauqueApp {
       if (orbState) statusOrb = this.mountStatusOrb(orbSlot, orbState, statusOrb);
     };
 
+    // A moment of visible thinking — the orb gets its moment on every
+    // prompt, and the model's deeper reasoning gets time to land.
+    const MIN_THINKING_MS = 3000;
+    const thinkingHoldUntil = Date.now() + MIN_THINKING_MS;
+    let thinkingHoldReleased = false;
+    let thinkingHoldTimer = null;
+    let finalized = false;
+
+    const releaseThinkingHold = () => {
+      if (thinkingHoldReleased || finalized) return;
+      thinkingHoldReleased = true;
+      setStatus('Responding', 'working');
+      scheduleRender();
+    };
+
     // High-performance streaming render scheduler to eliminate DOM thrashing and lag
     let renderPending = false;
     let pendingText = '';
@@ -1528,7 +1581,7 @@ class GrauqueApp {
         `;
       }
 
-      if (pendingText) {
+      if (thinkingHoldReleased && pendingText) {
         bodyEl.innerHTML = this.mdRenderer.render(pendingText) + '<span class="typing-cursor"></span>';
       } else {
         bodyEl.innerHTML = '<span class="typing-cursor"></span>';
@@ -1609,13 +1662,18 @@ class GrauqueApp {
         }
       },
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
-        if (fullText && statusEl && statusEl.textContent !== 'Responding') {
-          setStatus('Responding', 'working');
-        }
         assistantMsg.content = fullText;
         assistantMsg.reasoning = fullReasoning;
         pendingText = fullText;
         pendingReasoning = fullReasoning;
+        // Hold the thinking orb until its moment has passed, then reveal.
+        if (fullText && !thinkingHoldReleased && !thinkingHoldTimer && !finalized) {
+          const wait = Math.max(0, thinkingHoldUntil - Date.now());
+          thinkingHoldTimer = setTimeout(() => {
+            thinkingHoldTimer = null;
+            releaseThinkingHold();
+          }, wait);
+        }
         scheduleRender();
       },
       onMetrics: (metrics) => {
@@ -1627,73 +1685,96 @@ class GrauqueApp {
         }
       },
       onDone: (fullText, fullReasoning, finalMetrics) => {
-        renderPending = false;
-        assistantMsg.content = fullText;
-        assistantMsg.reasoning = fullReasoning;
-        assistantMsg.metrics = finalMetrics;
-        chat.updatedAt = Date.now();
-
-        // The live status line disappears once the answer lands.
-        try { statusOrb?.destroy?.(); } catch (_) {}
-        document.getElementById(`status-row-${assistantIndex}`)?.remove();
-
-        if (Number.isInteger(assistantMsg.continuationOf)) {
-          const originalMsg = chat.messages[assistantMsg.continuationOf];
-          if (originalMsg && originalMsg.role === 'assistant') {
-            originalMsg.content = `${originalMsg.content || ''}${fullText}`;
-            originalMsg.reasoning = `${originalMsg.reasoning || ''}${fullReasoning}`;
-            originalMsg.metrics = finalMetrics;
-            originalMsg.truncated = Boolean(finalMetrics.truncated);
-            // The continuation is merged into the original answer so structured
-            // quiz JSON can be parsed and rendered as one complete response.
-            chat.messages.splice(assistantIndex - 1, 2);
-            this.setGenerating(false);
-            this.saveConversations();
-            this.renderMessages(chat.messages);
-            this.scrollToBottom();
-            return;
+        const finalize = () => {
+          if (finalized) return;
+          finalized = true;
+          if (thinkingHoldTimer) {
+            clearTimeout(thinkingHoldTimer);
+            thinkingHoldTimer = null;
           }
+          thinkingHoldReleased = true;
+          renderPending = false;
+          assistantMsg.content = fullText;
+          assistantMsg.reasoning = fullReasoning;
+          assistantMsg.metrics = finalMetrics;
+          chat.updatedAt = Date.now();
+
+          // The live status line disappears once the answer lands.
+          try { statusOrb?.destroy?.(); } catch (_) {}
+          document.getElementById(`status-row-${assistantIndex}`)?.remove();
+
+          if (Number.isInteger(assistantMsg.continuationOf)) {
+            const originalMsg = chat.messages[assistantMsg.continuationOf];
+            if (originalMsg && originalMsg.role === 'assistant') {
+              originalMsg.content = `${originalMsg.content || ''}${fullText}`;
+              originalMsg.reasoning = `${originalMsg.reasoning || ''}${fullReasoning}`;
+              originalMsg.metrics = finalMetrics;
+              originalMsg.truncated = Boolean(finalMetrics.truncated);
+              // The continuation is merged into the original answer so structured
+              // quiz JSON can be parsed and rendered as one complete response.
+              chat.messages.splice(assistantIndex - 1, 2);
+              this.setGenerating(false);
+              this.saveConversations();
+              this.renderMessages(chat.messages);
+              this.scrollToBottom();
+              return;
+            }
+          }
+
+          assistantMsg.truncated = Boolean(finalMetrics.truncated);
+
+          if (fullReasoning && reasoningWrapEl) {
+            const seconds = Math.max(1, Math.round(parseFloat(finalMetrics.elapsedSec) || 0));
+            reasoningWrapEl.innerHTML = `
+              <details class="reasoning-details">
+                <summary>Thought for ${seconds}s</summary>
+                <div class="reasoning-content">${this.escapeHtml(fullReasoning)}</div>
+              </details>
+            `;
+          }
+
+          bodyEl.innerHTML = this.mdRenderer.render(fullText);
+
+          const quizData = this.quizManager.extractQuizData(fullText);
+          if (quizData) {
+            this.renderQuizLauncher(bodyEl, quizData, `open-quiz-${assistantIndex}`);
+            this.openQuizPanel(quizData);
+          }
+
+          const flashcardData = this.studentStudio.extractFlashcardData(fullText);
+          if (flashcardData) {
+            const flashcardWidget = this.studentStudio.createFlashcardWidget(flashcardData, `flashcard-widget-${assistantIndex}`);
+            if (flashcardWidget) bodyEl.appendChild(flashcardWidget);
+          }
+
+          const isAudioOverview = fullText.includes('Audio Overview') || fullText.includes('Deep Dive') || chat.messages[chat.messages.length - 2]?.content?.includes('/audio');
+          if (isAudioOverview && !quizData && !flashcardData) {
+            const audioWidget = this.studentStudio.createAudioOverviewWidget(chat.title || 'Audio Overview', fullText, `audio-widget-${assistantIndex}`);
+            if (audioWidget) bodyEl.prepend(audioWidget);
+          }
+
+          this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
+
+          this.setGenerating(false);
+          this.saveConversations();
+          this.scrollToBottom();
+        };
+
+        // A stopped request finalizes instantly; otherwise the orb
+        // keeps its moment even when the model answers fast.
+        if (finalMetrics && finalMetrics.stopped) {
+          finalize();
+          return;
         }
-
-        assistantMsg.truncated = Boolean(finalMetrics.truncated);
-
-        if (fullReasoning && reasoningWrapEl) {
-          const seconds = Math.max(1, Math.round(parseFloat(finalMetrics.elapsedSec) || 0));
-          reasoningWrapEl.innerHTML = `
-            <details class="reasoning-details">
-              <summary>Thought for ${seconds}s</summary>
-              <div class="reasoning-content">${this.escapeHtml(fullReasoning)}</div>
-            </details>
-          `;
-        }
-
-        bodyEl.innerHTML = this.mdRenderer.render(fullText);
-
-        const quizData = this.quizManager.extractQuizData(fullText);
-        if (quizData) {
-          this.renderQuizLauncher(bodyEl, quizData, `open-quiz-${assistantIndex}`);
-          this.openQuizPanel(quizData);
-        }
-
-        const flashcardData = this.studentStudio.extractFlashcardData(fullText);
-        if (flashcardData) {
-          const flashcardWidget = this.studentStudio.createFlashcardWidget(flashcardData, `flashcard-widget-${assistantIndex}`);
-          if (flashcardWidget) bodyEl.appendChild(flashcardWidget);
-        }
-
-        const isAudioOverview = fullText.includes('Audio Overview') || fullText.includes('Deep Dive') || chat.messages[chat.messages.length - 2]?.content?.includes('/audio');
-        if (isAudioOverview && !quizData && !flashcardData) {
-          const audioWidget = this.studentStudio.createAudioOverviewWidget(chat.title || 'Audio Overview', fullText, `audio-widget-${assistantIndex}`);
-          if (audioWidget) bodyEl.prepend(audioWidget);
-        }
-
-        this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
-
-        this.setGenerating(false);
-        this.saveConversations();
-        this.scrollToBottom();
+        const wait = Math.max(0, thinkingHoldUntil - Date.now());
+        setTimeout(finalize, wait);
       },
       onError: (err) => {
+        finalized = true;
+        if (thinkingHoldTimer) {
+          clearTimeout(thinkingHoldTimer);
+          thinkingHoldTimer = null;
+        }
         try { statusOrb?.destroy?.(); } catch (_) {}
         document.getElementById(`status-row-${assistantIndex}`)?.remove();
         bodyEl.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
@@ -2078,7 +2159,7 @@ class GrauqueApp {
   }
 
   updateModelDropdowns(modelsList) {
-    const dropdowns = [this.bottomModelSelect, this.settingDefaultModel];
+    const dropdowns = [this.settingDefaultModel];
     // Filter out decommissioned models
     const filteredModels = modelsList.filter(m => !m.includes('llama') && !m.includes('deepseek'));
     dropdowns.forEach(selectEl => {

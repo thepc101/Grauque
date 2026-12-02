@@ -98,10 +98,10 @@
       <section class="messages-container" id="messages-container">
         <!-- Empty State / Welcome -->
         <div class="welcome-screen" id="welcome-screen">
-          <div class="welcome-orb">
-            <svg data-orb="idle" data-orb-size="30" aria-label="Grauque is ready"></svg>
+          <div class="welcome-mark">
+            <svg data-orb="idle" data-orb-size="34" aria-label="Grauque is ready"></svg>
           </div>
-          <h1 class="welcome-title">How can I help?</h1>
+          <h1 class="welcome-title">Ask me <span class="welcome-word-wrap"><button class="welcome-word" id="welcome-word" aria-haspopup="listbox" aria-expanded="false">anything</button><span class="welcome-word-pop" id="welcome-word-pop" role="listbox" aria-label="What to ask"><button role="option" data-word="anything" data-prompt="">Anything</button><button role="option" data-word="a quiz" data-prompt="Quiz me on ">A quiz</button><button role="option" data-word="for flashcards" data-prompt="Make flashcards for ">Flashcards</button><button role="option" data-word="for an audio overview" data-prompt="Give me an audio overview of ">An audio overview</button><button role="option" data-word="about the web" data-prompt="Search the web for ">The web</button></span></span>.</h1>
         </div>
       </section>
 
@@ -145,9 +145,29 @@
             </div>
 
             <div class="toolbar-right">
-              <select class="composer-model" id="bottom-model-select" title="Model">
+              <div class="model-menu" id="model-menu">
+                <button class="model-menu-btn" id="model-menu-btn" aria-haspopup="listbox" aria-expanded="false">
+                  <svg data-orb="idle" data-orb-size="14" aria-hidden="true"></svg>
+                  <span id="model-menu-label">Grauque Max</span>
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                </button>
+                <div class="model-menu-pop" id="model-menu-pop" role="listbox" aria-label="Model">
+                  <button role="option" data-model="openai/gpt-oss-120b" data-name="Grauque Max">
+                    <svg data-orb="idle" data-orb-size="14" aria-hidden="true"></svg>
+                    <span class="mm-text"><span class="mm-name">Grauque Max</span><span class="mm-desc">Deep reasoning — best for most things</span></span>
+                  </button>
+                  <button role="option" data-model="openai/gpt-oss-20b" data-name="Grauque Medium">
+                    <svg data-orb="idle" data-orb-size="14" aria-hidden="true"></svg>
+                    <span class="mm-text"><span class="mm-name">Grauque Medium</span><span class="mm-desc">Fast everyday answers</span></span>
+                  </button>
+                  <button role="option" data-model="allam-2-7b" data-name="Grauque Low">
+                    <svg data-orb="idle" data-orb-size="14" aria-hidden="true"></svg>
+                    <span class="mm-text"><span class="mm-name">Grauque Low</span><span class="mm-desc">Quick lookups</span></span>
+                  </button>
+                </div>
+              </div>
+              <select class="composer-model" id="bottom-model-select" style="display:none;" aria-hidden="true" tabindex="-1">
                 <option value="openai/gpt-oss-120b" selected>Grauque Max</option>
-                <option value="qwen/qwen3.8-27b">Grauque Image</option>
                 <option value="openai/gpt-oss-20b">Grauque Medium</option>
                 <option value="allam-2-7b">Grauque Low</option>
               </select>
@@ -173,14 +193,7 @@
             </div>
           </div>
         </div>
-
-        <!-- Feature chips — shown under the centered composer on the welcome screen -->
-        <div class="welcome-chips">
-          <button class="suggestion-card suggestion-chip" data-prompt="Quiz me on ">Quiz me on…</button>
-          <button class="suggestion-card suggestion-chip" data-prompt="Make flashcards for ">Make flashcards</button>
-          <button class="suggestion-card suggestion-chip" data-prompt="Give me an audio overview of ">Audio overview</button>
-          <button class="suggestion-card suggestion-chip" data-prompt="Search the web for ">Search the web</button>
-        </div>
+        <div class="composer-fineprint">Models from OpenAI</div>
       </footer>
     </main>
   </div>
@@ -283,8 +296,7 @@
             <button class="btn-secondary" id="btn-fetch-models" style="font-size:11px; padding:3px 8px;">Fetch latest</button>
           </label>
           <select class="form-input" id="setting-default-model">
-            <option value="openai/gpt-oss-120b" selected>Grauque Max — reasoning</option>
-            <option value="qwen/qwen3.8-27b">Grauque Image — vision</option>
+            <option value="openai/gpt-oss-120b" selected>Grauque Max — deep reasoning</option>
             <option value="openai/gpt-oss-20b">Grauque Medium — fast</option>
             <option value="allam-2-7b">Grauque Low — light</option>
           </select>
