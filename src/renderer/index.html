@@ -4,24 +4,21 @@
   <meta charset="UTF-8">
   <title>Grauque</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="vendor/prism-tomorrow.css">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="css/claude.css">
 </head>
 <body>
   <div class="app-container">
-    <!-- Collapsible Sidebar -->
+    <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <div class="brand-title-row">
-          <img class="app-brand-logo" id="sidebar-logo-img" src="assets/icon.png" width="28" height="28" alt="Grauque" style="display: block;">
+          <svg data-orb="idle" data-orb-size="14" aria-label="Grauque"></svg>
           <span class="brand-name">Grauque</span>
         </div>
-        <button class="collapse-sidebar-btn" id="btn-collapse-sidebar" title="Collapse Sidebar (⌘B)">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button class="collapse-sidebar-btn" id="btn-collapse-sidebar" title="Hide sidebar (⌘B)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
             <line x1="9" y1="3" x2="9" y2="21"></line>
           </svg>
@@ -30,41 +27,26 @@
 
       <div class="sidebar-actions">
         <button class="new-chat-btn" id="btn-new-chat">
-          <div class="btn-left">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 5v14M5 12h14"></path>
-            </svg>
-            <span>New Conversation</span>
-          </div>
+          <span class="btn-left">New chat</span>
           <span class="shortcut-badge">⌘K</span>
         </button>
       </div>
 
-      <!-- Real-time Conversation Search -->
       <div class="sidebar-search-box">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="text" class="sidebar-search-input" id="sidebar-search-input" placeholder="Search conversations..." autocomplete="off" spellcheck="false" />
+        <input type="text" class="sidebar-search-input" id="sidebar-search-input" placeholder="Search" autocomplete="off" spellcheck="false" />
         <button class="sidebar-search-clear" id="btn-clear-search" title="Clear search" style="display:none;">&times;</button>
       </div>
 
-      <div class="sidebar-history" id="chat-history-list">
-        <div class="history-section-title">Recent Conversations</div>
-        <!-- Populated via app.js -->
-      </div>
+      <div class="sidebar-history" id="chat-history-list"></div>
 
       <div class="sidebar-footer">
         <button class="settings-btn" id="btn-open-settings">
-          <span class="api-status-dot" id="sidebar-api-dot" title="Groq API Status"></span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
           <span>Settings</span>
         </button>
-        <span class="hotkey-pill" title="Double-tap Option or press ⌥Space to summon popup">Double ⌥</span>
       </div>
     </aside>
 
@@ -72,64 +54,35 @@
     <main class="main-content">
       <header class="top-bar">
         <div class="top-bar-left">
-          <button class="sidebar-toggle-btn" id="btn-toggle-sidebar" title="Toggle Sidebar">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button class="sidebar-toggle-btn" id="btn-toggle-sidebar" title="Toggle sidebar (⌘B)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
               <line x1="9" y1="3" x2="9" y2="21"></line>
             </svg>
           </button>
-          <h2 class="chat-title-display" id="chat-title-display">New Conversation</h2>
+          <select class="model-select" id="bottom-model-select" title="Model">
+            <option value="openai/gpt-oss-120b" selected>Grauque Max</option>
+            <option value="qwen/qwen3.8-27b">Grauque Image</option>
+            <option value="openai/gpt-oss-20b">Grauque Medium</option>
+            <option value="allam-2-7b">Grauque Low</option>
+          </select>
+          <h2 class="chat-title-display" id="chat-title-display"></h2>
         </div>
 
         <div class="top-bar-right">
-          <!-- Persona Selector Pill -->
-          <div class="persona-picker-pill" id="persona-picker-pill" title="AI Persona Mode">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-              <circle cx="12" cy="7" r="4"></circle>
+          <button class="top-action-btn" id="btn-open-memory" title="What Grauque remembers about you">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 8v4M12 16h.01"></path>
             </svg>
-            <select class="persona-select" id="persona-select" title="Switch AI Persona">
-              <option value="general" selected>General Assistant</option>
-              <option value="coder">Software Engineer</option>
-              <option value="tutor">Socratic Tutor</option>
-              <option value="analyst">Executive Analyst</option>
-              <option value="writer">Creative Writer</option>
-            </select>
-          </div>
-
-          <!-- Pomodoro Study Focus Timer -->
-          <div class="pomodoro-timer-pill" id="pomodoro-timer-pill" title="Pomodoro Focus Timer">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"></circle>
-              <polyline points="12 6 12 12 16 14"></polyline>
-            </svg>
-            <span class="pomodoro-time-text" id="pomodoro-time-text">25:00</span>
-            <button class="timer-ctrl-icon-btn" id="btn-timer-toggle" title="Start / Pause Timer">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-              </svg>
-            </button>
-            <button class="timer-ctrl-icon-btn" id="btn-timer-reset" title="Reset Timer">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-              </svg>
-            </button>
-          </div>
-
-          <button class="top-action-btn" id="btn-open-memory" title="Grauque Memory & Profile (What AI remembers about you)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z"></path>
-              <line x1="9" y1="21" x2="15" y2="21"></line>
-            </svg>
-            <span id="memory-badge-count">Memory</span>
+            <span id="memory-badge-count" class="memory-count"></span>
           </button>
-          <button class="top-action-btn" id="btn-export-chat" title="Export conversation to Markdown">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <button class="top-action-btn" id="btn-export-chat" title="Export conversation as Markdown">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
+              <path d="M4 19h16"></path>
             </svg>
-            <span>Export</span>
           </button>
         </div>
       </header>
@@ -138,374 +91,82 @@
       <section class="messages-container" id="messages-container">
         <!-- Empty State / Welcome -->
         <div class="welcome-screen" id="welcome-screen">
-          <div class="welcome-logo-wrapper">
-            <img class="welcome-app-logo" id="welcome-logo-img" src="assets/icon.png" width="72" height="72" alt="Grauque Logo" />
+          <div class="welcome-orb">
+            <svg data-orb="idle" data-orb-size="22" aria-label="Grauque is ready"></svg>
           </div>
-          <h1 class="welcome-title">What would you like to explore today?</h1>
-          <p class="welcome-subtitle">Powered by Groq's high-speed inference engine. Ask questions, analyze images, build interactive quizzes, or write code.</p>
-          
-          <div class="welcome-suggestions">
-            <div class="suggestion-card" data-prompt="Create a 5-card flashcard deck on Cell Biology & Mitosis with high-yield concepts and definitions.">
-              <span class="card-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                  <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                </svg>
-              </span>
-              <span class="card-title">Flashcard Deck</span>
-              <span class="card-desc">Interactive 3D flip cards & Anki export</span>
-            </div>
-            <div class="suggestion-card" data-prompt="Create an Exam Cram Sheet and Study Guide for Microeconomics: Supply, Demand, Elasticity, and Market Structures.">
-              <span class="card-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="16" y1="13" x2="8" y2="13"></line>
-                  <line x1="16" y1="17" x2="8" y2="17"></line>
-                </svg>
-              </span>
-              <span class="card-title">Exam Study Guide</span>
-              <span class="card-desc">Core theory, formulas, and common traps</span>
-            </div>
-            <div class="suggestion-card" data-prompt="Walk me through solving this step-by-step as a Socratic tutor: Find the derivative of f(x) = (3x^2 - 5) / (2x + 1) using the quotient rule.">
-              <span class="card-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                  <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-                </svg>
-              </span>
-              <span class="card-title">Socratic Tutor</span>
-              <span class="card-desc">Step-by-step problem solver with reasoning</span>
-            </div>
-            <div class="suggestion-card" data-prompt="Create an interactive 5-question multiple choice quiz on World History with detailed explanations.">
-              <span class="card-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                </svg>
-              </span>
-              <span class="card-title">Quiz Studio</span>
-              <span class="card-desc">Self-grading interactive assessment</span>
-            </div>
-          </div>
-
-          <!-- Bottom GitHub Repo Link -->
-          <div class="welcome-footer">
-            <a href="https://github.com/thepc101/grauque" target="_blank" rel="noopener noreferrer" class="welcome-github-link" id="link-welcome-github" title="View Grauque on GitHub (thepc101/grauque)">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path>
-              </svg>
-              <span>GitHub / thepc101 / grauque</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="external-icon">
-                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                <polyline points="15 3 21 3 21 9"></polyline>
-                <line x1="10" y1="14" x2="21" y2="3"></line>
-              </svg>
-            </a>
-          </div>
+          <h1 class="welcome-title">How can I help?</h1>
         </div>
       </section>
 
-      <!-- Bottom Prompt Input -->
+      <!-- Composer -->
       <footer class="input-area">
         <div class="input-box-card" id="input-box-card">
-          <!-- Image attachment preview strip -->
+          <!-- Image attachment preview -->
           <div class="image-preview-strip" id="image-preview-strip" style="display:none;">
             <div class="preview-thumb-container">
               <img id="image-preview-img" class="preview-thumb" src="" alt="Attached image preview" />
               <button class="remove-thumb-btn" id="btn-remove-image" title="Remove image">&times;</button>
             </div>
-            <span class="preview-tag">Attached for Grauque Image</span>
+            <span class="preview-tag">Image attached</span>
           </div>
 
-          <!-- PDF attachment preview strip -->
+          <!-- PDF attachment preview -->
           <div class="pdf-preview-strip" id="pdf-preview-strip" style="display:none;">
-            <div class="pdf-badge-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <polyline points="10 9 9 9 8 9"></polyline>
-              </svg>
-            </div>
-            <div class="pdf-preview-info">
-              <div class="pdf-file-name" id="pdf-file-name">document.pdf</div>
-              <div class="pdf-meta-badge" id="pdf-meta-badge">Ready • 1 page</div>
-            </div>
-            <div class="pdf-preview-actions">
-              <button class="pdf-action-pill" id="btn-pdf-quick-summarize" title="Quickly summarize this PDF">Summarize</button>
-              <button class="pdf-action-pill" id="btn-pdf-quick-guide" title="Generate NotebookLM exam study guide">Study Guide</button>
-              <button class="pdf-action-pill" id="btn-pdf-quick-flashcards" title="Make flashcard deck from this PDF">Flashcards</button>
-              <button class="pdf-action-pill" id="btn-pdf-quick-quiz" title="Make interactive quiz from this PDF">Quiz</button>
-              <button class="pdf-action-pill" id="btn-pdf-quick-audio" title="Generate NotebookLM spoken audio deep dive">Audio Overview</button>
-              <button class="remove-pdf-btn" id="btn-remove-pdf" title="Remove PDF">&times;</button>
-            </div>
+            <div class="pdf-file-name" id="pdf-file-name">document.pdf</div>
+            <div class="pdf-meta-badge" id="pdf-meta-badge">Reading…</div>
+            <button class="remove-pdf-btn" id="btn-remove-pdf" title="Remove document">&times;</button>
           </div>
 
-          <!-- Voice recording live banner -->
+          <!-- Voice recording banner -->
           <div class="voice-recording-banner" id="voice-recording-banner" style="display:none;">
             <span class="voice-pulse-dot"></span>
-            <span class="voice-banner-text" id="voice-banner-text">Listening... Speak now</span>
-            <button class="voice-banner-stop-btn" id="btn-stop-voice">Done (Stop & Transcribe)</button>
+            <span class="voice-banner-text" id="voice-banner-text">Listening… speak now</span>
+            <button class="voice-banner-stop-btn" id="btn-stop-voice">Done</button>
           </div>
 
-          <!-- Floating Slash Commands Popup Menu -->
-          <div class="slash-commands-popup" id="slash-commands-popup" style="display:none;">
-            <div class="slash-popup-header">
-              <span>Quick AI Tools (Tab or Enter to select)</span>
-              <span class="slash-popup-esc">ESC to dismiss</span>
-            </div>
-            <div class="slash-items-list" id="slash-items-list">
-              <div class="slash-item active" data-cmd="/quiz" data-prompt="Create an interactive 5-question multiple choice quiz with detailed answer explanations on: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/quiz</span>
-                  <span class="slash-desc">Interactive self-grading quiz with instant feedback</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/flashcards" data-prompt="Create a high-yield flashcard deck with key terms and definitions for: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/flashcards</span>
-                  <span class="slash-desc">Interactive 3D flip-cards with spaced recall</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/cram" data-prompt="Create an exam cram sheet and study cheat sheet with key formulas, core concepts, and common pitfalls for: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/cram</span>
-                  <span class="slash-desc">High-yield study guide & formula cheat sheet</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/tutor" data-prompt="Act as a Socratic tutor. Walk me through solving this step-by-step and ask me guided questions before giving the answer: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/tutor</span>
-                  <span class="slash-desc">Step-by-step problem solver with progressive hints</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/code" data-prompt="Write clean, modular, production-grade code with error handling, type hints, and unit tests for: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/code</span>
-                  <span class="slash-desc">Production code with tests, types & edge cases</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/summarize" data-prompt="Provide a comprehensive executive summary with key takeaways and bullet points for: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/summarize</span>
-                  <span class="slash-desc">Executive bullet-point summary & key takeaways</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/explain" data-prompt="Explain this concept clearly and intuitively like I'm 5 years old (ELIF5) using relatable analogies: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/explain</span>
-                  <span class="slash-desc">Simple ELIF5 explanation with intuitive analogies</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/math" data-prompt="Solve this mathematical problem step-by-step with full proofs and formulas formatted in KaTeX LaTeX ($ and $$): ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7"/><path d="M9 7v10a2 2 0 0 0 2 2"/><path d="M15 7v12"/></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/math</span>
-                  <span class="slash-desc">Math step-by-step proof with KaTeX LaTeX notation</span>
-                </div>
-              </div>
-              <div class="slash-item" data-cmd="/audio" data-prompt="Generate a NotebookLM-style 2-minute Audio Overview Deep Dive summarizing the core ideas, key insights, and takeaways for: ">
-                <span class="slash-icon">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
-                </span>
-                <div class="slash-text">
-                  <span class="slash-cmd">/audio</span>
-                  <span class="slash-desc">NotebookLM conversational audio overview & spoken deep dive</span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <textarea class="main-textarea" id="chat-input" placeholder="Ask anything — or drop a PDF here" rows="1"></textarea>
 
-          <textarea class="main-textarea" id="chat-input" placeholder="Ask Grauque anything, type / for commands, attach a PDF/Image, or dictate via microphone... (Shift+Enter for newline, Enter to send)" rows="1"></textarea>
-          
           <div class="input-toolbar">
             <div class="toolbar-left">
-              <!-- Combined Attachment Button (Image & PDF) -->
-              <button class="toolbar-icon-btn" id="btn-attach-file" title="Attach Image or PDF Document">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+              <button class="toolbar-icon-btn" id="btn-attach-file" title="Attach image or PDF">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
               <input type="file" id="unified-file-input" accept="image/*,.pdf,application/pdf" style="display:none;" />
-              <input type="file" id="image-file-input" accept="image/*" style="display:none;" />
-              <input type="file" id="pdf-file-input" accept=".pdf,application/pdf" style="display:none;" />
-
-              <!-- Deep Research & Grounding Toggle Button -->
-              <button class="toolbar-icon-btn" id="btn-deep-research" aria-pressed="false" title="Toggle research-style answers (no live web search)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="2" y1="12" x2="22" y2="12"></line>
-                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                </svg>
-              </button>
-
-              <!-- Student Study Tools 3-Line Menu Button & Floating Popup -->
-              <div class="study-tools-wrapper">
-                <button class="toolbar-icon-btn" id="btn-study-tools-menu" title="Study Tools (Flashcards, Study Guide, Quiz, Problem Solver, Focus Timer)">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="3" y1="6" x2="21" y2="6"></line>
-                    <line x1="3" y1="12" x2="21" y2="12"></line>
-                    <line x1="3" y1="18" x2="21" y2="18"></line>
-                  </svg>
-                </button>
-
-                <!-- Floating Study Tools Popup Menu -->
-                <div class="study-tools-popup" id="study-tools-popup" style="display:none;">
-                  <div class="study-popup-header">
-                    <span class="study-popup-title">Student Study Suite</span>
-                    <span class="study-popup-badge">Tools</span>
-                  </div>
-                  <div class="study-popup-items">
-                    <button class="study-popup-item" id="menu-item-flashcards">
-                      <div class="study-item-icon icon-flashcards">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                        </svg>
-                      </div>
-                      <div class="study-item-text">
-                        <span class="study-item-name">Flashcard Deck Studio</span>
-                        <span class="study-item-desc">3D flip-cards with Leitner ratings & Anki (.txt) export</span>
-                      </div>
-                    </button>
-
-                    <button class="study-popup-item" id="menu-item-study-guide">
-                      <div class="study-item-icon icon-study-guide">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                          <polyline points="14 2 14 8 20 8"></polyline>
-                          <line x1="16" y1="13" x2="8" y2="13"></line>
-                          <line x1="16" y1="17" x2="8" y2="17"></line>
-                        </svg>
-                      </div>
-                      <div class="study-item-text">
-                        <span class="study-item-name">Exam Study Guide & Cram Sheet</span>
-                        <span class="study-item-desc">High-yield cheat sheets, key formulas & common test traps</span>
-                      </div>
-                    </button>
-
-                    <button class="study-popup-item" id="menu-item-audio-overview">
-                      <div class="study-item-icon icon-audio-overview" style="color:var(--accent);">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                          <line x1="12" y1="19" x2="12" y2="23"></line>
-                          <line x1="8" y1="23" x2="16" y2="23"></line>
-                        </svg>
-                      </div>
-                      <div class="study-item-text">
-                        <span class="study-item-name">NotebookLM Audio Overview</span>
-                        <span class="study-item-desc">Spoken deep dive breakdown with interactive audio player</span>
-                      </div>
-                    </button>
-
-                    <button class="study-popup-item" id="menu-item-quiz">
-                      <div class="study-item-icon icon-quiz">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                        </svg>
-                      </div>
-                      <div class="study-item-text">
-                        <span class="study-item-name">Interactive Quiz Studio</span>
-                        <span class="study-item-desc">Active recall multiple-choice tests with instant feedback</span>
-                      </div>
-                    </button>
-
-                    <button class="study-popup-item" id="menu-item-tutor">
-                      <div class="study-item-icon icon-tutor">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                          <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-                        </svg>
-                      </div>
-                      <div class="study-item-text">
-                        <span class="study-item-name">Socratic Problem Solver</span>
-                        <span class="study-item-desc">Step-by-step problem walkthrough or progressive hints</span>
-                      </div>
-                    </button>
-
-                    <button class="study-popup-item" id="menu-item-pomodoro">
-                      <div class="study-item-icon icon-pomodoro">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <circle cx="12" cy="12" r="10"></circle>
-                          <polyline points="12 6 12 12 16 14"></polyline>
-                        </svg>
-                      </div>
-                      <div class="study-item-text">
-                        <span class="study-item-name">Pomodoro Focus Timer</span>
-                        <span class="study-item-desc">25m focus / 5m break interval timer with completion alerts</span>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Choosing AI Model on Bottom Bar underneath prompt -->
-              <div class="bottom-model-picker">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="model-picker-sparkle">
-                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                </svg>
-                <select class="bottom-model-select" id="bottom-model-select" title="Choose AI Model">
-                  <option value="openai/gpt-oss-120b" selected>Grauque Max</option>
-                  <option value="qwen/qwen3.8-27b">Grauque Image</option>
-                  <option value="openai/gpt-oss-20b">Grauque Medium</option>
-                  <option value="allam-2-7b">Grauque Low</option>
-                </select>
-              </div>
             </div>
 
             <div class="toolbar-right">
               <span class="live-speed-label" id="live-speed-label"></span>
-
-              <!-- Simple Voice Icon on the Prompting Box -->
-              <button class="mic-icon-btn" id="btn-mic-prompt" title="Voice Dictation (Groq Whisper Large v3)">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                  <line x1="12" y1="19" x2="12" y2="23"></line>
-                  <line x1="8" y1="23" x2="16" y2="23"></line>
+              <button class="mic-icon-btn" id="btn-mic-prompt" title="Dictate (Groq Whisper)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                  <path d="M5 10v1a7 7 0 0 0 14 0v-1"></path>
+                  <line x1="12" y1="18" x2="12" y2="22"></line>
                 </svg>
               </button>
-
               <button class="send-btn" id="btn-send" title="Send (Enter)">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="22" y1="2" x2="11" y2="13"></line>
-                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5"></line>
+                  <polyline points="5 12 12 5 19 12"></polyline>
                 </svg>
               </button>
-              <button class="stop-btn" id="btn-stop" style="display:none;" title="Stop generation">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <button class="stop-btn" id="btn-stop" style="display:none;" title="Stop">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                   <rect x="6" y="6" width="12" height="12" rx="2"></rect>
                 </svg>
               </button>
             </div>
           </div>
+        </div>
+
+        <!-- Feature chips — shown under the centered composer on the welcome screen -->
+        <div class="welcome-chips">
+          <button class="suggestion-card suggestion-chip" data-prompt="Quiz me on ">Quiz me on…</button>
+          <button class="suggestion-card suggestion-chip" data-prompt="Make flashcards for ">Make flashcards</button>
+          <button class="suggestion-card suggestion-chip" data-prompt="Give me an audio overview of ">Audio overview</button>
+          <button class="suggestion-card suggestion-chip" data-prompt="Search the web for ">Search the web</button>
         </div>
       </footer>
     </main>
@@ -515,71 +176,85 @@
   <div class="modal-overlay" id="settings-modal">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3 class="modal-title">Grauque Settings</h3>
+        <h3 class="modal-title">Settings</h3>
         <button class="modal-close-btn" id="btn-close-settings">&times;</button>
       </div>
 
       <div class="modal-body">
-        <!-- API Key Section -->
         <div class="form-group">
           <label class="form-label" for="setting-api-key">
-            <span>Groq API Key</span>
-            <span id="api-test-badge" style="font-size:12px; font-weight:normal;"></span>
+            <span>Groq API key</span>
+            <span id="api-test-badge" class="api-test-badge"></span>
           </label>
           <div class="input-with-action">
-            <input type="password" class="form-input" id="setting-api-key" placeholder="gsk_..." autocomplete="off" spellcheck="false" />
+            <input type="password" class="form-input" id="setting-api-key" placeholder="gsk_…" autocomplete="off" spellcheck="false" />
             <button class="btn-secondary" id="btn-toggle-key-visibility">Show</button>
-            <button class="btn-secondary" id="btn-test-groq-key">Test Key</button>
+            <button class="btn-secondary" id="btn-test-groq-key">Test</button>
           </div>
           <div class="form-hint">
-            Get your free Groq API key from <a href="https://console.groq.com/keys" target="_blank" style="color:var(--accent);">console.groq.com/keys</a>. Keys are stored locally on your Mac.
+            Free at <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com/keys</a>. Stored only on this Mac.
           </div>
         </div>
 
-        <!-- Model Selection -->
         <div class="form-group">
           <label class="form-label" for="setting-default-model">
-            <span>Default Model</span>
-            <button class="btn-secondary" id="btn-fetch-models" style="font-size:11px; padding:3px 8px;">Fetch Latest Models</button>
+            <span>Default model</span>
+            <button class="btn-secondary" id="btn-fetch-models" style="font-size:11px; padding:3px 8px;">Fetch latest</button>
           </label>
           <select class="form-input" id="setting-default-model">
-            <option value="openai/gpt-oss-120b" selected>Grauque Max (Reasoning • Default)</option>
-            <option value="qwen/qwen3.8-27b">Grauque Image (Vision Support)</option>
-            <option value="openai/gpt-oss-20b">Grauque Medium (Fast)</option>
-            <option value="allam-2-7b">Grauque Low</option>
+            <option value="openai/gpt-oss-120b" selected>Grauque Max — reasoning</option>
+            <option value="qwen/qwen3.8-27b">Grauque Image — vision</option>
+            <option value="openai/gpt-oss-20b">Grauque Medium — fast</option>
+            <option value="allam-2-7b">Grauque Low — light</option>
           </select>
         </div>
 
-        <!-- Temperature & Tokens -->
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
+        <div class="form-grid">
           <div class="form-group">
             <label class="form-label">
               <span>Temperature</span>
-              <span id="label-temp-val" style="color:var(--accent);">0.7</span>
+              <span id="label-temp-val" class="value-tag">0.7</span>
             </label>
             <input type="range" id="setting-temperature" min="0" max="1.5" step="0.1" value="0.7" />
           </div>
           <div class="form-group">
             <label class="form-label">
-              <span>Max Tokens</span>
-              <span id="label-tokens-val" style="color:var(--accent);">4096</span>
+              <span>Max tokens</span>
+              <span id="label-tokens-val" class="value-tag">4096</span>
             </label>
             <input type="range" id="setting-max-tokens" min="512" max="8192" step="256" value="4096" />
           </div>
         </div>
 
-        <!-- System Prompt -->
         <div class="form-group">
-          <label class="form-label" for="setting-system-prompt">System Prompt</label>
-          <textarea class="form-input" id="setting-system-prompt" rows="3"></textarea>
+          <label class="form-label" for="setting-system-prompt">System prompt</label>
+          <textarea class="form-input" id="setting-system-prompt" rows="3" placeholder="Leave empty for Grauque's default behavior"></textarea>
         </div>
 
-        <!-- Shortcuts & Permissions -->
+        <div class="form-group">
+          <label class="form-label" for="setting-mcp-json">MCP servers</label>
+          <textarea class="form-input" id="setting-mcp-json" rows="4" spellcheck="false" placeholder='[{"name": "filesystem", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"]}]'></textarea>
+          <div class="form-hint" id="mcp-status-desc">No servers configured.</div>
+          <div class="form-hint">
+            JSON array — local servers run a command, remote ones use a URL:<br>
+            <span class="mono-hint">{"name": "…", "command": "…", "args": ["…"], "env": {}}</span> or <span class="mono-hint">{"name": "…", "url": "https://…"}</span>.
+            Grauque can use their tools automatically while answering.
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Skills</label>
+          <div class="skills-list" id="skills-list-container"></div>
+          <div class="form-hint">
+            Drop <span class="mono-hint">.md</span> files into <span class="mono-hint">~/Library/Application Support/Grauque/skills/</span> to add your own. Skills describe how Grauque should handle a kind of request, and they're picked up automatically from what you type — no menus.
+          </div>
+        </div>
+
         <div class="form-group">
           <div class="toggle-row">
             <div>
-              <div style="font-weight:600; font-size:14px;">Double-tap Option Key Popup</div>
-              <div class="form-hint">Tapping Option (⌥) twice brings up the quick question box from anywhere</div>
+              <div class="toggle-title">Double-tap Option popup</div>
+              <div class="form-hint">Tap ⌥ twice, anywhere in macOS, to summon Grauque</div>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="setting-enable-double-opt" checked />
@@ -589,8 +264,8 @@
 
           <div class="toggle-row">
             <div>
-              <div style="font-weight:600; font-size:14px;">Global Shortcut (⌥Space)</div>
-              <div class="form-hint">Universal fallback shortcut that works without extra permissions</div>
+              <div class="toggle-title">Global shortcut (⌥Space)</div>
+              <div class="form-hint">Fallback shortcut that works without extra permissions</div>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="setting-enable-opt-space" checked />
@@ -598,223 +273,36 @@
             </label>
           </div>
 
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px; padding:10px 14px; background:var(--bg-sidebar); border-radius:var(--radius-sm);">
+          <div class="ax-row">
             <div>
-              <div style="font-size:13px; font-weight:600;">macOS Accessibility Permission</div>
-              <div class="form-hint" id="ax-status-desc">Required for system-wide Double-tap Option detection</div>
+              <div class="toggle-title">macOS accessibility</div>
+              <div class="form-hint" id="ax-status-desc">Required for system-wide double-tap Option</div>
             </div>
-            <button class="btn-secondary" id="btn-request-ax" style="font-size:12px;">Grant / Check</button>
+            <button class="btn-secondary" id="btn-request-ax" style="font-size:12px;">Grant</button>
           </div>
-        </div>
-
-        <!-- Theme Selection -->
-        <div class="form-group">
-          <label class="form-label" for="setting-theme">Appearance Theme</label>
-          <select class="form-input" id="setting-theme">
-            <option value="dark" selected>Apple Dark (Liquid Glass)</option>
-          </select>
-          <div class="form-hint">Grauque is styled in native macOS Apple Dark Liquid Glass.</div>
         </div>
       </div>
 
       <div class="modal-footer">
         <button class="btn-secondary" id="btn-cancel-settings">Cancel</button>
-        <button class="btn-primary" id="btn-save-settings">Save Settings</button>
+        <button class="btn-primary" id="btn-save-settings">Save</button>
       </div>
     </div>
   </div>
 
-  <!-- Quiz Studio Modal -->
-  <div class="modal-overlay" id="quiz-studio-modal">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          </svg>
-          <h3 class="modal-title">Interactive Quiz Studio</h3>
-        </div>
-        <button class="modal-close-btn" id="btn-close-quiz-studio">&times;</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" for="quiz-topic">Quiz Topic or Subject</label>
-          <input type="text" class="form-input" id="quiz-topic" placeholder="e.g. Quantum Computing, French Revolution, Python Data Structures..." />
-          <div class="form-hint">Enter any subject, exam topic, book, or technical concept you want to be quizzed on.</div>
-        </div>
-
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
-          <div class="form-group">
-            <label class="form-label" for="quiz-difficulty">Difficulty Level</label>
-            <select class="form-input" id="quiz-difficulty">
-              <option value="Beginner">Beginner (Foundations)</option>
-              <option value="Intermediate" selected>Intermediate (Applied)</option>
-              <option value="Advanced">Advanced (Expert)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="quiz-count">Number of Questions</label>
-            <select class="form-input" id="quiz-count">
-              <option value="3">3 Questions (Quick check)</option>
-              <option value="5" selected>5 Questions (Standard)</option>
-              <option value="10">10 Questions (In-depth)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-secondary" id="btn-cancel-quiz">Cancel</button>
-        <button class="btn-primary" id="btn-generate-quiz">Generate & Start Quiz</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Flashcard Studio Modal -->
-  <div class="modal-overlay" id="flashcard-modal">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
-            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-          </svg>
-          <h3 class="modal-title">Flashcard Deck Studio</h3>
-        </div>
-        <button class="modal-close-btn" id="btn-close-flashcards">&times;</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" for="flashcard-topic">Deck Subject, Chapter, or Topic</label>
-          <input type="text" class="form-input" id="flashcard-topic" placeholder="e.g. Organic Chemistry Functional Groups, AP US History 1920s..." />
-          <div class="form-hint">Enter your exam topic or lecture chapter to generate a high-yield study deck with Anki export.</div>
-        </div>
-
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px;">
-          <div class="form-group">
-            <label class="form-label" for="flashcard-count">Deck Size</label>
-            <select class="form-input" id="flashcard-count">
-              <option value="5" selected>5 Cards (Quick review)</option>
-              <option value="8">8 Cards (Standard set)</option>
-              <option value="12">12 Cards (Comprehensive)</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="flashcard-focus">Focus Style</label>
-            <select class="form-input" id="flashcard-focus">
-              <option value="High-Yield Concepts" selected>High-Yield Concepts</option>
-              <option value="Definitions & Terms">Definitions & Terms</option>
-              <option value="Formulas & Application">Formulas & Application</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-secondary" id="btn-cancel-flashcards">Cancel</button>
-        <button class="btn-primary" id="btn-generate-flashcards">Generate Flashcard Deck</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Exam Study Guide Modal -->
-  <div class="modal-overlay" id="study-guide-modal">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-          </svg>
-          <h3 class="modal-title">Exam Study Guide & Cram Sheet</h3>
-        </div>
-        <button class="modal-close-btn" id="btn-close-study-guide">&times;</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" for="study-guide-topic">Course, Topic, or Exam Material</label>
-          <input type="text" class="form-input" id="study-guide-topic" placeholder="e.g. Microeconomics Finals, Photosynthesis & Cellular Respiration..." />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="study-guide-notes">Optional: Paste Lecture Notes or Syllabus Snippet</label>
-          <textarea class="form-input" id="study-guide-notes" rows="3" placeholder="Paste rough notes, slides, or chapter summary to distill into an exam cheat sheet..."></textarea>
-          <div class="form-hint">Grauque will distill key formulas, definitions, and common test pitfalls.</div>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-secondary" id="btn-cancel-study-guide">Cancel</button>
-        <button class="btn-primary" id="btn-generate-study-guide">Generate Study Guide</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Socratic Tutor Modal -->
-  <div class="modal-overlay" id="tutor-modal">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
-            <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-            <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-          </svg>
-          <h3 class="modal-title">Socratic Step-by-Step Problem Solver</h3>
-        </div>
-        <button class="modal-close-btn" id="btn-close-tutor">&times;</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" for="tutor-problem">Homework Problem or Conceptual Question</label>
-          <textarea class="form-input" id="tutor-problem" rows="4" placeholder="e.g. A 2kg block slides down a 30° incline with coefficient of friction μ=0.15. Find its acceleration..."></textarea>
-          <div class="form-hint">Tip: You can also attach an image of the problem or diagram from the main prompt box!</div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="tutor-style">Tutoring Approach</label>
-          <select class="form-input" id="tutor-style">
-            <option value="step-by-step" selected>Step-by-Step Solution Walkthrough with Reasoning</option>
-            <option value="socratic-hint">Socratic Hints Only (Guide me without spoiling the answer)</option>
-            <option value="conceptual-analogy">Intuitive Real-World Analogy & Concept Explanation</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn-secondary" id="btn-cancel-tutor">Cancel</button>
-        <button class="btn-primary" id="btn-generate-tutor">Solve with Tutor</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Memory & Personalization Modal -->
+  <!-- Memory Modal -->
   <div class="modal-overlay" id="memory-modal">
     <div class="modal-dialog">
       <div class="modal-header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
-            <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z"></path>
-            <line x1="9" y1="21" x2="15" y2="21"></line>
-          </svg>
-          <h3 class="modal-title">Grauque AI Memory</h3>
-        </div>
+        <h3 class="modal-title">Memory</h3>
         <button class="modal-close-btn" id="btn-close-memory">&times;</button>
       </div>
 
       <div class="modal-body">
-        <div class="toggle-row" style="margin-bottom:14px; padding:10px 14px; background:var(--bg-sidebar); border-radius:var(--radius-sm);">
+        <div class="toggle-row memory-toggle-row">
           <div>
-            <div style="font-weight:600; font-size:13.5px;">Enable Persistent Memory</div>
-            <div class="form-hint">Grauque remembers your background, courses, and preferences across all conversations.</div>
+            <div class="toggle-title">Remember things about you</div>
+            <div class="form-hint">Grauque quietly recalls your courses, preferences and background in every chat.</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" id="setting-enable-memory" checked />
@@ -823,22 +311,20 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="input-new-memory">Add a New Memory</label>
+          <label class="form-label" for="input-new-memory">Add a memory</label>
           <div class="input-with-action">
-            <input type="text" class="form-input" id="input-new-memory" placeholder="e.g. Studying for MCAT, prefers concise bullet points, Mac user..." />
-            <button class="btn-primary" id="btn-add-memory" style="white-space:nowrap;">+ Remember</button>
+            <input type="text" class="form-input" id="input-new-memory" placeholder="e.g. Studying for the MCAT, prefers short answers…" />
+            <button class="btn-primary" id="btn-add-memory" style="white-space:nowrap;">Remember</button>
           </div>
-          <div class="form-hint">Tip: You can also just tell Grauque in chat (e.g. "Remember that my name is thepc101").</div>
+          <div class="form-hint">Or just tell Grauque in chat — "remember that I study biology".</div>
         </div>
 
         <div class="form-group" style="margin-bottom:0;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <label class="form-label" style="margin-bottom:0;">Stored Memories</label>
-            <button class="btn-secondary" id="btn-clear-memories" style="font-size:11px; padding:2px 8px; color:#ef4444;">Clear All</button>
+          <div class="memory-list-header">
+            <label class="form-label" style="margin-bottom:0;">Saved memories</label>
+            <button class="btn-secondary" id="btn-clear-memories" style="font-size:11px; padding:3px 8px; color:var(--danger);">Clear all</button>
           </div>
-          <div class="memory-list-scroll" id="memory-items-container">
-            <!-- Dynamically populated -->
-          </div>
+          <div class="memory-list-scroll" id="memory-items-container"></div>
         </div>
       </div>
 
@@ -853,6 +339,7 @@
   <script src="vendor/katex/mhchem.min.js"></script>
   <script src="vendor/markdown-it.min.js"></script>
   <script src="vendor/prism.js"></script>
+  <script type="module" src="vendor/thinking-orbs-bridge.js"></script>
   <script src="js/markdown-renderer.js"></script>
   <script src="js/quiz-manager.js"></script>
   <script src="js/student-studio.js"></script>

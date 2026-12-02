@@ -1,14 +1,14 @@
 {
   "name": "grauque",
   "productName": "Grauque",
-  "version": "1.0.2",
-  "description": "Ultra-fast Groq-powered AI assistant for macOS with double-tap Option popup and quiz generator.",
+  "version": "2.0.0",
+  "description": "A pristine Groq-powered assistant for macOS: skills, MCP tools, local web search, and instant study tools.",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "compile-helper": "clang -framework Cocoa -framework ApplicationServices src/main/native/opt-tap-listener.m -o bin/opt-tap-listener && clang -arch x86_64 -framework Foundation -framework PDFKit -O2 src/main/native/pdf-extract.m -o bin/pdf-extract",
+    "compile-helper": "clang -arch x86_64 -arch arm64 -framework Cocoa -framework ApplicationServices src/main/native/opt-tap-listener.m -o bin/opt-tap-listener && clang -arch x86_64 -arch arm64 -framework Foundation -framework PDFKit -O2 src/main/native/pdf-extract.m -o bin/pdf-extract",
     "pack": "electron-builder --dir",
-    "dist": "npm run compile-helper && electron-builder --mac dmg --x64"
+    "dist": "npm run compile-helper && electron-builder --mac dmg --x64 --arm64"
   },
   "author": "pc <123230543+thepc101@users.noreply.github.com>",
   "license": "MIT",
@@ -17,6 +17,8 @@
     "electron-builder": "^25.1.8"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@yogesharc/thinking-orbs": "^0.1.2",
     "katex": "^0.19.1",
     "markdown-it": "^14.1.0",
     "prismjs": "^1.29.0"
@@ -30,7 +32,8 @@
         {
           "target": "dmg",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         }
       ],

@@ -3,6 +3,9 @@ const path = require('path');
 const fs = require('fs');
 const { exec } = require('child_process');
 const pdfParser = require('./pdf-parser');
+const skillsManager = require('./skills-manager');
+const { searchWeb } = require('./web-search');
+const mcpManager = require('./mcp-manager');
 const {
   startDoubleOptionListener,
   stopDoubleOptionListener,
@@ -19,11 +22,12 @@ const defaultSettings = {
   model: 'openai/gpt-oss-120b',
   temperature: 0.7,
   maxTokens: 4096,
-  systemPrompt: 'You are Grauque, an exceptionally capable and efficient AI assistant powered by Groq. Be direct, concise, and focused. Avoid unnecessary filler or overly verbose preamble. Provide thorough depth only when explicitly requested. For mathematical or scientific formulas, format using standard LaTeX math ($ for inline, $$ for block formulas). Never output raw <br> tags.',
+  systemPrompt: '',
   enableDoubleOption: true,
   enableOptionSpace: true,
   enableMemory: true,
   memories: [],
+  mcpServers: [],
   theme: 'dark'
 };
 
@@ -65,11 +69,11 @@ function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: 1180,
     height: 820,
-    minWidth: 840,
-    minHeight: 600,
+    minWidth: 680,
+    minHeight: 520,
     title: 'Grauque',
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 18, y: 18 },
+    trafficLightPosition: { x: 18, y: 16 },
     vibrancy: 'under-window',
     visualEffectState: 'active',
     backgroundColor: '#00000000',
@@ -201,6 +205,9 @@ app.whenReady().then(() => {
   createQuickPromptWindow();
   registerShortcuts();
 
+  // Start any configured MCP servers.
+  mcpManager.applyConfig(loadSettings().mcpServers);
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createMainWindow();
@@ -214,6 +221,7 @@ app.whenReady().then(() => {
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   stopDoubleOptionListener();
+  mcpManager.stopAll();
 });
 
 app.on('window-all-closed', () => {
@@ -253,9 +261,44 @@ ipcMain.handle('settings:get', () => {
 
 ipcMain.handle('settings:save', (_event, newSettings) => {
   const result = saveSettings(newSettings);
+  // Reflect MCP server changes immediately.
+  mcpManager.applyConfig(newSettings && newSettings.mcpServers);
   registerShortcuts();
   return result;
 });
+
+// Skills — matched automatically from what the user types.
+ipcMain.handle('skills:list', () => skillsManager.list());
+
+ipcMain.handle('skills:match', (_event, prompt) => {
+  const skill = skillsManager.match(prompt);
+  if (!skill) return null;
+  return {
+    name: skill.name,
+    description: skill.description,
+    content: skill.content,
+    source: skill.source
+  };
+});
+
+// Local web search — runs from this Mac, no third-party search API.
+ipcMain.handle('web:search', async (_event, query) => {
+  try {
+    return await searchWeb(query, { limit: 6, fetchPages: 3 });
+  } catch (err) {
+    console.warn('[Grauque] Web search failed:', err.message);
+    return [];
+  }
+});
+
+// MCP — tool discovery and execution.
+ipcMain.handle('mcp:list-tools', () => mcpManager.listTools());
+
+ipcMain.handle('mcp:call-tool', async (_event, { server, name, arguments: args }) => {
+  return mcpManager.callTool(server, name, args);
+});
+
+ipcMain.handle('mcp:status', () => mcpManager.status());
 
 // Test API Key and fetch live models
 ipcMain.handle('groq:test-key', async (_event, apiKey) => {

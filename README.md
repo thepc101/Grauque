@@ -1,246 +1,184 @@
 <p align="center">
-  <img src="build/icon.png" width="96" height="96" alt="Grauque Logo" style="border-radius: 20px; box-shadow: 0 8px 24px rgba(168,85,247,0.25);" />
+  <img src="build/icon.png" width="96" height="96" alt="Grauque Logo" style="border-radius: 22px;" />
 </p>
 
 <h1 align="center">Grauque</h1>
 
 <p align="center">
-  <strong>Ultra-fast, intelligent macOS desktop assistant powered by Groq.</strong><br>
-  Featuring NotebookLM-grade study tools, native Apple PDFKit document analysis, persistent AI memory, Groq Whisper voice dictation, KaTeX math/chemistry rendering, and global double-tap Option spotlight search.
+  <strong>A pristine Groq-powered assistant for your Mac.</strong><br>
+  Ask anything. Skills, MCP tools, local web search, and instant study tools — all built in, none of them in a menu.
 </p>
 
 <p align="center">
-  <a href="https://github.com/thepc101/grauque/releases/latest"><img src="https://img.shields.io/github/v/release/thepc101/grauque?style=for-the-badge&label=Latest%20Release&color=A855F7" alt="Latest Release" /></a>
-  <a href="https://github.com/thepc101/grauque/releases"><img src="https://img.shields.io/badge/Download-macOS%20(DMG)-8B5CF6?style=for-the-badge&logo=apple&logoColor=white" alt="Download macOS DMG" /></a>
+  <a href="https://github.com/thepc101/Grauque/releases/latest"><img src="https://img.shields.io/github/v/release/thepc101/Grauque?style=for-the-badge&label=Latest%20Release&color=F4F4F5&logo=github" alt="Latest Release" /></a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-10.15+%20(Intel%20x86__64)-black?logo=apple" alt="macOS Version" />
-  <img src="https://img.shields.io/badge/Engine-Groq%20LPU%20Inference-f55036?logo=speedtest&logoColor=white" alt="Groq Inference" />
-  <img src="https://img.shields.io/badge/Study%20Tools-NotebookLM%20Standard-A855F7" alt="NotebookLM Study Tools" />
-  <img src="https://img.shields.io/badge/PDF-Apple%20PDFKit%20Native-0071e3?logo=apple" alt="Apple PDFKit" />
-  <img src="https://img.shields.io/badge/Speech-Whisper%20Large%20v3-00a67e" alt="Whisper Voice" />
-  <img src="https://img.shields.io/badge/Math-KaTeX%20LaTeX-3298dc" alt="KaTeX Math" />
+  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%26%20Intel-black?logo=apple" alt="macOS Apple Silicon and Intel" />
+  <img src="https://img.shields.io/badge/Engine-Groq%20LPU-f55036?logo=speedtest&logoColor=white" alt="Groq Inference" />
+  <img src="https://img.shields.io/badge/Skills-Auto--matched-F4F4F5" alt="Skills" />
+  <img src="https://img.shields.io/badge/Tools-MCP%20client-3d6fb4" alt="MCP" />
+  <img src="https://img.shields.io/badge/Search-Local%2C%20key--free-10a37f" alt="Local search" />
+  <img src="https://img.shields.io/badge/Math-KaTeX-3298dc" alt="KaTeX" />
+  <img src="https://img.shields.io/badge/Status%20orbs-thinkingorbs.com-8b8b93" alt="Thinking Orbs" />
   <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License MIT" />
 </p>
 
 ---
 
-## Visual Showcase
+## Visual showcase
 
 <p align="center">
-  <img src="assets/screenshots/grauque-main.png" width="920" alt="Grauque Main Chat Interface with KaTeX Formulas and Interactive Quiz Assessment" style="border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6);" />
+  <img src="assets/screenshots/grauque-main.png" width="880" alt="Grauque chat with an interactive quiz and KaTeX formulas" style="border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6);" />
 </p>
+
+<p align="center"><em>Chat on a near-black canvas. Quizzes, flashcards and audio briefings render themselves the moment Grauque answers — no menus, no setup.</em></p>
 
 <p align="center">
-  <em>Grauque Desktop: Active recall quiz runner, KaTeX chemical equations, and native Apple PDFKit document grounding.</em>
+  <img src="assets/screenshots/grauque-study-suite.png" width="880" alt="Flashcard deck and audio overview widgets" style="border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6);" />
 </p>
 
-<br>
+<p align="center"><em>Study tools that appear on their own: a flashcard runner with spaced-repetition ratings and a spoken audio briefing.</em></p>
 
 <p align="center">
-  <img src="assets/screenshots/grauque-study-suite.png" width="920" alt="Grauque Interactive 3D Flashcard Deck and NotebookLM Audio Overview" style="border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6);" />
+  <img src="assets/screenshots/grauque-quick-prompt.png" width="520" alt="The double-tap Option quick prompt" style="border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6);" />
 </p>
 
-<p align="center">
-  <em>NotebookLM Study Suite: Interactive 3D Flashcards with Leitner spaced repetition, Anki export, and spoken Audio Overview deep dives.</em>
-</p>
+<p align="center"><em>Tap ⌥ twice from anywhere in macOS. A quiet command bar, an idle orb, your question.</em></p>
 
 ---
 
-## Table of Contents
+## Why Grauque
 
-- [Overview](#overview)
-- [NotebookLM-Grade Study Suite](#notebooklm-grade-study-suite)
-  - [Interactive Self-Grading Quiz Engine](#interactive-self-grading-quiz-engine)
-  - [3D Interactive Flashcard Deck Runner](#3d-interactive-flashcard-deck-runner)
-  - [NotebookLM Spoken Audio Overview Deep Dives](#notebooklm-spoken-audio-overview-deep-dives)
-  - [1-Click Turn Assessments ("Quiz Me")](#1-click-turn-assessments-quiz-me)
-  - [High-Yield Exam Cram Sheets & Socratic Tutor](#high-yield-exam-cram-sheets--socratic-tutor)
-- [Key Features](#key-features)
-  - [Apple Dark Obsidian Brand Aesthetic](#apple-dark-obsidian-brand-aesthetic)
-  - [Native Apple PDFKit Document Intelligence](#native-apple-pdfkit-document-intelligence)
-  - [Persistent AI Memory](#persistent-ai-memory)
-  - [Groq Whisper Voice-to-Text](#groq-whisper-voice-to-text)
-  - [Mathematical LaTeX & Chemistry (KaTeX)](#mathematical-latex--chemistry-katex)
-  - [Global Double-Tap Option (⌥⌥) Quick Prompt](#global-double-tap-option--quick-prompt)
-- [Rebranded Groq Models](#rebranded-groq-models)
-- [Installation](#installation)
-- [Keyboard Shortcuts](#keyboard-shortcuts)
-- [Building from Source](#building-from-source)
-- [Architecture & Tech Stack](#architecture--tech-stack)
-- [License](#license)
+Most AI apps bury their best features behind buttons, menus and chrome. Grauque takes the opposite bet: you type what you want in plain language, and everything else happens on its own.
+
+- **Skills, matched from what you type.** Say "quiz me on the French Revolution" and an interactive quiz appears — immediately, with no preamble and no code. The same goes for flashcards, study guides, audio briefings, step-by-step tutoring and plain-language explanations. Every behavior is a markdown skill file you can inspect, edit, or extend in `~/Library/Application Support/Grauque/skills/`.
+- **MCP, done properly.** Drop a JSON config into Settings and Grauque connects to any Model Context Protocol server — local or remote. Their tools are discovered automatically and called for you mid-answer through Groq's tool-calling, with a live orb showing what's running.
+- **Local web search, only when asked.** Ask Grauque to search and it queries open endpoints directly from your Mac — no search API, no third-party key — reads the top pages, and answers with numbered citations. If you didn't ask, it stays out of the way.
+- **Answers that don't cut off.** Generous output budgets sized to the task, and a one-click Continue that finishes any response the model left short — merged back into the original answer so quizzes and JSON always render complete.
+- **A premium Mac feel.** One near-black surface, hairline borders, native SF Pro type, and a single living [Thinking Orb](https://thinkingorbs.com) as the only moving element. Crisp at 60fps because there's nothing heavy in the way.
 
 ---
 
-## Overview
+## The model line-up
 
-**Grauque** (pronounced */ɡʁok/*) is a native macOS desktop assistant built specifically for Intel Macs (`x86_64`) that connects directly to Groq's low-latency inference engine. Delivering responses at up to **300+ tokens per second**, Grauque features an Apple dark obsidian aesthetic with subtle gradient accents, typography powered by SF Pro, and an academic study engine modeled after Google NotebookLM.
+| Name | Underlying Groq model | Best at |
+| :--- | :--- | :--- |
+| **Grauque Max** | `openai/gpt-oss-120b` | Reasoning, document analysis, everyday default |
+| **Grauque Image** | `qwen/qwen3.8-27b` | Photos, screenshots, diagrams, handwriting |
+| **Grauque Medium** | `openai/gpt-oss-20b` | Fast conversational answers and code |
+| **Grauque Low** | `allam-2-7b` | Lightweight lookups |
 
----
-
-## NotebookLM-Grade Study Suite
-
-Grauque transforms textbooks, lecture slides, and notes into an active learning workspace:
-
-### Interactive Self-Grading Quiz Engine
-- **Resilient Multi-Format Extraction**: Parses both structured code blocks and plain numbered markdown questions into interactive test widgets with 100% reliability.
-- **Instant Validation & Explanations**: Click any answer option to reveal instant color-coded feedback and thorough pedagogical rationales.
-- **Web Audio Chimes**: Auditory feedback with synthesized sine wave chimes for correct responses and lower-register tones for review questions.
-- **Letter Grades & Performance Badging**: Evaluates scores into standard academic letter grades (A+, A, B, C, Needs Review) with visual progress meters.
-- **1-Click Flashcards from Missed Questions**: Instantly generates a focused flashcard remediation deck targeting only the questions you missed.
-- **Assessment Export**: Export the full quiz to formatted Markdown (`.md`) with one click.
-
-### 3D Interactive Flashcard Deck Runner
-- **True 3D Spatial Flip Cards**: Realistic perspective flip cards with front/back cues, subject categories, and keyboard navigation (`Space` to flip, `ArrowLeft`/`ArrowRight` to navigate).
-- **Leitner Spaced Repetition**: Rate card retention (**Again**, **Hard**, **Good**, **Easy**) with real-time deck mastery counters.
-- **Deck Shuffling**: Randomize question order on the fly.
-- **1-Click Anki Export (`.txt`)**: Seamlessly export decks to standard tab-separated format for direct import into Anki desktop or mobile.
-
-### NotebookLM Spoken Audio Overview Deep Dives
-- **Spoken Audio Briefings**: Generates conversational executive study deep dives breaking down complex concepts.
-- **Animated Audio Waveform Player**: Real-time pulsing sound wave visualizer with native SpeechSynthesis audio controls.
-- **Variable Playback Speed**: Toggle between 1.0x, 1.25x, and 1.5x narration speeds.
-- **Expandable Transcript**: Full written briefing transcript accessible under the audio player card.
-
-### 1-Click Turn Assessments ("Quiz Me")
-- Every assistant explanation features a dedicated **Quiz** action button in its bottom toolbar. Test yourself on any concept the AI explains with a single click.
-
-### High-Yield Exam Cram Sheets & Socratic Tutor
-- **Cram Sheet Generator**: Distills dense PDFs and lecture transcripts into core equations, high-yield definitions, and common exam pitfalls.
-- **Socratic Problem Solver**: Guides students through STEM problems step-by-step using progressive hints without immediately giving away the final solution.
-
----
-
-## Key Features
-
-### Apple Dark Obsidian Brand Aesthetic
-- **Minimalist Vector Identity**: A modern geometric levitation glyph combining an upward quantum trajectory with an orbital loop, styled with electric cyan, vibrant azure, and deep indigo.
-- **Refined Dark Surfaces**: Solid obsidian panels (`#101014`), subtle gradient border framing, and a soft feathered bloom around the prompt area.
-- **Zero Emojis**: Clean, professional SF Symbols-style vector iconography across all toolbars, menus, and toasts.
-
-### Native Apple PDFKit Document Intelligence
-- **Hardware-Accelerated Extraction**: Uses macOS's native `PDFKit.framework` compiled via Objective-C (`bin/pdf-extract`) to parse lecture slides, research papers, syllabi, and textbooks in milliseconds with 100% unicode fidelity.
-- **Zero Cloud Leakage**: PDF extraction happens 100% locally on your Mac—no external parsing APIs.
-- **Drag-and-Drop & Attach**: Click the unified attachment button, paste from clipboard, or drag and drop any `.pdf` directly onto the chat input.
-- **Interactive Action Pills**: Attached documents display page and word counts, with instant 1-click workflows for Summarize, Study Guide, Flashcards, Quiz, and Audio Overview.
-
-### Persistent AI Memory
-- **Conversational Memory Detection**: Simply chat naturally (e.g. *"Remember that I am taking Organic Chemistry II and prefer concise math proofs"*). Grauque automatically detects the intent, updates your memory profile, and confirms via toast notification.
-- **Automatic Context Injection**: Your saved courses, research topics, and pedagogical preferences are injected across all current and future chats.
-- **Dedicated Memory Modal**: Inspect, manually add, delete, or clear memories anytime from the top bar.
-
-### Groq Whisper Voice-to-Text
-- Click the microphone button in the prompt toolbar to speak your prompts.
-- Audio is transcribed directly through Groq's high-speed `whisper-large-v3-turbo` model with near-zero latency.
-
-### Mathematical LaTeX & Chemistry (KaTeX)
-- Native rendering for inline math (`$...$`) and display equation blocks (`$$...$$`).
-- Chemistry equation support via `mhchem` (e.g. $\ce{NADH + H+ + 1/2 O2 + 3 ADP + 3 Pi -> NAD+ + H2O + 3 ATP}$).
-- Smart price protection prevents currency amounts like `$50` from falsely rendering as LaTeX formulas.
-
-### Global Double-Tap Option (`⌥⌥`) Quick Prompt
-- Tap the `Option` (`⌥`) key twice from anywhere in macOS to summon a floating spotlight prompt.
-- Press `Enter` to switch to Grauque and begin streaming the response immediately.
-- Includes universal fallback shortcut (`⌥Space`).
-
----
-
-## Rebranded Groq Models
-
-| Rebranded Name | Underlying Groq Model | Primary Use Case | Context Window |
-| :--- | :--- | :--- | :--- |
-| **Grauque Max** | `openai/gpt-oss-120b` | **Default Flagship**: Deep STEM reasoning, complex math proofs, multi-page document synthesis | 131k |
-| **Grauque Image** | `qwen/qwen3.8-27b` | **Multimodal Vision**: High-resolution analysis of diagrams, textbook figures, charts, and handwritten work | 131k |
-| **Grauque Medium** | `openai/gpt-oss-20b` | **Rapid General Assistant**: Ultra-low latency conversational Q&A and coding | 131k |
-| **Grauque Low** | `allam-2-7b` | **Lightweight Inference**: Minimal latency for straightforward queries | 8k |
-| **Whisper** | `whisper-large-v3-turbo` | **Voice Transcription**: High-accuracy voice-to-text | Audio |
+Voice dictation runs on Groq's `whisper-large-v3-turbo`. Attach an image and Grauque switches to the vision model automatically.
 
 ---
 
 ## Installation
 
-1. Download the latest installer: **[Grauque Releases](https://github.com/thepc101/grauque/releases)**.
-2. Open the DMG disk image.
-3. Drag **Grauque** into your **Applications** folder.
-4. Launch **Grauque** from Applications or Spotlight (`⌘Space`).
-5. Open **Settings** (`⌘,`) and paste your Groq API key (available for free at [console.groq.com/keys](https://console.groq.com/keys)).
+1. Download the latest release: **[Grauque releases](https://github.com/thepc101/Grauque/releases/latest)** — pick **Apple Silicon** (`arm64`) or **Intel** (`x64`).
+2. Open the DMG and drag **Grauque** into **Applications**.
+3. Launch Grauque and open **Settings** (`⌘,`) to paste your free Groq API key from [console.groq.com/keys](https://console.groq.com/keys).
 
-> **macOS Accessibility Permission**: To enable global double-tap Option (`⌥⌥`) invocation, grant accessibility permission in **System Settings > Privacy & Security > Accessibility** when prompted.
+> **macOS accessibility permission:** to summon Grauque from anywhere with a double-tap of `⌥`, grant access in **System Settings → Privacy & Security → Accessibility** when prompted. The `⌥Space` fallback works without it.
 
 ---
 
-## Keyboard Shortcuts
+## Keyboard shortcuts
 
 | Shortcut | Action |
 | :--- | :--- |
-| **`⌥ ⌥`** *(Double-tap Option)* | Summon floating quick prompt from anywhere in macOS |
-| **`⌥ Space`** | Universal global spotlight fallback |
-| **`⌘ K`** | Start a new conversation |
-| **`⌘ B`** | Toggle sidebar collapse |
-| **`⌘ ,`** | Open Settings |
-| **`Space` / `Enter`** | Flip 3D flashcard |
-| **`←` / `→`** | Previous / next flashcard |
-| **`Enter`** | Send prompt |
-| **`Shift + Enter`** | Insert new line |
+| **`⌥ ⌥`** *(double-tap Option)* | Summon the quick prompt from anywhere in macOS |
+| **`⌥ Space`** | Universal fallback shortcut |
+| **`⌘ K`** | New chat |
+| **`⌘ B`** | Toggle the sidebar |
+| **`⌘ ,`** | Settings |
+| **`Enter`** | Send · **`Shift + Enter`** new line |
+| **`Space` / `←` / `→`** | Flip / navigate flashcards |
 
 ---
 
-## Building from Source
+## Configuring MCP
 
-### Prerequisites
-- macOS 10.15 Catalina or newer (Intel `x86_64`)
-- Node.js 18+ and `npm`
-- Clang / Xcode Command Line Tools (`xcode-select --install`)
+Settings → **MCP servers** takes a JSON array. Local servers run a command; remote ones use a URL.
+
+```json
+[
+  { "name": "filesystem", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"] },
+  { "name": "fetch", "url": "https://your-server.example/mcp" }
+]
+```
+
+Grauque connects on launch, lists each server's tools, and can call them while answering. The Settings page shows how many servers and tools are live.
+
+## Writing your own skills
+
+A skill is a markdown file with a small header:
+
+```markdown
+---
+name: Travel planner
+triggers: plan (my )?trip|itinerary for
+description: Draft day-by-day travel itineraries.
+---
+
+How to handle these requests…
+```
+
+Drop it in `~/Library/Application Support/Grauque/skills/` and it appears in Settings under **Skills** immediately — matched automatically from what you type, with your files overriding the built-ins of the same name.
+
+---
+
+## Building from source
+
+Requires macOS with Xcode Command Line Tools, and Node 18+.
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/thepc101/grauque.git
-cd grauque
-
-# 2. Install dependencies
+git clone https://github.com/thepc101/Grauque.git
+cd Grauque
 npm install
-
-# 3. Compile native helpers (double-tap listener and PDFKit extractor)
-npm run compile-helper
-
-# 4. Run in development mode
-npm start
-
-# 5. Build production package
-npm run pack
+npm run compile-helper   # universal (x86_64 + arm64) native helpers
+npm start                # run it
+npm run dist             # build Apple Silicon + Intel DMGs
+node scripts/generate-icon.js   # regenerate the app icon from source
 ```
 
 ---
 
-## Architecture & Tech Stack
+## Architecture
 
 ```
 Grauque/
-├── assets/
-│   └── screenshots/           # High-resolution application screenshots
+├── build/icon.iconset/          # the orb mark, rendered by scripts/generate-icon.js
 ├── bin/
-│   ├── opt-tap-listener       # Native C/Cocoa event tap for ⌥⌥ detection
-│   └── pdf-extract            # Native Apple PDFKit hardware-accelerated text extractor
+│   ├── opt-tap-listener         # native Cocoa event tap for ⌥⌥ detection (universal)
+│   └── pdf-extract              # native Apple PDFKit extractor (universal)
 ├── src/
 │   ├── main/
-│   │   ├── main.js            # Electron main process, window management, IPC handlers
-│   │   ├── preload.js         # Secure contextBridge IPC bridge
-│   │   ├── pdf-parser.js      # Dual-engine PDF service (PDFKit + Node stream fallback)
-│   │   └── native/            # Objective-C source files for native compilation
+│   │   ├── main.js              # window lifecycle, IPC, shortcuts
+│   │   ├── skills-manager.js     # auto-matching markdown skills
+│   │   ├── skills/              # built-in skill files (quiz, flashcards, tutor…)
+│   │   ├── mcp-manager.js        # MCP client — stdio & HTTP servers
+│   │   ├── web-search.js         # key-free local search: Bing RSS → DDG → Mojeek
+│   │   ├── pdf-parser.js         # dual-engine PDF extraction
+│   │   └── preload.js            # secure contextBridge surface
 │   └── renderer/
-│       ├── index.html         # Editorial UI structure and modals
-│       ├── css/claude.css     # Typography, themes, animations, KaTeX styling
-│       └── js/
-│           ├── app.js                 # App coordinator, event orchestration, state
-│           ├── groq-client.js         # Low-latency streaming SSE client & Whisper API
-│           ├── memory-manager.js      # Persistent AI memory & intent detection
-│           ├── student-studio.js      # Flashcards, Cram sheets, Tutor, Audio Overview
-│           ├── quiz-manager.js        # Multiple-choice active recall engine
-│           └── markdown-renderer.js   # Markdown-it + KaTeX math rendering
+│       ├── index.html           # the whole app — no menus, no chrome
+│       ├── quick-prompt.html    # the ⌥⌥ command bar
+│       ├── css/claude.css       # near-black design system
+│       ├── vendor/thinking-orbs.js  # MIT, © Yogesh — thinkingorbs.com
+│       └── js/                  # app, groq client, quiz runner, flashcards, audio
+└── scripts/
+    ├── generate-icon.js         # programmatic app icon at every size
+    └── capture-screenshots.js   # regenerates the README screenshots
 ```
 
 ---
+
+## Credits
+
+- Inference by [Groq](https://groq.com) · math by [KaTeX](https://katex.org) · markdown by [markdown-it](https://github.com/markdown-it/markdown-it)
+- Status animations by [Thinking Orbs](https://thinkingorbs.com) by [Yogesh](https://yogesharc.com), MIT
+- Tools by the [Model Context Protocol](https://modelcontextprotocol.io)
 
 ## License
 

@@ -6,8 +6,6 @@ class GrauqueApp {
     this.isGenerating = false;
     this.continueResponseTarget = null;
     this.currentAttachedImage = null; // base64 data url
-    this.currentPersona = 'general';
-    this.isDeepSearchMode = false;
     this.searchFilterQuery = '';
     this.activeSpeakingIndex = null;
 
@@ -35,79 +33,46 @@ class GrauqueApp {
     this.btnNewChat = document.getElementById('btn-new-chat');
     this.sidebarSearchInput = document.getElementById('sidebar-search-input');
     this.btnClearSearch = document.getElementById('btn-clear-search');
-    this.btnOpenQuizStudio = document.getElementById('btn-open-quiz-studio');
-    this.btnOpenFlashcards = document.getElementById('btn-open-flashcards');
-    this.btnOpenStudyGuide = document.getElementById('btn-open-study-guide');
-    this.btnOpenTutor = document.getElementById('btn-open-tutor');
     this.chatHistoryList = document.getElementById('chat-history-list');
     this.btnOpenSettings = document.getElementById('btn-open-settings');
-    this.sidebarApiDot = document.getElementById('sidebar-api-dot');
 
     // Main
     this.chatTitleDisplay = document.getElementById('chat-title-display');
-    this.personaSelect = document.getElementById('persona-select');
     this.bottomModelSelect = document.getElementById('bottom-model-select');
-    this.topModelSelect = document.getElementById('top-model-select') || this.bottomModelSelect;
     this.btnExportChat = document.getElementById('btn-export-chat');
     this.messagesContainer = document.getElementById('messages-container');
     this.welcomeScreen = document.getElementById('welcome-screen');
 
-    // Input & Tools
+    // Composer
     this.inputBoxCard = document.getElementById('input-box-card');
     this.chatInput = document.getElementById('chat-input');
-    this.slashCommandsPopup = document.getElementById('slash-commands-popup');
-    this.slashItemsList = document.getElementById('slash-items-list');
-    this.btnDeepResearch = document.getElementById('btn-deep-research');
     this.imagePreviewStrip = document.getElementById('image-preview-strip');
     this.imagePreviewImg = document.getElementById('image-preview-img');
     this.btnRemoveImage = document.getElementById('btn-remove-image');
-    this.btnAttachImage = document.getElementById('btn-attach-image');
-    this.imageFileInput = document.getElementById('image-file-input');
 
-    // Combined Attachment Elements (Image & PDF)
+    // Combined attachment input (image or PDF)
     this.btnAttachFile = document.getElementById('btn-attach-file');
     this.unifiedFileInput = document.getElementById('unified-file-input');
 
-    // Study Tools 3-Line Menu & Popup
-    this.btnStudyToolsMenu = document.getElementById('btn-study-tools-menu');
-    this.studyToolsPopup = document.getElementById('study-tools-popup');
-    this.menuItemFlashcards = document.getElementById('menu-item-flashcards');
-    this.menuItemStudyGuide = document.getElementById('menu-item-study-guide');
-    this.menuItemAudioOverview = document.getElementById('menu-item-audio-overview');
-    this.menuItemQuiz = document.getElementById('menu-item-quiz');
-    this.menuItemTutor = document.getElementById('menu-item-tutor');
-    this.menuItemPomodoro = document.getElementById('menu-item-pomodoro');
-
-    // PDF Elements
-    this.btnAttachPdf = document.getElementById('btn-attach-pdf');
-    this.pdfFileInput = document.getElementById('pdf-file-input');
+    // PDF attachment state
     this.pdfPreviewStrip = document.getElementById('pdf-preview-strip');
     this.pdfFileName = document.getElementById('pdf-file-name');
     this.pdfMetaBadge = document.getElementById('pdf-meta-badge');
     this.btnRemovePdf = document.getElementById('btn-remove-pdf');
-    this.btnPdfQuickSummarize = document.getElementById('btn-pdf-quick-summarize');
-    this.btnPdfQuickGuide = document.getElementById('btn-pdf-quick-guide');
-    this.btnPdfQuickFlashcards = document.getElementById('btn-pdf-quick-flashcards');
-    this.btnPdfQuickQuiz = document.getElementById('btn-pdf-quick-quiz');
-    this.btnPdfQuickAudio = document.getElementById('btn-pdf-quick-audio');
     this.currentAttachedPdf = null;
 
-    // Voice Dictation Elements
+    // Voice dictation
     this.btnMicPrompt = document.getElementById('btn-mic-prompt');
     this.micStatusLabel = document.getElementById('mic-status-label');
     this.voiceRecordingBanner = document.getElementById('voice-recording-banner');
     this.voiceBannerText = document.getElementById('voice-banner-text');
     this.btnStopVoice = document.getElementById('btn-stop-voice');
 
-    // Quick Action Pills
-    this.btnQuickQuiz = document.getElementById('btn-quick-quiz');
-    this.btnQuickFlashcards = document.getElementById('btn-quick-flashcards');
-    this.btnQuickStudyGuide = document.getElementById('btn-quick-study-guide');
     this.btnSend = document.getElementById('btn-send');
     this.btnStop = document.getElementById('btn-stop');
     this.liveSpeedLabel = document.getElementById('live-speed-label');
 
-    // Settings Modal
+    // Settings modal
     this.settingsModal = document.getElementById('settings-modal');
     this.btnCloseSettings = document.getElementById('btn-close-settings');
     this.btnCancelSettings = document.getElementById('btn-cancel-settings');
@@ -127,43 +92,11 @@ class GrauqueApp {
     this.settingEnableOptSpace = document.getElementById('setting-enable-opt-space');
     this.btnRequestAx = document.getElementById('btn-request-ax');
     this.axStatusDesc = document.getElementById('ax-status-desc');
-    this.settingTheme = document.getElementById('setting-theme');
+    this.settingMcpJson = document.getElementById('setting-mcp-json');
+    this.mcpStatusDesc = document.getElementById('mcp-status-desc');
+    this.skillsListContainer = document.getElementById('skills-list-container');
 
-    // Quiz Studio Modal
-    this.quizStudioModal = document.getElementById('quiz-studio-modal');
-    this.btnCloseQuizStudio = document.getElementById('btn-close-quiz-studio');
-    this.btnCancelQuiz = document.getElementById('btn-cancel-quiz');
-    this.btnGenerateQuiz = document.getElementById('btn-generate-quiz');
-    this.quizTopic = document.getElementById('quiz-topic');
-    this.quizDifficulty = document.getElementById('quiz-difficulty');
-    this.quizCount = document.getElementById('quiz-count');
-
-    // Flashcard Modal
-    this.flashcardModal = document.getElementById('flashcard-modal');
-    this.btnCloseFlashcards = document.getElementById('btn-close-flashcards');
-    this.btnCancelFlashcards = document.getElementById('btn-cancel-flashcards');
-    this.btnGenerateFlashcards = document.getElementById('btn-generate-flashcards');
-    this.flashcardTopic = document.getElementById('flashcard-topic');
-    this.flashcardCount = document.getElementById('flashcard-count');
-    this.flashcardFocus = document.getElementById('flashcard-focus');
-
-    // Study Guide Modal
-    this.studyGuideModal = document.getElementById('study-guide-modal');
-    this.btnCloseStudyGuide = document.getElementById('btn-close-study-guide');
-    this.btnCancelStudyGuide = document.getElementById('btn-cancel-study-guide');
-    this.btnGenerateStudyGuide = document.getElementById('btn-generate-study-guide');
-    this.studyGuideTopic = document.getElementById('study-guide-topic');
-    this.studyGuideNotes = document.getElementById('study-guide-notes');
-
-    // Socratic Tutor Modal
-    this.tutorModal = document.getElementById('tutor-modal');
-    this.btnCloseTutor = document.getElementById('btn-close-tutor');
-    this.btnCancelTutor = document.getElementById('btn-cancel-tutor');
-    this.btnGenerateTutor = document.getElementById('btn-generate-tutor');
-    this.tutorProblem = document.getElementById('tutor-problem');
-    this.tutorStyle = document.getElementById('tutor-style');
-
-    // Memory Modal Elements
+    // Memory modal
     this.memoryManager = new MemoryManager(this);
     this.btnOpenMemory = document.getElementById('btn-open-memory');
     this.memoryModal = document.getElementById('memory-modal');
@@ -229,31 +162,10 @@ class GrauqueApp {
     this.settings.theme = 'dark';
     document.documentElement.setAttribute('data-theme', 'dark');
 
-    // Update brand logos
-    const sidebarLogo = document.getElementById('sidebar-logo-img');
-    if (sidebarLogo) sidebarLogo.src = 'assets/icon.png';
-    const welcomeLogo = document.getElementById('welcome-logo-img');
-    if (welcomeLogo) welcomeLogo.src = 'assets/icon.png';
-
-    const hasKey = Boolean(this.settings.apiKey && this.settings.apiKey.trim());
-    if (this.sidebarApiDot) {
-      if (hasKey) {
-        this.sidebarApiDot.classList.add('connected');
-        this.sidebarApiDot.title = 'Groq API Key Configured';
-      } else {
-        this.sidebarApiDot.classList.remove('connected');
-        this.sidebarApiDot.title = 'Groq API Key Missing - Click Settings to add';
-      }
-    }
-
     const activeModel = this.settings.model || 'openai/gpt-oss-120b';
     if (this.bottomModelSelect) {
       this.ensureModelInDropdown(this.bottomModelSelect, activeModel);
       this.bottomModelSelect.value = activeModel;
-    }
-    if (this.topModelSelect && this.topModelSelect !== this.bottomModelSelect) {
-      this.ensureModelInDropdown(this.topModelSelect, activeModel);
-      this.topModelSelect.value = activeModel;
     }
   }
 
@@ -302,12 +214,12 @@ class GrauqueApp {
       this.sidebar.classList.toggle('collapsed');
     });
 
-    // New Chat
+    // New chat
     this.btnNewChat?.addEventListener('click', () => {
       this.createNewConversation();
     });
 
-    // Real-time Conversation Search
+    // Conversation search
     this.sidebarSearchInput?.addEventListener('input', (e) => {
       this.searchFilterQuery = e.target.value;
       if (this.btnClearSearch) {
@@ -323,66 +235,19 @@ class GrauqueApp {
       this.renderHistoryList();
     });
 
-    // Persona Mode Switcher
-    this.personaSelect?.addEventListener('change', (e) => {
-      this.currentPersona = e.target.value;
-      const personaName = this.personaSelect.options[this.personaSelect.selectedIndex]?.text || 'General Assistant';
-      this.showToast(`AI Persona: ${personaName}`);
-    });
-
-    // Deep Research / Search Grounding toggle
-    this.btnDeepResearch?.addEventListener('click', () => {
-      this.isDeepSearchMode = !this.isDeepSearchMode;
-      this.btnDeepResearch.classList.toggle('active', this.isDeepSearchMode);
-      this.btnDeepResearch.setAttribute('aria-pressed', String(this.isDeepSearchMode));
-      if (this.isDeepSearchMode) {
-        this.showToast('Research-style answers enabled · no live web search');
-      } else {
-        this.showToast('Standard response style enabled');
-      }
-    });
-
-    // Slash command item clicks
-    this.slashItemsList?.addEventListener('click', (e) => {
-      const item = e.target.closest('.slash-item');
-      if (item) {
-        const prompt = item.getAttribute('data-prompt');
-        if (prompt) {
-          this.applySlashCommand(prompt);
-        }
-      }
-    });
-
-    // Close slash popup when clicking outside
-    window.addEventListener('click', (e) => {
-      if (this.slashCommandsPopup && this.slashCommandsPopup.style.display !== 'none') {
-        if (!this.slashCommandsPopup.contains(e.target) && e.target !== this.chatInput) {
-          this.slashCommandsPopup.style.display = 'none';
-        }
-      }
-    });
-
-    // Model Select change (Bottom Bar & Top Bar)
+    // Model select
     const onModelChange = (e) => {
       this.settings.model = e.target.value;
       if (this.bottomModelSelect && this.bottomModelSelect !== e.target) {
         this.bottomModelSelect.value = e.target.value;
       }
-      if (this.topModelSelect && this.topModelSelect !== e.target) {
-        this.topModelSelect.value = e.target.value;
-      }
       if (window.grauqueApi) {
         window.grauqueApi.saveSettings(this.settings);
       }
     };
-    if (this.bottomModelSelect) {
-      this.bottomModelSelect.addEventListener('change', onModelChange);
-    }
-    if (this.topModelSelect && this.topModelSelect !== this.bottomModelSelect) {
-      this.topModelSelect.addEventListener('change', onModelChange);
-    }
+    this.bottomModelSelect?.addEventListener('change', onModelChange);
 
-    // Combined Attachment Events (Images & PDFs)
+    // Attachments (images & PDFs)
     this.btnAttachFile?.addEventListener('click', () => {
       this.unifiedFileInput?.click();
     });
@@ -399,100 +264,13 @@ class GrauqueApp {
       this.unifiedFileInput.value = '';
     });
 
-    // Study Tools 3-Line Menu & Popup Events
-    this.btnStudyToolsMenu?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isHidden = !this.studyToolsPopup || this.studyToolsPopup.style.display === 'none';
-      if (this.studyToolsPopup) {
-        this.studyToolsPopup.style.display = isHidden ? 'flex' : 'none';
-      }
-    });
-
-    window.addEventListener('click', (e) => {
-      if (this.studyToolsPopup && this.studyToolsPopup.style.display !== 'none') {
-        if (!this.studyToolsPopup.contains(e.target) && !this.btnStudyToolsMenu?.contains(e.target)) {
-          this.studyToolsPopup.style.display = 'none';
-        }
-      }
-    });
-
-    this.menuItemFlashcards?.addEventListener('click', () => {
-      if (this.studyToolsPopup) this.studyToolsPopup.style.display = 'none';
-      this.openFlashcardModal();
-    });
-
-    this.menuItemStudyGuide?.addEventListener('click', () => {
-      if (this.studyToolsPopup) this.studyToolsPopup.style.display = 'none';
-      this.openStudyGuideModal();
-    });
-
-    this.menuItemAudioOverview?.addEventListener('click', () => {
-      if (this.studyToolsPopup) this.studyToolsPopup.style.display = 'none';
-      if (this.currentAttachedPdf) {
-        this.chatInput.value = `Generate a NotebookLM-style conversational 2-minute Audio Overview Deep Dive breaking down the key concepts from "${this.currentAttachedPdf.title}".`;
-      } else {
-        const topic = prompt('Enter a topic or course for your NotebookLM Audio Deep Dive:', 'Quantum Computing');
-        if (topic) {
-          this.chatInput.value = `Generate a NotebookLM-style conversational 2-minute Audio Overview Deep Dive breaking down the key ideas for: ${topic}.`;
-        }
-      }
-      if (this.chatInput.value) this.handleSend();
-    });
-
-    this.menuItemQuiz?.addEventListener('click', () => {
-      if (this.studyToolsPopup) this.studyToolsPopup.style.display = 'none';
-      this.openQuizStudio();
-    });
-
-    this.menuItemTutor?.addEventListener('click', () => {
-      if (this.studyToolsPopup) this.studyToolsPopup.style.display = 'none';
-      this.openTutorModal();
-    });
-
-    this.menuItemPomodoro?.addEventListener('click', () => {
-      if (this.studyToolsPopup) this.studyToolsPopup.style.display = 'none';
-      this.studentStudio.toggleTimer();
-    });
-
-    // Input auto-expand, slash menu & send
+    // Composer: auto-expand + send
     this.chatInput?.addEventListener('input', () => {
       this.chatInput.style.height = 'auto';
       this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
-      this.handleSlashMenuInput();
     });
 
     this.chatInput?.addEventListener('keydown', (e) => {
-      // Check if slash menu is open
-      if (this.slashCommandsPopup && this.slashCommandsPopup.style.display === 'block') {
-        const visibleItems = Array.from(this.slashItemsList?.querySelectorAll('.slash-item') || []).filter(el => el.style.display !== 'none');
-        const activeIdx = visibleItems.findIndex(el => el.classList.contains('active'));
-
-        if (e.key === 'ArrowDown') {
-          e.preventDefault();
-          const nextIdx = (activeIdx + 1) % visibleItems.length;
-          visibleItems.forEach((el, idx) => el.classList.toggle('active', idx === nextIdx));
-          visibleItems[nextIdx]?.scrollIntoView({ block: 'nearest' });
-          return;
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          const prevIdx = (activeIdx - 1 + visibleItems.length) % visibleItems.length;
-          visibleItems.forEach((el, idx) => el.classList.toggle('active', idx === prevIdx));
-          visibleItems[prevIdx]?.scrollIntoView({ block: 'nearest' });
-          return;
-        } else if (e.key === 'Enter' || e.key === 'Tab') {
-          const selected = (activeIdx >= 0 ? visibleItems[activeIdx] : null) || visibleItems[0];
-          if (selected) {
-            e.preventDefault();
-            this.applySlashCommand(selected.getAttribute('data-prompt'));
-            return;
-          }
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          this.slashCommandsPopup.style.display = 'none';
-          return;
-        }
-      }
-
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         this.handleSend();
@@ -502,82 +280,15 @@ class GrauqueApp {
     this.btnSend?.addEventListener('click', () => this.handleSend());
     this.btnStop?.addEventListener('click', () => this.handleStop());
 
-    // Image Attachment Events
-    this.btnAttachImage?.addEventListener('click', () => {
-      this.imageFileInput?.click();
-    });
-
-    this.imageFileInput?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        this.handleFileSelected(file);
-      }
-      this.imageFileInput.value = '';
-    });
-
     this.btnRemoveImage?.addEventListener('click', () => {
       this.clearAttachedImage();
-    });
-
-    // PDF Attachment Events
-    this.btnAttachPdf?.addEventListener('click', async () => {
-      if (window.grauqueApi && window.grauqueApi.pickPdfFile) {
-        try {
-          const picked = await window.grauqueApi.pickPdfFile();
-          if (picked && picked.success) {
-            this.handleParsedPdfResult(picked);
-            return;
-          }
-        } catch (e) {
-          console.warn('Native PDF picker fallback to file input:', e);
-        }
-      }
-      this.pdfFileInput?.click();
-    });
-
-    this.pdfFileInput?.addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (file) {
-        this.handlePdfSelected(file);
-      }
-      this.pdfFileInput.value = '';
     });
 
     this.btnRemovePdf?.addEventListener('click', () => {
       this.clearAttachedPdf();
     });
 
-    this.btnPdfQuickSummarize?.addEventListener('click', () => {
-      if (!this.currentAttachedPdf) return;
-      this.chatInput.value = `Provide a comprehensive, high-yield summary of this document (${this.currentAttachedPdf.title}), organized by key concepts, formulas/definitions, and main exam takeaways.`;
-      this.handleSend();
-    });
-
-    this.btnPdfQuickGuide?.addEventListener('click', () => {
-      if (!this.currentAttachedPdf) return;
-      this.chatInput.value = `Generate a comprehensive NotebookLM-style Exam Study Guide and High-Yield Cram Sheet directly grounded in this document (${this.currentAttachedPdf.title}). Include key concepts, essential formulas table, and common exam pitfalls.`;
-      this.handleSend();
-    });
-
-    this.btnPdfQuickFlashcards?.addEventListener('click', () => {
-      if (!this.currentAttachedPdf) return;
-      this.chatInput.value = `Generate an interactive flashcard study deck of 6 high-yield cards directly grounded in this document (${this.currentAttachedPdf.title}).`;
-      this.handleSend();
-    });
-
-    this.btnPdfQuickQuiz?.addEventListener('click', () => {
-      if (!this.currentAttachedPdf) return;
-      this.chatInput.value = `Generate a comprehensive 5-question interactive multiple-choice assessment directly testing the core concepts from this attached document (${this.currentAttachedPdf.title}).`;
-      this.handleSend();
-    });
-
-    this.btnPdfQuickAudio?.addEventListener('click', () => {
-      if (!this.currentAttachedPdf) return;
-      this.chatInput.value = `Generate a NotebookLM-style conversational 2-minute Audio Overview Deep Dive breaking down the key ideas from this document (${this.currentAttachedPdf.title}) like an expert podcast host.`;
-      this.handleSend();
-    });
-
-    // Paste Image or PDF from Clipboard
+    // Paste image or PDF from clipboard
     window.addEventListener('paste', (e) => {
       const files = e.clipboardData?.files;
       if (files && files.length > 0) {
@@ -617,16 +328,16 @@ class GrauqueApp {
     // Drag and drop image or PDF
     this.inputBoxCard?.addEventListener('dragover', (e) => {
       e.preventDefault();
-      this.inputBoxCard.style.borderColor = 'var(--accent)';
+      this.inputBoxCard.classList.add('drag-over');
     });
 
     this.inputBoxCard?.addEventListener('dragleave', () => {
-      this.inputBoxCard.style.borderColor = '';
+      this.inputBoxCard.classList.remove('drag-over');
     });
 
     this.inputBoxCard?.addEventListener('drop', (e) => {
       e.preventDefault();
-      this.inputBoxCard.style.borderColor = '';
+      this.inputBoxCard.classList.remove('drag-over');
       const files = e.dataTransfer?.files;
       if (files && files.length > 0) {
         for (const file of files) {
@@ -641,30 +352,19 @@ class GrauqueApp {
       }
     });
 
-    // Suggestion cards
+    // Welcome suggestion chips — fill the composer, don't fire
     document.querySelectorAll('.suggestion-card').forEach(card => {
       card.addEventListener('click', () => {
         const prompt = card.getAttribute('data-prompt');
-        if (prompt) {
-          this.chatInput.value = prompt;
-          this.handleSend();
-        }
+        if (!prompt) return;
+        this.chatInput.value = prompt;
+        this.chatInput.focus();
+        this.chatInput.style.height = 'auto';
+        this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
       });
     });
 
-    // Welcome Screen GitHub Link
-    const welcomeGithubLink = document.getElementById('link-welcome-github');
-    welcomeGithubLink?.addEventListener('click', (e) => {
-      e.preventDefault();
-      const url = welcomeGithubLink.getAttribute('href') || 'https://github.com/thepc101/grauque';
-      if (window.grauqueApi && window.grauqueApi.openExternal) {
-        window.grauqueApi.openExternal(url);
-      } else {
-        window.open(url, '_blank');
-      }
-    });
-
-    // Global External Link Interceptor
+    // External links open in the default browser
     document.addEventListener('click', (e) => {
       const anchor = e.target.closest('a');
       if (anchor && anchor.href && (anchor.href.startsWith('http://') || anchor.href.startsWith('https://'))) {
@@ -677,43 +377,11 @@ class GrauqueApp {
       }
     });
 
-    // Voice Dictation (Groq Whisper Large v3)
+    // Voice dictation
     this.btnMicPrompt?.addEventListener('click', () => this.toggleVoiceRecording());
     this.btnStopVoice?.addEventListener('click', () => this.stopVoiceRecording());
 
-    // Quick Action toolbar buttons
-    this.btnQuickQuiz?.addEventListener('click', () => this.openQuizStudio());
-    this.btnQuickFlashcards?.addEventListener('click', () => this.openFlashcardModal());
-    this.btnQuickStudyGuide?.addEventListener('click', () => this.openStudyGuideModal());
-
-    // Flashcard Studio Modal
-    this.btnOpenFlashcards?.addEventListener('click', () => this.openFlashcardModal());
-    this.btnCloseFlashcards?.addEventListener('click', () => this.closeFlashcardModal());
-    this.btnCancelFlashcards?.addEventListener('click', () => this.closeFlashcardModal());
-    this.btnGenerateFlashcards?.addEventListener('click', () => this.handleGenerateFlashcards());
-
-    // Study Guide Modal
-    this.btnOpenStudyGuide?.addEventListener('click', () => this.openStudyGuideModal());
-    this.btnCloseStudyGuide?.addEventListener('click', () => this.closeStudyGuideModal());
-    this.btnCancelStudyGuide?.addEventListener('click', () => this.closeStudyGuideModal());
-    this.btnGenerateStudyGuide?.addEventListener('click', () => this.handleGenerateStudyGuide());
-
-    // Socratic Tutor Modal
-    this.btnOpenTutor?.addEventListener('click', () => this.openTutorModal());
-    this.btnCloseTutor?.addEventListener('click', () => this.closeTutorModal());
-    this.btnCancelTutor?.addEventListener('click', () => this.closeTutorModal());
-    this.btnGenerateTutor?.addEventListener('click', () => this.handleGenerateTutor());
-
-    // Pomodoro Focus Timer
-    this.studentStudio.initTimerUI();
-
-    // Quiz Studio Modal
-    this.btnOpenQuizStudio?.addEventListener('click', () => this.openQuizStudio());
-    this.btnCloseQuizStudio?.addEventListener('click', () => this.closeQuizStudio());
-    this.btnCancelQuiz?.addEventListener('click', () => this.closeQuizStudio());
-    this.btnGenerateQuiz?.addEventListener('click', () => this.handleGenerateQuiz());
-
-    // Settings Modal
+    // Settings modal
     this.btnOpenSettings?.addEventListener('click', () => this.openSettings());
     this.btnCloseSettings?.addEventListener('click', () => this.closeSettings());
     this.btnCancelSettings?.addEventListener('click', () => this.closeSettings());
@@ -747,10 +415,10 @@ class GrauqueApp {
       }
     });
 
-    // Export Chat
+    // Export chat
     this.btnExportChat?.addEventListener('click', () => this.exportCurrentChat());
 
-    // Memory Modal Events
+    // Memory modal
     this.btnOpenMemory?.addEventListener('click', () => this.openMemoryModal());
     this.btnCloseMemory?.addEventListener('click', () => this.closeMemoryModal());
     this.btnDoneMemory?.addEventListener('click', () => this.closeMemoryModal());
@@ -768,13 +436,13 @@ class GrauqueApp {
     });
 
     this.btnClearMemories?.addEventListener('click', async () => {
-      if (confirm('Are you sure you want to clear all remembered facts?')) {
+      if (confirm('Forget everything Grauque remembers about you?')) {
         await this.memoryManager.clearAllMemories();
         this.memoryManager.renderMemoryList(this.memoryItemsContainer);
       }
     });
 
-    // Global Key shortcuts
+    // Global keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
@@ -884,14 +552,10 @@ class GrauqueApp {
     }
 
     // Auto-switch to vision model (qwen/qwen3.8-27b) when image is attached!
-    const modelSelect = this.bottomModelSelect || this.topModelSelect;
+    const modelSelect = this.bottomModelSelect;
     if (modelSelect && modelSelect.value !== 'qwen/qwen3.8-27b') {
       this.ensureModelInDropdown(modelSelect, 'qwen/qwen3.8-27b');
       modelSelect.value = 'qwen/qwen3.8-27b';
-      if (this.topModelSelect && this.topModelSelect !== modelSelect) {
-        this.ensureModelInDropdown(this.topModelSelect, 'qwen/qwen3.8-27b');
-        this.topModelSelect.value = 'qwen/qwen3.8-27b';
-      }
       this.settings.model = 'qwen/qwen3.8-27b';
       if (window.grauqueApi) {
         window.grauqueApi.saveSettings(this.settings);
@@ -1241,7 +905,9 @@ class GrauqueApp {
 
   renderMessages(messages) {
     this.messagesContainer.innerHTML = '';
-    if (!messages || messages.length === 0) {
+    const isEmpty = !messages || messages.length === 0;
+    document.body.classList.toggle('state-welcome', isEmpty);
+    if (isEmpty) {
       this.messagesContainer.appendChild(this.welcomeScreen);
       this.welcomeScreen.style.display = 'flex';
       return;
@@ -1323,73 +989,29 @@ class GrauqueApp {
       if (msg.reasoning && msg.reasoning.trim()) {
         reasoningHtml = `
           <details class="reasoning-details">
-            <summary>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:5px;">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="16" x2="12" y2="12"></line>
-                <line x1="12" y1="8" x2="12.01" y2="8"></line>
-              </svg>
-              Reasoning Analysis
-            </summary>
+            <summary>Thought for a moment</summary>
             <div class="reasoning-content">${this.escapeHtml(msg.reasoning)}</div>
           </details>
         `;
       }
 
       const formattedContent = this.mdRenderer.render(msg.content);
-      const metricsHtml = msg.metrics
-        ? `<span class="meta-speed-badge"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>${msg.metrics.tokensPerSec || 0} t/s • ${msg.metrics.elapsedSec || 0}s</span>`
-        : '';
 
       row.innerHTML = `
         <div class="assistant-container">
-          <img src="assets/icon.png" class="assistant-avatar" width="28" height="28" alt="Grauque" />
           <div class="assistant-content-wrapper">
-            <div class="assistant-meta">
-              <span class="meta-brand">Grauque</span>
-              <span>${msg.model || this.settings.model || 'Groq'}</span>
-              ${metricsHtml}
-            </div>
             ${reasoningHtml}
             <div class="assistant-body" id="body-${idx}">${formattedContent}</div>
             <div class="assistant-actions-bar" id="actions-${idx}">
               ${msg.truncated ? `<button class="msg-action-btn btn-continue-response" data-idx="${idx}" title="Continue the response that reached its output limit"><span>Continue</span></button>` : ''}
-              <button class="msg-action-btn btn-copy-response" data-idx="${idx}" title="Copy full response to clipboard">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
+              <button class="msg-action-btn btn-copy-response" data-idx="${idx}" title="Copy response">
                 <span>Copy</span>
               </button>
-              <button class="msg-action-btn btn-speak-response" data-idx="${idx}" title="Read aloud using speech synthesis">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-                </svg>
+              <button class="msg-action-btn btn-speak-response" data-idx="${idx}" title="Read aloud">
                 <span>Read</span>
               </button>
-              <button class="msg-action-btn btn-quiz-turn" data-idx="${idx}" title="Test yourself with an interactive quiz on this response">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                </svg>
-                <span>Quiz</span>
-              </button>
               <button class="msg-action-btn btn-retry-response" data-idx="${idx}" title="Regenerate this response">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="23 4 23 10 17 10"></polyline>
-                  <polyline points="1 20 1 14 7 14"></polyline>
-                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-                </svg>
                 <span>Retry</span>
-              </button>
-              <button class="msg-action-btn btn-export-response" data-idx="${idx}" title="Export response as Markdown">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="7 10 12 15 17 10"></polyline>
-                  <line x1="12" y1="15" x2="12" y2="3"></line>
-                </svg>
-                <span>Save</span>
               </button>
             </div>
           </div>
@@ -1450,12 +1072,6 @@ class GrauqueApp {
       this.exportSingleMessage(msg);
     });
 
-    const quizBtn = row.querySelector(`.btn-quiz-turn[data-idx="${idx}"]`);
-    quizBtn?.addEventListener('click', () => {
-      this.chatInput.value = `Generate an interactive 5-question multiple choice assessment testing the core concepts explained in the response above.`;
-      this.handleSend();
-    });
-
     const continueBtn = row.querySelector(`.btn-continue-response[data-idx="${idx}"]`);
     continueBtn?.addEventListener('click', () => {
       if (this.isGenerating || !msg.truncated) return;
@@ -1484,42 +1100,14 @@ class GrauqueApp {
     if (actionsEl) {
       actionsEl.innerHTML = `
         ${msg.truncated ? `<button class="msg-action-btn btn-continue-response" data-idx="${idx}" title="Continue the response that reached its output limit"><span>Continue</span></button>` : ''}
-        <button class="msg-action-btn btn-copy-response" data-idx="${idx}" title="Copy full response to clipboard">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
+        <button class="msg-action-btn btn-copy-response" data-idx="${idx}" title="Copy response">
           <span>Copy</span>
         </button>
-        <button class="msg-action-btn btn-speak-response" data-idx="${idx}" title="Read aloud using speech synthesis">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
-          </svg>
+        <button class="msg-action-btn btn-speak-response" data-idx="${idx}" title="Read aloud">
           <span>Read</span>
         </button>
-        <button class="msg-action-btn btn-quiz-turn" data-idx="${idx}" title="Test yourself with an interactive quiz on this response">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-          </svg>
-          <span>Quiz</span>
-        </button>
         <button class="msg-action-btn btn-retry-response" data-idx="${idx}" title="Regenerate this response">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
           <span>Retry</span>
-        </button>
-        <button class="msg-action-btn btn-export-response" data-idx="${idx}" title="Export response as Markdown">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          <span>Save</span>
         </button>
       `;
       this.wireAssistantActionButtons(row, idx, msg);
@@ -1661,50 +1249,6 @@ class GrauqueApp {
     }, 2400);
   }
 
-  applySlashCommand(promptText) {
-    if (!promptText) return;
-    this.chatInput.value = promptText;
-    if (this.slashCommandsPopup) this.slashCommandsPopup.style.display = 'none';
-    this.chatInput.focus();
-    this.chatInput.style.height = 'auto';
-    this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
-  }
-
-  handleSlashMenuInput() {
-    const val = this.chatInput.value.trim();
-    if (val.startsWith('/')) {
-      const q = val.toLowerCase();
-      const items = this.slashItemsList?.querySelectorAll('.slash-item');
-      let visibleCount = 0;
-      let firstVisible = null;
-
-      items?.forEach(item => {
-        const cmd = item.getAttribute('data-cmd') || '';
-        const desc = item.querySelector('.slash-desc')?.textContent.toLowerCase() || '';
-        if (cmd.startsWith(q) || desc.includes(q.slice(1)) || q === '/') {
-          item.style.display = 'flex';
-          visibleCount++;
-          if (!firstVisible) firstVisible = item;
-        } else {
-          item.style.display = 'none';
-        }
-      });
-
-      if (visibleCount > 0 && this.slashCommandsPopup) {
-        this.slashCommandsPopup.style.display = 'block';
-        const curActive = this.slashItemsList?.querySelector('.slash-item.active');
-        if (!curActive || curActive.style.display === 'none') {
-          items?.forEach(i => i.classList.remove('active'));
-          firstVisible?.classList.add('active');
-        }
-      } else if (this.slashCommandsPopup) {
-        this.slashCommandsPopup.style.display = 'none';
-      }
-    } else if (this.slashCommandsPopup) {
-      this.slashCommandsPopup.style.display = 'none';
-    }
-  }
-
   handleQuickBoxPrompt(prompt) {
     let activeChat = this.conversations.find(c => c.id === this.activeConversationId);
     if (!activeChat || (activeChat.messages && activeChat.messages.length > 0)) {
@@ -1791,14 +1335,10 @@ class GrauqueApp {
     let modelToUse = this.settings.model || 'openai/gpt-oss-120b';
     if (hasImageInChat) {
       modelToUse = 'qwen/qwen3.8-27b';
-      const modelSelect = this.bottomModelSelect || this.topModelSelect;
+      const modelSelect = this.bottomModelSelect;
       if (modelSelect && modelSelect.value !== 'qwen/qwen3.8-27b') {
         this.ensureModelInDropdown(modelSelect, 'qwen/qwen3.8-27b');
         modelSelect.value = 'qwen/qwen3.8-27b';
-        if (this.topModelSelect && this.topModelSelect !== modelSelect) {
-          this.ensureModelInDropdown(this.topModelSelect, 'qwen/qwen3.8-27b');
-          this.topModelSelect.value = 'qwen/qwen3.8-27b';
-        }
         this.settings.model = 'qwen/qwen3.8-27b';
         if (window.grauqueApi) {
           window.grauqueApi.saveSettings(this.settings);
@@ -1824,16 +1364,15 @@ class GrauqueApp {
     row.id = `msg-${assistantIndex}`;
     row.innerHTML = `
       <div class="assistant-container">
-        <img src="assets/icon.png" class="assistant-avatar" width="28" height="28" alt="Grauque" />
         <div class="assistant-content-wrapper">
-          <div class="assistant-meta">
-            <span class="meta-brand">Grauque</span>
-            <span>${assistantMsg.model}</span>
-            <span class="meta-speed-badge" id="speed-badge-${assistantIndex}">Streaming...</span>
+          <div class="assistant-status" id="status-row-${assistantIndex}">
+            <span class="status-orb-slot" id="orb-${assistantIndex}"></span>
+            <span class="status-label" id="status-${assistantIndex}">Thinking</span>
+            <span class="status-speed" id="speed-${assistantIndex}"></span>
           </div>
           <div id="reasoning-wrapper-${assistantIndex}"></div>
           <div class="assistant-body" id="body-${assistantIndex}">
-            <span class="typing-cursor">▊</span>
+            <span class="typing-cursor"></span>
           </div>
         </div>
       </div>
@@ -1845,7 +1384,16 @@ class GrauqueApp {
 
     const bodyEl = document.getElementById(`body-${assistantIndex}`);
     const reasoningWrapEl = document.getElementById(`reasoning-wrapper-${assistantIndex}`);
-    const speedBadgeEl = document.getElementById(`speed-badge-${assistantIndex}`);
+    const speedEl = document.getElementById(`speed-${assistantIndex}`);
+    const statusEl = document.getElementById(`status-${assistantIndex}`);
+    const orbSlot = document.getElementById(`orb-${assistantIndex}`);
+
+    let statusOrb = this.mountStatusOrb(orbSlot, 'reasoning');
+
+    const setStatus = (label, orbState) => {
+      if (statusEl && typeof label === 'string') statusEl.textContent = label;
+      if (orbState) statusOrb = this.mountStatusOrb(orbSlot, orbState, statusOrb);
+    };
 
     // High-performance streaming render scheduler to eliminate DOM thrashing and lag
     let renderPending = false;
@@ -1861,23 +1409,16 @@ class GrauqueApp {
       if (pendingReasoning && reasoningWrapEl) {
         reasoningWrapEl.innerHTML = `
           <details class="reasoning-details" open>
-            <summary>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:5px;">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="16" x2="12" y2="12"></line>
-                <line x1="12" y1="8" x2="12.01" y2="8"></line>
-              </svg>
-              Reasoning Analysis
-            </summary>
+            <summary>Thinking</summary>
             <div class="reasoning-content">${this.escapeHtml(pendingReasoning)}</div>
           </details>
         `;
       }
 
       if (pendingText) {
-        bodyEl.innerHTML = this.mdRenderer.render(pendingText) + '<span class="typing-cursor">▊</span>';
+        bodyEl.innerHTML = this.mdRenderer.render(pendingText) + '<span class="typing-cursor"></span>';
       } else {
-        bodyEl.innerHTML = '<span class="typing-cursor">▊</span>';
+        bodyEl.innerHTML = '<span class="typing-cursor"></span>';
       }
       this.scrollToBottom();
     };
@@ -1896,12 +1437,68 @@ class GrauqueApp {
       }
     };
 
+    const userText = typeof lastUserMsg?.content === 'string' ? lastUserMsg.content : '';
+
+    // Skills — the user's own or the built-ins; whichever matches this request.
+    let skillContent = null;
+    try {
+      if (userText && window.grauqueApi?.getMatchedSkill) {
+        const skill = await window.grauqueApi.getMatchedSkill(userText);
+        if (skill && skill.content) skillContent = skill.content;
+      }
+    } catch (_) {
+      // Skills are optional; carry on without one.
+    }
+
+    // Local web search — only when the user actually asks for it.
+    let webContext = null;
+    if (this.wantsWebSearch(userText) && window.grauqueApi?.webSearch) {
+      setStatus('Searching the web', 'searching');
+      try {
+        const query = this.extractSearchQuery(userText);
+        const results = await window.grauqueApi.webSearch(query);
+        if (results && results.length > 0) {
+          setStatus(`Searched the web — ${results.length} results`);
+          webContext = { query, results };
+        } else {
+          setStatus('No web results');
+        }
+      } catch (_) {
+        setStatus('Web search unavailable');
+      }
+    }
+
+    // MCP tools from any configured servers.
+    let mcpTools = [];
+    try {
+      if (window.grauqueApi?.mcpListTools) {
+        mcpTools = (await window.grauqueApi.mcpListTools()) || [];
+      }
+    } catch (_) {
+      // MCP is optional.
+    }
+
     await this.groqClient.streamChat({
       messages: chat.messages.slice(0, -1),
       model: modelToUse,
-      persona: this.currentPersona,
-      isDeepSearch: this.isDeepSearchMode,
+      skillContent,
+      webContext,
+      mcpTools,
+      onToolCall: async (tool) => {
+        setStatus(`Using ${tool.name}`, 'working');
+        try {
+          const result = await window.grauqueApi.mcpCallTool(tool);
+          return result;
+        } catch (err) {
+          return { error: err.message || String(err) };
+        } finally {
+          setStatus('Thinking', 'reasoning');
+        }
+      },
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
+        if (fullText && statusEl && statusEl.textContent !== 'Responding') {
+          setStatus('Responding', 'working');
+        }
         assistantMsg.content = fullText;
         assistantMsg.reasoning = fullReasoning;
         pendingText = fullText;
@@ -1909,8 +1506,8 @@ class GrauqueApp {
         scheduleRender();
       },
       onMetrics: (metrics) => {
-        if (speedBadgeEl) {
-          speedBadgeEl.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>${metrics.tokensPerSec} t/s • ${metrics.elapsedSec}s`;
+        if (speedEl) {
+          speedEl.textContent = `${metrics.tokensPerSec} t/s`;
         }
         if (this.liveSpeedLabel) {
           this.liveSpeedLabel.textContent = `${metrics.tokensPerSec} tokens/s`;
@@ -1922,6 +1519,10 @@ class GrauqueApp {
         assistantMsg.reasoning = fullReasoning;
         assistantMsg.metrics = finalMetrics;
         chat.updatedAt = Date.now();
+
+        // The live status line disappears once the answer lands.
+        try { statusOrb?.destroy?.(); } catch (_) {}
+        document.getElementById(`status-row-${assistantIndex}`)?.remove();
 
         if (Number.isInteger(assistantMsg.continuationOf)) {
           const originalMsg = chat.messages[assistantMsg.continuationOf];
@@ -1944,16 +1545,10 @@ class GrauqueApp {
         assistantMsg.truncated = Boolean(finalMetrics.truncated);
 
         if (fullReasoning && reasoningWrapEl) {
+          const seconds = Math.max(1, Math.round(parseFloat(finalMetrics.elapsedSec) || 0));
           reasoningWrapEl.innerHTML = `
             <details class="reasoning-details">
-              <summary>
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:5px;">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="12" y1="16" x2="12" y2="12"></line>
-                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                </svg>
-                Reasoning Analysis (Completed)
-              </summary>
+              <summary>Thought for ${seconds}s</summary>
               <div class="reasoning-content">${this.escapeHtml(fullReasoning)}</div>
             </details>
           `;
@@ -1975,15 +1570,10 @@ class GrauqueApp {
 
         const isAudioOverview = fullText.includes('Audio Overview') || fullText.includes('Deep Dive') || chat.messages[chat.messages.length - 2]?.content?.includes('/audio');
         if (isAudioOverview && !quizData && !flashcardData) {
-          const audioWidget = this.studentStudio.createAudioOverviewWidget(chat.title || 'NotebookLM Audio Overview', fullText, `audio-widget-${assistantIndex}`);
+          const audioWidget = this.studentStudio.createAudioOverviewWidget(chat.title || 'Audio Overview', fullText, `audio-widget-${assistantIndex}`);
           if (audioWidget) bodyEl.prepend(audioWidget);
         }
 
-        if (speedBadgeEl) {
-          speedBadgeEl.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>${finalMetrics.tokensPerSec} t/s • ${finalMetrics.elapsedSec}s`;
-        }
-
-        // Render Action Bar beneath completed assistant message
         this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
 
         this.setGenerating(false);
@@ -1991,13 +1581,51 @@ class GrauqueApp {
         this.scrollToBottom();
       },
       onError: (err) => {
-        bodyEl.innerHTML = `<div style="color:#ef4444; background:rgba(239,68,68,0.1); padding:10px 14px; border-radius:8px;">
-          <strong>Error:</strong> ${this.escapeHtml(err.message)}
+        try { statusOrb?.destroy?.(); } catch (_) {}
+        document.getElementById(`status-row-${assistantIndex}`)?.remove();
+        bodyEl.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
+          <strong>Something went wrong.</strong> ${this.escapeHtml(err.message)}
         </div>`;
         this.setGenerating(false);
         this.saveConversations();
       }
     });
+  }
+
+  // --- Thinking Orbs status indicator -------------------------------------
+
+  mountStatusOrb(slot, state, previousOrb) {
+    if (!slot || !window.ThinkingOrbs?.mountOrb) return previousOrb || null;
+    try { previousOrb?.destroy?.(); } catch (_) {}
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('aria-hidden', 'true');
+    slot.replaceChildren(svg);
+    try {
+      return window.ThinkingOrbs.mountOrb(svg, { state, size: 15, density: 0.7, label: 'Grauque is working' });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // --- Local web search, only when asked ----------------------------------
+
+  wantsWebSearch(text) {
+    if (!text) return false;
+    const explicit = /\b(?:search|searching|google|look\s?up|browse)\b/i.test(text) &&
+      /\b(?:web|online|internet|latest|current|news|today|now|price|weather|stock|release|updates?)\b/i.test(text);
+    const implicit = /\bwhat(?:'s| is)\s+(?:the\s+)?(?:latest|current)\b/i.test(text) ||
+      /\bany\s+(?:news|updates)\b/i.test(text);
+    return explicit || implicit;
+  }
+
+  extractSearchQuery(text) {
+    let query = text.trim();
+    query = query.replace(/^(?:please\s+)?(?:can\s+you\s+|could\s+you\s+)?(?:quickly\s+)?/i, '');
+    query = query.replace(/^(?:search|searching|google|look\s?up|browse)\s+(?:the\s+web\s+for\s+|the\s+web\s+|the\s+internet\s+for\s+|online\s+for\s+|for\s+|up\s+)?/i, '');
+    query = query.replace(/[.?!]+$/, '');
+    return query.trim() || text.trim();
   }
 
   handleStop() {
@@ -2021,37 +1649,6 @@ class GrauqueApp {
 
   scrollToBottom() {
     this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
-  }
-
-  // Quiz Studio Modal Handlers
-  openQuizStudio() {
-    this.quizStudioModal.classList.add('open');
-    if (this.currentAttachedPdf && (!this.quizTopic.value || !this.quizTopic.value.trim())) {
-      this.quizTopic.value = this.currentAttachedPdf.title.replace(/\.pdf$/i, '');
-    }
-    this.quizTopic.focus();
-  }
-
-  closeQuizStudio() {
-    this.quizStudioModal.classList.remove('open');
-  }
-
-  handleGenerateQuiz() {
-    const topic = this.quizTopic.value.trim();
-    if (!topic) {
-      alert('Please enter a quiz topic.');
-      return;
-    }
-
-    const count = parseInt(this.quizCount.value, 10) || 5;
-    const difficulty = this.quizDifficulty.value || 'Intermediate';
-    const docTitle = this.currentAttachedPdf ? this.currentAttachedPdf.title : '';
-
-    const prompt = this.quizManager.getQuizPrompt(topic, count, difficulty, docTitle);
-    this.closeQuizStudio();
-
-    this.chatInput.value = prompt;
-    this.handleSend();
   }
 
   // Voice Dictation (Groq Whisper Large v3 Turbo)
@@ -2162,96 +1759,6 @@ class GrauqueApp {
     if (this.voiceRecordingBanner) this.voiceRecordingBanner.style.display = 'none';
   }
 
-  // Flashcard Modal
-  openFlashcardModal() {
-    if (this.flashcardModal) this.flashcardModal.classList.add('open');
-    if (this.currentAttachedPdf && this.flashcardTopic && (!this.flashcardTopic.value || !this.flashcardTopic.value.trim())) {
-      this.flashcardTopic.value = this.currentAttachedPdf.title.replace(/\.pdf$/i, '');
-    }
-    setTimeout(() => this.flashcardTopic?.focus(), 50);
-  }
-
-  closeFlashcardModal() {
-    if (this.flashcardModal) this.flashcardModal.classList.remove('open');
-  }
-
-  handleGenerateFlashcards() {
-    const topic = this.flashcardTopic?.value.trim();
-    if (!topic) {
-      alert('Please enter a subject or topic for your flashcard deck.');
-      return;
-    }
-
-    const count = parseInt(this.flashcardCount?.value, 10) || 6;
-    const focus = this.flashcardFocus?.value || 'High-Yield Concepts';
-    const docTitle = this.currentAttachedPdf ? this.currentAttachedPdf.title : '';
-
-    const prompt = this.studentStudio.getFlashcardPrompt(topic, count, focus, docTitle);
-    this.closeFlashcardModal();
-
-    this.chatInput.value = prompt;
-    this.handleSend();
-  }
-
-  // Study Guide Modal
-  openStudyGuideModal() {
-    if (this.studyGuideModal) this.studyGuideModal.classList.add('open');
-    if (this.currentAttachedPdf) {
-      if (this.studyGuideTopic && (!this.studyGuideTopic.value || !this.studyGuideTopic.value.trim())) {
-        this.studyGuideTopic.value = this.currentAttachedPdf.title.replace(/\.pdf$/i, '');
-      }
-      if (this.studyGuideNotes && (!this.studyGuideNotes.value || !this.studyGuideNotes.value.trim())) {
-        this.studyGuideNotes.value = this.currentAttachedPdf.text ? this.currentAttachedPdf.text.slice(0, 10000) : '';
-      }
-    }
-    setTimeout(() => this.studyGuideTopic?.focus(), 50);
-  }
-
-  closeStudyGuideModal() {
-    if (this.studyGuideModal) this.studyGuideModal.classList.remove('open');
-  }
-
-  handleGenerateStudyGuide() {
-    const topic = this.studyGuideTopic?.value.trim();
-    if (!topic) {
-      alert('Please enter a course or topic for your study guide.');
-      return;
-    }
-    const notes = this.studyGuideNotes?.value.trim() || '';
-    const docTitle = this.currentAttachedPdf ? this.currentAttachedPdf.title : '';
-
-    const prompt = this.studentStudio.getStudyGuidePrompt(topic, notes, docTitle);
-    this.closeStudyGuideModal();
-
-    this.chatInput.value = prompt;
-    this.handleSend();
-  }
-
-  // Socratic Tutor Modal
-  openTutorModal() {
-    if (this.tutorModal) this.tutorModal.classList.add('open');
-    setTimeout(() => this.tutorProblem?.focus(), 50);
-  }
-
-  closeTutorModal() {
-    if (this.tutorModal) this.tutorModal.classList.remove('open');
-  }
-
-  handleGenerateTutor() {
-    const problem = this.tutorProblem?.value.trim();
-    if (!problem) {
-      alert('Please enter your homework problem or conceptual question.');
-      return;
-    }
-    const style = this.tutorStyle?.value || 'step-by-step';
-
-    const prompt = this.studentStudio.getTutorPrompt(problem, style);
-    this.closeTutorModal();
-
-    this.chatInput.value = prompt;
-    this.handleSend();
-  }
-
   // Memory Modal Handlers
   openMemoryModal() {
     if (this.settingEnableMemory) {
@@ -2290,12 +1797,15 @@ class GrauqueApp {
     this.settingSystemPrompt.value = this.settings.systemPrompt || '';
     this.settingEnableDoubleOpt.checked = this.settings.enableDoubleOption !== false;
     this.settingEnableOptSpace.checked = this.settings.enableOptionSpace !== false;
-    if (this.settingTheme) {
-      this.settingTheme.value = 'dark';
+
+    if (this.settingMcpJson) {
+      this.settingMcpJson.value = JSON.stringify(this.settings.mcpServers || [], null, 2);
     }
 
     this.apiTestBadge.textContent = '';
     this.refreshAccessibilityStatus();
+    this.refreshMcpStatus();
+    this.refreshSkillsList();
     this.settingsModal.classList.add('open');
   }
 
@@ -2361,7 +1871,7 @@ class GrauqueApp {
   }
 
   updateModelDropdowns(modelsList) {
-    const dropdowns = [this.bottomModelSelect, this.topModelSelect, this.settingDefaultModel];
+    const dropdowns = [this.bottomModelSelect, this.settingDefaultModel];
     // Filter out decommissioned models
     const filteredModels = modelsList.filter(m => !m.includes('llama') && !m.includes('deepseek'));
     dropdowns.forEach(selectEl => {
@@ -2395,12 +1905,70 @@ class GrauqueApp {
     this.settings.enableOptionSpace = this.settingEnableOptSpace.checked;
     this.settings.theme = 'dark';
 
+    // MCP servers are edited as JSON — validate before saving.
+    if (this.settingMcpJson) {
+      const raw = this.settingMcpJson.value.trim();
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) throw new Error('expected an array');
+          this.settings.mcpServers = parsed;
+        } catch (e) {
+          this.showToast('MCP config isn’t valid JSON — not saved.');
+          return;
+        }
+      } else {
+        this.settings.mcpServers = [];
+      }
+    }
+
     if (window.grauqueApi) {
       await window.grauqueApi.saveSettings(this.settings);
     }
 
     this.applySettingsToUI();
     this.closeSettings();
+    this.refreshMcpStatus();
+  }
+
+  async refreshMcpStatus() {
+    if (!this.mcpStatusDesc) return;
+    try {
+      if (window.grauqueApi?.mcpStatus) {
+        const status = await window.grauqueApi.mcpStatus();
+        if (status.servers > 0) {
+          this.mcpStatusDesc.textContent = `${status.servers} server${status.servers === 1 ? '' : 's'} · ${status.tools} tools connected`;
+        } else if (this.settings.mcpServers?.length > 0) {
+          this.mcpStatusDesc.textContent = 'Connecting to configured servers…';
+        } else {
+          this.mcpStatusDesc.textContent = 'No servers configured.';
+        }
+      }
+    } catch (_) {
+      this.mcpStatusDesc.textContent = 'MCP is available — no servers configured.';
+    }
+  }
+
+  async refreshSkillsList() {
+    if (!this.skillsListContainer) return;
+    try {
+      if (window.grauqueApi?.listSkills) {
+        const skills = (await window.grauqueApi.listSkills()) || [];
+        this.skillsListContainer.innerHTML = '';
+        if (skills.length === 0) {
+          this.skillsListContainer.innerHTML = '<div class="form-hint">No skills found.</div>';
+          return;
+        }
+        skills.forEach(skill => {
+          const row = document.createElement('div');
+          row.className = 'skill-row';
+          row.innerHTML = `<span class="skill-name">${this.escapeHtml(skill.name)}</span><span class="skill-source">${this.escapeHtml(skill.source)}</span>`;
+          this.skillsListContainer.appendChild(row);
+        });
+      }
+    } catch (_) {
+      // Skills listing is optional.
+    }
   }
 
   exportCurrentChat() {

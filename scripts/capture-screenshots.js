@@ -12,8 +12,8 @@ ipcMain.handle('settings:get', () => ({
   apiKey: 'gsk_mock_valid_groq_key_demo',
   model: 'openai/gpt-oss-120b',
   temperature: 0.7,
-  maxTokens: 800,
-  systemPrompt: 'You are Grauque, an exceptionally capable and efficient AI assistant powered by Groq.',
+  maxTokens: 4096,
+  systemPrompt: '',
   enableDoubleOption: true,
   enableOptionSpace: true,
   enableMemory: true,
@@ -22,6 +22,7 @@ ipcMain.handle('settings:get', () => ({
     'Prefers interactive recall quizzes with KaTeX formulas',
     'Study schedule: Final exam in 2 weeks'
   ],
+  mcpServers: [],
   theme: 'dark'
 }));
 
@@ -194,7 +195,7 @@ Welcome to your 2-minute high-yield exam briefing on Cellular Respiration. Today
     width: 1440,
     height: 980,
     show: false,
-    backgroundColor: '#0E0E12',
+    backgroundColor: '#0A0A0B',
     webPreferences: {
       preload: path.join(__dirname, '../src/main/preload.js'),
       contextIsolation: true
@@ -266,10 +267,10 @@ Welcome to your 2-minute high-yield exam briefing on Cellular Respiration. Today
 
   // 2. Capture Quick Prompt Window
   const quickWin = new BrowserWindow({
-    width: 820,
-    height: 340,
+    width: 760,
+    height: 300,
     show: false,
-    backgroundColor: '#0c0d12',
+    backgroundColor: '#0A0A0B',
     webPreferences: {
       preload: path.join(__dirname, '../src/main/preload.js'),
       contextIsolation: true
@@ -280,7 +281,6 @@ Welcome to your 2-minute high-yield exam briefing on Cellular Respiration. Today
 
   await quickWin.webContents.executeJavaScript(`
     try {
-      document.body.style.background = 'radial-gradient(circle at 50% 30%, rgba(99, 102, 241, 0.15) 0%, rgba(12, 13, 18, 0.98) 75%)';
       document.body.style.display = 'flex';
       document.body.style.alignItems = 'center';
       document.body.style.justifyContent = 'center';
@@ -290,7 +290,7 @@ Welcome to your 2-minute high-yield exam briefing on Cellular Respiration. Today
 
       const input = document.getElementById('prompt-input');
       if (input) {
-        input.value = 'Generate an active recall assessment on ATP Synthase Complex V';
+        input.value = 'Quiz me on oxidative phosphorylation';
       }
     } catch(e) {}
   `);

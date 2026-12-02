@@ -25,6 +25,18 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   parsePdf: (options) => ipcRenderer.invoke('pdf:parse', options),
   pickPdfFile: () => ipcRenderer.invoke('pdf:pick-file'),
 
+  // Skills
+  listSkills: () => ipcRenderer.invoke('skills:list'),
+  getMatchedSkill: (prompt) => ipcRenderer.invoke('skills:match', prompt),
+
+  // Local web search
+  webSearch: (query) => ipcRenderer.invoke('web:search', query),
+
+  // MCP
+  mcpListTools: () => ipcRenderer.invoke('mcp:list-tools'),
+  mcpCallTool: (tool) => ipcRenderer.invoke('mcp:call-tool', tool),
+  mcpStatus: () => ipcRenderer.invoke('mcp:status'),
+
   // Window Controls
   minimizeWindow: () => ipcRenderer.send('window:minimize'),
   maximizeWindow: () => ipcRenderer.send('window:maximize'),

@@ -2,10 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <title>Grauque Quick Prompt</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=DM+Sans:opsz,wght@9..40,500;9..40,700&family=Inter:opsz,wght@14..32,400;14..32,500&display=swap" rel="stylesheet">
+  <title>Grauque</title>
   <style>
     * {
       box-sizing: border-box;
@@ -18,7 +15,6 @@
 
     html, body {
       background: transparent !important;
-      background-color: transparent !important;
       margin: 0;
       padding: 0;
       overflow: hidden;
@@ -29,7 +25,7 @@
     }
 
     body {
-      font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -41,29 +37,24 @@
 
     .quick-box {
       width: 100%;
-      background: linear-gradient(135deg, rgba(22, 22, 28, 0.95), rgba(16, 16, 22, 0.94)) padding-box,
-                  linear-gradient(135deg, rgba(168, 85, 247, 0.22) 0%, rgba(99, 102, 241, 0.14) 45%, rgba(10, 132, 255, 0.2) 100%) border-box;
-      backdrop-filter: blur(40px) saturate(200%);
-      -webkit-backdrop-filter: blur(40px) saturate(200%);
-      border-radius: 20px;
-      border: 1.2px solid transparent !important;
-      outline: none !important;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65),
-                  0 0 30px -6px rgba(168, 85, 247, 0.14),
-                  0 0 26px -6px rgba(10, 132, 255, 0.12),
-                  inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      padding: 18px 20px;
+      background: rgba(38, 38, 40, 0.78);
+      backdrop-filter: blur(56px) saturate(1.8);
+      -webkit-backdrop-filter: blur(56px) saturate(1.8);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 24px 64px rgba(0, 0, 0, 0.6);
+      padding: 16px 18px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      gap: 11px;
+      animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
       -webkit-app-region: drag;
     }
 
     @keyframes popIn {
       from {
         opacity: 0;
-        transform: scale(0.96) translateY(-6px);
+        transform: scale(0.97) translateY(-5px);
       }
       to {
         opacity: 1;
@@ -71,11 +62,22 @@
       }
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      .quick-box {
+        animation: none;
+      }
+    }
+
     .input-row {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       -webkit-app-region: no-drag;
+    }
+
+    .input-row svg {
+      color: #A1A1A7;
+      flex-shrink: 0;
     }
 
     input[type="text"] {
@@ -83,15 +85,15 @@
       border: none;
       outline: none;
       background: transparent;
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-      font-size: 17.5px;
-      color: #f5f5f7;
+      font-family: inherit;
+      font-size: 16.5px;
+      color: #F4F4F5;
       font-weight: 450;
       letter-spacing: -0.01em;
     }
 
     input[type="text"]::placeholder {
-      color: #71717a;
+      color: #6E6E76;
       font-weight: 400;
     }
 
@@ -99,64 +101,59 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-      padding-top: 10px;
-      font-size: 12px;
-      color: #8e8e93;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      padding-top: 9px;
+      font-size: 11.5px;
+      color: #6E6E76;
       -webkit-app-region: no-drag;
     }
 
-    .pill-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 8px;
-      background: rgba(168, 85, 247, 0.18);
-      color: #c084fc;
-      border-radius: 6px;
-      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
-      font-weight: 600;
+    .model-tag {
       font-size: 11.5px;
-      letter-spacing: -0.01em;
+      color: #8f8f8f;
     }
 
     .shortcuts-hint {
       display: flex;
       align-items: center;
-      gap: 12px;
-      font-size: 11.5px;
+      gap: 10px;
     }
 
     .kbd-chip {
-      background: rgba(255, 255, 255, 0.12);
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 7px;
+      border-radius: 6px;
       font-size: 11px;
-      color: #f5f5f7;
+      color: #ececec;
     }
   </style>
 </head>
 <body>
   <div class="quick-box">
     <div class="input-row">
-      <img src="assets/icon.png" width="36" height="36" alt="Grauque" style="border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); flex-shrink: 0; display: block;" />
-      <input type="text" id="prompt-input" placeholder="Ask Grauque anything..." autofocus spellcheck="false" autocomplete="off" />
+      <svg data-orb="idle" data-orb-size="16" aria-label="Grauque is ready"></svg>
+      <input type="text" id="prompt-input" placeholder="Ask Grauque…" autofocus spellcheck="false" autocomplete="off" />
     </div>
     <div class="footer-row">
-      <span class="pill-tag" id="quick-model-tag">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;">
-          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-        </svg>
-        Grauque Max
-      </span>
+      <span class="model-tag" id="quick-model-tag">Grauque Max</span>
       <div class="shortcuts-hint">
-        <span>Press <span class="kbd-chip">↵ Enter</span> to ask in Grauque</span>
-        <span><span class="kbd-chip">Esc</span> dismiss</span>
+        <span><span class="kbd-chip">↵</span> ask</span>
+        <span><span class="kbd-chip">esc</span> dismiss</span>
       </div>
     </div>
   </div>
 
   <script src="js/quick-prompt.js"></script>
+  <script type="module">
+    // Thinking Orbs — vendored, no dependencies.
+    import { mountOrb } from './vendor/thinking-orbs.js';
+    document.querySelectorAll('svg[data-orb]').forEach((svg) => {
+      mountOrb(svg, {
+        state: svg.getAttribute('data-orb') || 'idle',
+        size: parseFloat(svg.getAttribute('data-orb-size')) || 16,
+        label: 'Grauque is ready'
+      });
+    });
+  </script>
 </body>
 </html>

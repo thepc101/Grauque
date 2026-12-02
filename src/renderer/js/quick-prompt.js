@@ -16,13 +16,7 @@ async function refreshActiveModel() {
   try {
     const settings = await window.grauqueApi.getSettings();
     const activeModel = settings?.model || 'openai/gpt-oss-120b';
-    const displayName = getModelDisplayName(activeModel);
-    modelTag.innerHTML = `
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;">
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-      </svg>
-      ${displayName}
-    `;
+    modelTag.textContent = getModelDisplayName(activeModel);
   } catch (err) {
     // Keep default display
   }
