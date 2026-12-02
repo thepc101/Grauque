@@ -1703,6 +1703,23 @@ class GrauqueApp {
           try { statusOrb?.destroy?.(); } catch (_) {}
           document.getElementById(`status-row-${assistantIndex}`)?.remove();
 
+          // Nothing came back — say so plainly instead of an empty bubble.
+          if (!fullText || !fullText.trim()) {
+            bodyEl.innerHTML = `
+              <div class="empty-response-note">
+                <span>Grauque couldn't finish this answer — the model spent its whole budget thinking.</span>
+                <button class="empty-response-retry" id="retry-empty-${assistantIndex}">Ask again</button>
+              </div>`;
+            document.getElementById(`retry-empty-${assistantIndex}`)?.addEventListener('click', () => {
+              if (this.isGenerating) return;
+              this.handleRetryResponse(assistantIndex);
+            });
+            this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
+            this.setGenerating(false);
+            this.saveConversations();
+            return;
+          }
+
           if (Number.isInteger(assistantMsg.continuationOf)) {
             const originalMsg = chat.messages[assistantMsg.continuationOf];
             if (originalMsg && originalMsg.role === 'assistant') {
@@ -1777,8 +1794,11 @@ class GrauqueApp {
         }
         try { statusOrb?.destroy?.(); } catch (_) {}
         document.getElementById(`status-row-${assistantIndex}`)?.remove();
+        const message = String(err.message || err);
+        const rateLimited = /rate limit|429|too many requests/i.test(message);
         bodyEl.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
-          <strong>Something went wrong.</strong> ${this.escapeHtml(err.message)}
+          <strong>${rateLimited ? "Groq's speed limit for this minute was hit." : 'Something went wrong.'}</strong>
+          ${rateLimited ? ' Give it a moment, then ask again.' : ' ' + this.escapeHtml(message)}
         </div>`;
         this.setGenerating(false);
         this.saveConversations();

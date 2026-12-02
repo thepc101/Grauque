@@ -448,7 +448,7 @@ summary:focus-visible {
   gap: 18px;
 }
 
-/* -------- Welcome — smaranz-style: mark above a light title, choice word -------- */
+/* -------- Welcome — a mark above a light title, with a choice word -------- */
 
 .welcome-screen {
   max-width: 640px;
@@ -872,6 +872,35 @@ summary:focus-visible {
   background: transparent;
   padding: 0;
   border-radius: 0;
+}
+
+/* Nothing came back — a quiet explanation instead of a blank bubble */
+.empty-response-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.empty-response-retry {
+  background: var(--text);
+  border: none;
+  border-radius: 999px;
+  color: #212121;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.empty-response-retry:hover {
+  background: #ffffff;
+  transform: scale(1.03);
 }
 
 .assistant-body p {

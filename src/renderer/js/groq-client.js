@@ -97,7 +97,7 @@ class GroqClient {
     const requestedQuestionCount = Math.max(3, Math.min(12, Number.parseInt(questionCountMatch?.[1], 10) || 5));
     const quizTokenBudget = 900 + requestedQuestionCount * 520;
     // Enough room for complete quizzes even when an image selects a vision model.
-    const maxTokens = Math.min(8192, Math.max(configuredMaxTokens, 1024, isQuizReq ? quizTokenBudget : 0));
+    let maxTokens = Math.min(8192, Math.max(configuredMaxTokens, 1024, isQuizReq ? quizTokenBudget : 0));
     const temperature = isQuizReq
       ? Math.min(Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7, 0.3)
       : (Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7);
@@ -176,6 +176,13 @@ class GroqClient {
       finalMetrics: null
     };
 
+    // Deep effort burns output budget on thinking — give it room to answer.
+    const reasoningEffort = { 'openai/gpt-oss-120b': 'high', 'openai/gpt-oss-20b': 'medium' };
+    const effort = reasoningEffort[model] || null;
+    if (effort === 'high') {
+      maxTokens = Math.max(maxTokens, 8192);
+    }
+
     await this.streamRound({
       apiKey,
       model,
@@ -190,11 +197,13 @@ class GroqClient {
       onDone,
       onError,
       stats,
-      round: 0
+      round: 0,
+      effort,
+      effortFellBack: false
     });
   }
 
-  async streamRound({ apiKey, model, temperature, maxTokens, payloadMessages, payloadTools, toolMap, onToolCall, onChunk, onMetrics, onDone, onError, stats, round }) {
+  async streamRound({ apiKey, model, temperature, maxTokens, payloadMessages, payloadTools, toolMap, onToolCall, onChunk, onMetrics, onDone, onError, stats, round, effort = null, effortFellBack = false }) {
     const MAX_TOOL_ROUNDS = 5;
 
     const controller = new AbortController();
@@ -281,11 +290,10 @@ class GroqClient {
         payloadBody.tools = payloadTools;
         payloadBody.tool_choice = 'auto';
       }
-      // Let the model spend time thinking, for quality: deeper effort on the
-      // bigger models, lighter on the fast ones.
-      const reasoningEffort = { 'openai/gpt-oss-120b': 'high', 'openai/gpt-oss-20b': 'medium' };
-      if (reasoningEffort[model]) {
-        payloadBody.reasoning_effort = reasoningEffort[model];
+      // Let the model spend time thinking, for quality — deeper effort on
+      // the bigger models, lighter on the fast ones.
+      if (effort) {
+        payloadBody.reasoning_effort = effort;
       }
 
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -382,7 +390,26 @@ class GroqClient {
           payloadTools, toolMap,
           onToolCall, onChunk, onMetrics, onDone, onError,
           stats,
-          round: round + 1
+          round: round + 1,
+          effort,
+          effortFellBack
+        });
+      }
+
+      // Deep reasoning can burn the whole output budget before a single word
+      // of the answer — the stream ends "length" with nothing to show. Retry
+      // once at a lighter effort so the question still gets answered.
+      const starved = finishReason === 'length' && !stats.fullText.trim();
+      if (starved && effort && !effortFellBack && this.activeController === controller) {
+        const nextEffort = effort === 'high' ? 'medium' : 'low';
+        return this.streamRound({
+          apiKey, model, temperature, maxTokens,
+          payloadMessages, payloadTools, toolMap,
+          onToolCall, onChunk, onMetrics, onDone, onError,
+          stats,
+          round,
+          effort: nextEffort,
+          effortFellBack: true
         });
       }
 
