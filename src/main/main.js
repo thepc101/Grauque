@@ -4,7 +4,7 @@ const fs = require('fs');
 const { exec } = require('child_process');
 const pdfParser = require('./pdf-parser');
 const skillsManager = require('./skills-manager');
-const { searchWeb } = require('./web-search');
+const { searchWeb, fetchPage } = require('./web-search');
 const mcpManager = require('./mcp-manager');
 const {
   startDoubleOptionListener,
@@ -47,6 +47,18 @@ function loadSettings() {
         parsed.model.includes('qwen')
       )) {
         parsed.model = 'openai/gpt-oss-120b';
+      }
+      // The old "Web pages" preset pointed at an npm package that does not
+      // exist, so it silently never connected. Swap it for the built-in
+      // web reader/search that ships with the app.
+      if (Array.isArray(parsed.mcpServers)) {
+        parsed.mcpServers = parsed.mcpServers.map(server => {
+          const brokenFetch = server
+            && server.command === 'npx'
+            && Array.isArray(server.args)
+            && server.args.some(arg => String(arg).includes('@modelcontextprotocol/server-fetch'));
+          return brokenFetch ? { name: server.name || 'Web pages', builtin: 'web' } : server;
+        });
       }
       return { ...defaultSettings, ...parsed };
     }
@@ -320,13 +332,87 @@ ipcMain.handle('web:search', async (_event, query) => {
 });
 
 // MCP — tool discovery and execution.
-ipcMain.handle('mcp:list-tools', () => mcpManager.listTools());
+ipcMain.handle('mcp:list-tools', () => {
+  const tools = mcpManager.listTools();
+  const settings = loadSettings();
+  const hasBuiltinWeb = Array.isArray(settings.mcpServers)
+    && settings.mcpServers.some(server => server && server.builtin === 'web');
+  if (hasBuiltinWeb) {
+    tools.push({
+      server: 'Web pages',
+      name: 'search_web',
+      description: 'Search the live web for current information. Returns titles, URLs, snippets, and readable text from the top pages.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'What to search for, in plain words.' }
+        },
+        required: ['query']
+      }
+    });
+    tools.push({
+      server: 'Web pages',
+      name: 'fetch_page',
+      description: 'Read the full text of a web page. Provide the complete http(s) URL.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'The full http(s) URL of the page to read.' }
+        },
+        required: ['url']
+      }
+    });
+  }
+  return tools;
+});
+
+function formatWebResults(query, results) {
+  if (!Array.isArray(results) || results.length === 0) {
+    return `No web results found for "${query}".`;
+  }
+  const blocks = results.map((result, i) => {
+    let block = `[${i + 1}] ${result.title}\n${result.url}`;
+    if (result.snippet) block += `\n${result.snippet}`;
+    if (result.page) block += `\n\n${result.page.slice(0, 2200)}`;
+    return block;
+  });
+  return `Web results for "${query}" (retrieved just now):\n\n${blocks.join('\n\n')}`.slice(0, 12000);
+}
 
 ipcMain.handle('mcp:call-tool', async (_event, { server, name, arguments: args }) => {
+  // Built-in web tools — no external package, no failed npx install.
+  if (server === 'Web pages') {
+    const input = args || {};
+    if (name === 'search_web') {
+      const query = String(input.query || '').trim();
+      if (!query) throw new Error('Provide a search query.');
+      const results = await searchWeb(query, { limit: 6, fetchPages: 3 });
+      return formatWebResults(query, results);
+    }
+    if (name === 'fetch_page') {
+      const url = String(input.url || '').trim();
+      if (!/^https?:\/\//i.test(url)) throw new Error('Provide a full http(s) URL.');
+      const text = await fetchPage(url);
+      if (!text || text.length < 40) throw new Error('That page had no readable text.');
+      return `Text from ${url}:\n\n${text}`;
+    }
+  }
   return mcpManager.callTool(server, name, args);
 });
 
-ipcMain.handle('mcp:status', () => mcpManager.status());
+ipcMain.handle('mcp:status', () => {
+  const status = mcpManager.status();
+  const settings = loadSettings();
+  const builtins = Array.isArray(settings.mcpServers)
+    ? settings.mcpServers.filter(server => server && server.builtin)
+    : [];
+  for (const server of builtins) {
+    status.servers += 1;
+    status.configured += 1;
+    status.tools += server.builtin === 'web' ? 2 : 0;
+  }
+  return status;
+});
 
 // Test API Key and fetch live models
 ipcMain.handle('groq:test-key', async (_event, apiKey) => {

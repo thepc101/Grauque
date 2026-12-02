@@ -11,6 +11,7 @@ class StudentStudio {
 
     // Audio Overview synthesis state
     this.activeAudioUtterance = null;
+    this.activeAudioStop = null;
     this.audioOverviewPlaying = false;
     this.audioPlaybackRate = 1.05;
   }
@@ -495,7 +496,7 @@ Please include:
   createAudioOverviewWidget(title, summaryScript, widgetId) {
     const audioId = widgetId || ('audio_' + Math.random().toString(36).substring(2, 9));
     const container = document.createElement('div');
-    container.className = 'notebooklm-audio-widget';
+    container.className = 'audio-overview-widget';
     container.id = audioId;
 
     container.innerHTML = `
@@ -529,14 +530,14 @@ Please include:
         </div>
 
         <div class="audio-player-controls">
-          <button class="audio-play-btn" id="${audioId}-play" title="Play / Pause Audio Deep Dive">
+          <button class="audio-play-btn" id="${audioId}-play" title="Play / Pause audio overview">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" id="${audioId}-play-icon">
               <polygon points="5 3 19 12 5 21 5 3"></polygon>
             </svg>
-            <span id="${audioId}-play-label">Play audio</span>
+            <span id="${audioId}-play-label">Play</span>
           </button>
 
-          <button class="audio-stop-btn" id="${audioId}-stop" title="Stop Audio">
+          <button class="audio-stop-btn" id="${audioId}-stop" title="Stop audio">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
               <rect x="6" y="6" width="12" height="12" rx="2"></rect>
             </svg>
@@ -563,6 +564,53 @@ Please include:
     return container;
   }
 
+  splitForSpeech(text) {
+    const sentences = String(text || '')
+      .replace(/\s+/g, ' ')
+      .split(/(?<=[.!?])\s+/)
+      .filter(Boolean);
+    const chunks = [];
+    let current = '';
+    for (const sentence of sentences) {
+      if (sentence.length > 400) {
+        // A long run-on sentence: split at commas so nothing gets clipped.
+        for (const part of sentence.split(/,\s+/)) {
+          if (current && current.length + part.length + 2 > 220) {
+            chunks.push(current);
+            current = '';
+          }
+          current += (current ? ', ' : '') + part;
+        }
+      } else {
+        if (current && current.length + sentence.length + 1 > 220) {
+          chunks.push(current);
+          current = '';
+        }
+        current += (current ? ' ' : '') + sentence;
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks.length ? chunks : [String(text || '').trim()].filter(Boolean);
+  }
+
+  pickSpeechVoice() {
+    if (!window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices();
+    return voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en') && /(Daniel|Samantha|Alex|Ava|Allison|Serena)/i.test(v.name))
+      || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en'))
+      || null;
+  }
+
+  stopAudioOverview() {
+    if (this.activeAudioStop) {
+      try { this.activeAudioStop(); } catch (_) { /* already stopped */ }
+      this.activeAudioStop = null;
+    } else if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    this.audioOverviewPlaying = false;
+  }
+
   bindAudioWidgetEvents(audioId, scriptText) {
     const playBtn = document.getElementById(`${audioId}-play`);
     const stopBtn = document.getElementById(`${audioId}-stop`);
@@ -571,93 +619,117 @@ Please include:
     const waveform = document.getElementById(`${audioId}-waveform`);
     const speedButtons = document.querySelectorAll(`#${audioId} .audio-speed-btn`);
 
-    let currentRate = 1.05;
+    const cleanScript = String(scriptText || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+      .replace(/[*_~`#>|]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const chunks = this.splitForSpeech(cleanScript);
+    let chunkIndex = 0;
+    let currentRate = 1.0;
+    let state = 'idle'; // idle | playing | paused
+    let runToken = 0;
+
+    const paint = () => {
+      const playing = state === 'playing';
+      waveform?.classList.toggle('active', playing);
+      if (playIcon) {
+        playIcon.innerHTML = playing
+          ? '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>'
+          : '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
+      }
+      if (playLabel) playLabel.textContent = playing ? 'Pause' : (state === 'paused' ? 'Resume' : 'Play');
+    };
+
+    const stop = () => {
+      runToken++;
+      chunkIndex = 0;
+      state = 'idle';
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      paint();
+      if (this.activeAudioStop === stop) this.activeAudioStop = null;
+      this.audioOverviewPlaying = false;
+    };
+
+    const speakNext = (token) => {
+      if (token !== runToken || state !== 'playing') return;
+      if (chunkIndex >= chunks.length) {
+        state = 'idle';
+        chunkIndex = 0;
+        paint();
+        this.audioOverviewPlaying = false;
+        if (this.activeAudioStop === stop) this.activeAudioStop = null;
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(chunks[chunkIndex]);
+      utterance.rate = currentRate;
+      const voice = this.pickSpeechVoice();
+      if (voice) utterance.voice = voice;
+      utterance.onend = () => {
+        if (token !== runToken) return;
+        chunkIndex++;
+        speakNext(token);
+      };
+      utterance.onerror = (event) => {
+        if (token !== runToken) return;
+        if (event && event.error === 'canceled') return;
+        // Skip a chunk that fails rather than killing the whole briefing.
+        chunkIndex++;
+        speakNext(token);
+      };
+      window.speechSynthesis.speak(utterance);
+      this.audioOverviewPlaying = true;
+    };
+
+    const start = () => {
+      if (!window.speechSynthesis) {
+        alert('Speech synthesis is not supported on this device.');
+        return;
+      }
+      if (this.activeAudioStop && this.activeAudioStop !== stop) this.activeAudioStop();
+      this.activeAudioStop = stop;
+      window.speechSynthesis.cancel();
+      runToken++;
+      chunkIndex = 0;
+      state = 'playing';
+      this.audioOverviewPlaying = true;
+      paint();
+      // Let the cancel settle before queueing the first sentence.
+      setTimeout(() => speakNext(runToken), 60);
+    };
 
     speedButtons.forEach(btn => {
       btn.addEventListener('click', () => {
         speedButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentRate = parseFloat(btn.getAttribute('data-speed')) || 1.0;
-        if (window.speechSynthesis && window.speechSynthesis.speaking) {
-          // Restart with new rate
-          window.speechSynthesis.cancel();
-          startSpeaking();
-        }
+        if (state === 'playing' || state === 'paused') start();
       });
     });
 
-    const cleanScript = scriptText
-      .replace(/```[\s\S]*?```/g, '')
-      .replace(/\$\$[\s\S]*?\$\$/g, '')
-      .replace(/[*_~`#>-]/g, ' ')
-      .trim();
-
-    const startSpeaking = () => {
+    playBtn?.addEventListener('click', () => {
       if (!window.speechSynthesis) {
         alert('Speech synthesis is not supported on this device.');
         return;
       }
-      window.speechSynthesis.cancel();
-
-      const utterance = new SpeechSynthesisUtterance(cleanScript);
-      utterance.rate = currentRate;
-
-      const voices = window.speechSynthesis.getVoices();
-      const naturalVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Daniel') || v.name.includes('Samantha') || v.name.includes('Alex')));
-      if (naturalVoice) utterance.voice = naturalVoice;
-
-      utterance.onstart = () => {
+      if (state === 'playing') {
+        window.speechSynthesis.pause();
+        state = 'paused';
+        this.audioOverviewPlaying = false;
+        paint();
+      } else if (state === 'paused') {
+        window.speechSynthesis.resume();
+        state = 'playing';
         this.audioOverviewPlaying = true;
-        waveform?.classList.add('active');
-        if (playIcon) playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>';
-        if (playLabel) playLabel.textContent = 'Pause';
-      };
-
-      utterance.onend = () => {
-        this.audioOverviewPlaying = false;
-        waveform?.classList.remove('active');
-        if (playIcon) playIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
-        if (playLabel) playLabel.textContent = 'Play Deep Dive';
-      };
-
-      utterance.onerror = () => {
-        this.audioOverviewPlaying = false;
-        waveform?.classList.remove('active');
-        if (playIcon) playIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
-        if (playLabel) playLabel.textContent = 'Play Deep Dive';
-      };
-
-      window.speechSynthesis.speak(utterance);
-    };
-
-    playBtn?.addEventListener('click', () => {
-      if (!window.speechSynthesis) return;
-
-      if (window.speechSynthesis.speaking) {
-        if (window.speechSynthesis.paused) {
-          window.speechSynthesis.resume();
-          waveform?.classList.add('active');
-          if (playIcon) playIcon.innerHTML = '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>';
-          if (playLabel) playLabel.textContent = 'Pause';
-        } else {
-          window.speechSynthesis.pause();
-          waveform?.classList.remove('active');
-          if (playIcon) playIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
-          if (playLabel) playLabel.textContent = 'Resume';
-        }
+        paint();
       } else {
-        startSpeaking();
+        start();
       }
     });
 
-    stopBtn?.addEventListener('click', () => {
-      if (window.speechSynthesis) {
-        window.speechSynthesis.cancel();
-      }
-      waveform?.classList.remove('active');
-      if (playIcon) playIcon.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
-      if (playLabel) playLabel.textContent = 'Play Deep Dive';
-    });
+    stopBtn?.addEventListener('click', stop);
+    paint();
   }
 
   // --- Pomodoro Focus Timer ---

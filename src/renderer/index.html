@@ -244,27 +244,33 @@
     </div>
   </div>
 
-  <!-- Quiz side panel — opens beside the chat, minimizes to a grip -->
+  <!-- Quiz side panel — opens beside the chat, minimizes to a small pill -->
   <div class="quiz-panel" id="quiz-panel" aria-hidden="true">
-    <div class="quiz-panel-grip" id="quiz-panel-grip" title="Open quiz">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="m12 5 7 7-7 7"></path>
-      </svg>
-      <span class="grip-label">Quiz</span>
-    </div>
     <div class="quiz-panel-header">
       <span class="quiz-panel-title" id="quiz-panel-title">Quiz</span>
-      <button class="quiz-panel-btn" id="btn-minimize-quiz" title="Minimize">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="m5 12 7-7 7 7"></path>
+      <button class="quiz-panel-btn" id="btn-minimize-quiz" title="Minimize" aria-label="Minimize quiz">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
         </svg>
       </button>
-      <button class="quiz-panel-btn" id="btn-close-quiz" title="Close">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="6" x2="18" y2="18"></line></svg>
+      <button class="quiz-panel-btn" id="btn-close-quiz" title="Close" aria-label="Close quiz">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
       </button>
     </div>
     <div class="quiz-panel-body" id="quiz-panel-body"></div>
   </div>
+
+  <!-- Shown only while the quiz panel is minimized, so it always has a way back -->
+  <button class="quiz-restore-tab" id="quiz-restore-tab" title="Open quiz" aria-label="Open quiz" hidden>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"></path>
+      <path d="M8 9h8M8 13h5"></path>
+    </svg>
+    <span>Quiz</span>
+  </button>
 
   <!-- Settings Modal -->
   <div class="modal-overlay" id="settings-modal">
@@ -335,7 +341,7 @@
             </button>
             <button type="button" class="mcp-preset" data-preset="web">
               <span class="mcp-preset-name">Web pages</span>
-              <span class="mcp-preset-desc">Read the full text of any web page</span>
+              <span class="mcp-preset-desc">Search the live web and read pages</span>
             </button>
           </div>
 

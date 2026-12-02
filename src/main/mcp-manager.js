@@ -22,7 +22,7 @@ class McpManager {
 
   // Apply the settings array; starts and stops servers as needed.
   applyConfig(servers) {
-    this.config = Array.isArray(servers) ? servers.filter(s => s && s.name) : [];
+    this.config = Array.isArray(servers) ? servers.filter(s => s && s.name && !s.builtin) : [];
     const wanted = new Map(this.config.map(server => [server.name, server]));
 
     // Stop removed or changed servers.

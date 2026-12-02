@@ -73,9 +73,10 @@ class GrauqueApp {
     this.quizPanel = document.getElementById('quiz-panel');
     this.quizPanelTitle = document.getElementById('quiz-panel-title');
     this.quizPanelBody = document.getElementById('quiz-panel-body');
-    this.quizPanelGrip = document.getElementById('quiz-panel-grip');
+    this.quizRestoreTab = document.getElementById('quiz-restore-tab');
     this.btnMinimizeQuiz = document.getElementById('btn-minimize-quiz');
     this.btnCloseQuiz = document.getElementById('btn-close-quiz');
+    this.currentQuizData = null;
     this.quizQuestionCount = 10;
 
     // PDF attachment state
@@ -519,7 +520,7 @@ class GrauqueApp {
       const home = (window.grauqueApi && window.grauqueApi.homeDir) || '';
       const entry = kind === 'files'
         ? { name: 'My files', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', home ? `${home}/Documents` : '~/Documents'] }
-        : { name: 'Web pages', command: 'npx', args: ['-y', '@modelcontextprotocol/server-fetch'] };
+        : { name: 'Web pages', builtin: 'web' };
       this.addMcpServer(entry);
     });
 
@@ -550,14 +551,10 @@ class GrauqueApp {
       });
     });
 
-    // Quiz side panel — minimize to a grip, expand, close
-    this.btnMinimizeQuiz?.addEventListener('click', () => {
-      this.quizPanel?.classList.add('minimized');
-    });
+    // Quiz side panel — minimize to a small pill, restore, close
+    this.btnMinimizeQuiz?.addEventListener('click', () => this.minimizeQuizPanel());
     this.btnCloseQuiz?.addEventListener('click', () => this.closeQuizPanel());
-    this.quizPanelGrip?.addEventListener('click', () => {
-      this.quizPanel?.classList.remove('minimized');
-    });
+    this.quizRestoreTab?.addEventListener('click', () => this.restoreQuizPanel());
 
     // Memory modal
     this.btnOpenMemory?.addEventListener('click', () => this.openMemoryModal());
@@ -1063,6 +1060,7 @@ class GrauqueApp {
   }
 
   renderMessages(messages) {
+    this.studentStudio?.stopAudioOverview?.();
     this.messagesContainer.innerHTML = '';
     const isEmpty = !messages || messages.length === 0;
     document.body.classList.toggle('state-welcome', isEmpty);
@@ -1075,13 +1073,17 @@ class GrauqueApp {
     this.welcomeScreen.style.display = 'none';
 
     messages.forEach((msg, idx) => {
-      this.appendMessageElement(msg, idx);
+      const precedingUserText = [...messages.slice(0, idx)]
+        .reverse()
+        .find(previous => previous.role === 'user' && typeof previous.content === 'string')
+        ?.content || '';
+      this.appendMessageElement(msg, idx, precedingUserText);
     });
 
     this.scrollToBottom();
   }
 
-  appendMessageElement(msg, idx) {
+  appendMessageElement(msg, idx, precedingUserText = '') {
     const row = document.createElement('div');
     row.className = `message-row ${msg.role}`;
     row.id = `msg-${idx}`;
@@ -1194,11 +1196,15 @@ class GrauqueApp {
         if (flashcardWidget) bodyEl.appendChild(flashcardWidget);
       }
 
-      // Check for an audio overview
-      const isAudioOverview = (msg.content || '').includes('Audio Overview') || (msg.content || '').includes('Deep Dive');
+      // An audio overview is requested in chat, so the player belongs here.
+      const isAudioOverview = this.wantsAudioOverview(precedingUserText) || this.looksLikeAudioOverview(msg.content);
       if (isAudioOverview) {
         const bodyEl = row.querySelector(`#body-${idx}`);
-        const audioWidget = this.studentStudio.createAudioOverviewWidget('Audio Overview', msg.content, `audio-widget-${idx}`);
+        const audioWidget = this.studentStudio.createAudioOverviewWidget(
+          this.audioOverviewTitle(precedingUserText),
+          msg.content,
+          `audio-widget-${idx}`
+        );
         if (audioWidget && bodyEl) bodyEl.prepend(audioWidget);
       }
     }
@@ -1743,9 +1749,13 @@ class GrauqueApp {
             if (flashcardWidget) bodyEl.appendChild(flashcardWidget);
           }
 
-          const isAudioOverview = fullText.includes('Audio Overview') || fullText.includes('Deep Dive') || chat.messages[chat.messages.length - 2]?.content?.includes('/audio');
+          const isAudioOverview = this.wantsAudioOverview(userText) || this.looksLikeAudioOverview(fullText) || /\/audio\b/i.test(userText);
           if (isAudioOverview && !quizData && !flashcardData) {
-            const audioWidget = this.studentStudio.createAudioOverviewWidget(chat.title || 'Audio Overview', fullText, `audio-widget-${assistantIndex}`);
+            const audioWidget = this.studentStudio.createAudioOverviewWidget(
+              this.audioOverviewTitle(userText),
+              fullText,
+              `audio-widget-${assistantIndex}`
+            );
             if (audioWidget) bodyEl.prepend(audioWidget);
           }
 
@@ -1795,11 +1805,36 @@ class GrauqueApp {
 
   wantsWebSearch(text) {
     if (!text) return false;
-    const explicit = /\b(?:search|searching|google|look\s?up|browse)\b/i.test(text) &&
-      /\b(?:web|online|internet|latest|current|news|today|now|price|weather|stock|release|updates?)\b/i.test(text);
-    const implicit = /\bwhat(?:'s| is)\s+(?:the\s+)?(?:latest|current)\b/i.test(text) ||
-      /\bany\s+(?:news|updates)\b/i.test(text);
-    return explicit || implicit;
+    const t = String(text);
+    // "Research X" is unambiguous web intent.
+    if (/\bresearch\b/i.test(t)) return true;
+    const asksToSearch = /\b(?:search|searching|google|look\s?up|browse)\b/i.test(t);
+    const webWord = /\b(?:web|online|internet)\b/i.test(t);
+    const fresh = /\b(?:latest|news|recent|updates?|price|weather|stock|score|release date|who won|election|this (?:week|month|year))\b/i.test(t);
+    const questionWord = /\b(?:what|who|when|where|which|how|is|are|was|were|did|does)\b/i.test(t);
+    const needsLive = /\b(?:weather|stock price|share price|score|who won|release date|election results?)\b/i.test(t);
+    const implicit = /\bwhat(?:'s| is)\s+(?:the\s+)?(?:latest|current)\b/i.test(t) ||
+      /\bany\s+(?:news|updates)\b/i.test(t);
+    return needsLive ||
+      (asksToSearch && (webWord || fresh || questionWord)) ||
+      (webWord && /\b(?:search|look|find|check)\b/i.test(t)) ||
+      (fresh && questionWord) ||
+      implicit;
+  }
+
+  looksLikeAudioOverview(text) {
+    return /\b(?:audio overview|deep dive)\b/i.test(String(text || ''));
+  }
+
+  wantsAudioOverview(text) {
+    return /\b(?:audio overview|audio briefing|deep dive|podcast|narrated|read (?:it|this) aloud)\b/i.test(String(text || ''));
+  }
+
+  audioOverviewTitle(text) {
+    const match = String(text || '').match(/\b(?:audio overview|audio briefing|deep dive|podcast(?:\s+about)?|narrated)\b\s*(?:of|on|about|for)?\s*(.*)$/i);
+    let topic = (match?.[1] || '').trim().replace(/^["'“”]|["'“”]$/g, '').replace(/[.?!]+$/, '').trim();
+    if (!topic) return 'Audio Overview';
+    return topic.length > 80 ? `${topic.slice(0, 77).trim()}…` : topic;
   }
 
   extractSearchQuery(text) {
@@ -2022,17 +2057,36 @@ class GrauqueApp {
     if (this.quizPanelTitle) {
       this.quizPanelTitle.textContent = quizData.title || 'Quiz';
     }
-    this.quizPanelBody.replaceChildren();
-    this.quizPanelBody.appendChild(this.quizManager.renderInteractiveQuiz(quizData, 'quiz-panel-widget'));
+    // Reopening the same quiz keeps its answers; a new quiz starts fresh.
+    if (quizData !== this.currentQuizData || !this.quizPanelBody.hasChildNodes()) {
+      this.currentQuizData = quizData;
+      this.quizPanelBody.replaceChildren();
+      this.quizPanelBody.appendChild(this.quizManager.renderInteractiveQuiz(quizData, 'quiz-panel-widget'));
+      this.quizPanelBody.scrollTop = 0;
+    }
     this.quizPanel.classList.add('open');
     this.quizPanel.classList.remove('minimized');
     this.quizPanel.setAttribute('aria-hidden', 'false');
+    if (this.quizRestoreTab) this.quizRestoreTab.hidden = true;
+  }
+
+  minimizeQuizPanel() {
+    if (!this.quizPanel?.classList.contains('open')) return;
+    this.quizPanel.classList.add('minimized');
+    if (this.quizRestoreTab) this.quizRestoreTab.hidden = false;
+  }
+
+  restoreQuizPanel() {
+    if (!this.quizPanel?.classList.contains('open')) return;
+    this.quizPanel.classList.remove('minimized');
+    if (this.quizRestoreTab) this.quizRestoreTab.hidden = true;
   }
 
   closeQuizPanel() {
     if (!this.quizPanel) return;
     this.quizPanel.classList.remove('open', 'minimized');
     this.quizPanel.setAttribute('aria-hidden', 'true');
+    if (this.quizRestoreTab) this.quizRestoreTab.hidden = true;
   }
 
   // In chat, a quiz becomes a quiet line with an open button; the quiz itself
@@ -2220,7 +2274,7 @@ class GrauqueApp {
     servers.forEach(server => {
       const row = document.createElement('div');
       row.className = 'mcp-server-row';
-      const kind = server.url ? 'Online' : 'On this Mac';
+      const kind = server.builtin ? 'Built in' : server.url ? 'Online' : 'On this Mac';
       row.innerHTML = `
         <span class="mcp-server-name">${this.escapeHtml(server.name || 'Untitled tool')}</span>
         <span class="mcp-server-kind">${kind}</span>

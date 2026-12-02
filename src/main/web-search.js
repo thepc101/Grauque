@@ -204,4 +204,4 @@ async function searchWeb(query, { limit = 6, fetchPages = 3 } = {}) {
   return results;
 }
 
-module.exports = { searchWeb };
+module.exports = { searchWeb, fetchPage: fetchPageText };

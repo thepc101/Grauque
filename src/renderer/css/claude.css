@@ -2100,7 +2100,7 @@ summary:focus-visible {
    Audio overview
    ========================================================================== */
 
-.notebooklm-audio-widget {
+.audio-overview-widget {
   margin: 14px 0;
 }
 
@@ -2936,41 +2936,42 @@ input:checked + .toggle-slider::before {
 }
 
 .quiz-panel.minimized {
-  transform: translateX(calc(100% - 38px));
-  pointer-events: auto;
+  transform: translateX(calc(100% + 24px));
+  pointer-events: none;
 }
 
-.quiz-panel-grip {
-  display: none;
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 38px;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 8px;
-  cursor: pointer;
-  color: var(--text-2);
-  border-right: 1px solid var(--hairline);
-  transition: color 0.12s ease;
-}
-
-.quiz-panel.minimized .quiz-panel-grip {
+/* While minimized, this little pill is the way back in. */
+.quiz-restore-tab {
+  position: fixed;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 61;
   display: flex;
-}
-
-.quiz-panel-grip:hover {
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px;
+  background: rgba(42, 42, 45, 0.94);
+  backdrop-filter: blur(40px) saturate(1.8);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  box-shadow: var(--inset-light), 0 12px 32px rgba(0, 0, 0, 0.45);
   color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
 }
 
-.grip-label {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+.quiz-restore-tab:hover {
+  background: rgba(54, 54, 58, 0.96);
+  transform: translateY(-50%) scale(1.04);
+}
+
+.quiz-restore-tab[hidden] {
+  display: none;
 }
 
 .quiz-panel-header {
