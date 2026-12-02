@@ -622,6 +622,7 @@ Please include:
     const cleanScript = String(scriptText || '')
       .replace(/```[\s\S]*?```/g, ' ')
       .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+      .replace(/<[^>]*>/g, ' ')
       .replace(/[*_~`#>|]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();

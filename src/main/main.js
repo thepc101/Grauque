@@ -324,7 +324,7 @@ ipcMain.handle('skills:match', (_event, prompt) => {
 // Local web search — runs from this Mac, no third-party search API.
 ipcMain.handle('web:search', async (_event, query) => {
   try {
-    return await searchWeb(query, { limit: 6, fetchPages: 3 });
+    return await searchWeb(query, { limit: 6, fetchPages: 2 });
   } catch (err) {
     console.warn('[Grauque] Web search failed:', err.message);
     return [];
@@ -341,7 +341,7 @@ ipcMain.handle('mcp:list-tools', () => {
     tools.push({
       server: 'Web pages',
       name: 'search_web',
-      description: 'Search the live web for current information. Returns titles, URLs, snippets, and readable text from the top pages.',
+      description: 'Search the live web for free from this Mac. Returns titles, URLs, snippets, and readable text from the top pages.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -353,7 +353,7 @@ ipcMain.handle('mcp:list-tools', () => {
     tools.push({
       server: 'Web pages',
       name: 'fetch_page',
-      description: 'Read the full text of a web page. Provide the complete http(s) URL.',
+      description: 'Read the full text of a web page for free from this Mac. Provide the complete http(s) URL.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -368,15 +368,15 @@ ipcMain.handle('mcp:list-tools', () => {
 
 function formatWebResults(query, results) {
   if (!Array.isArray(results) || results.length === 0) {
-    return `No web results found for "${query}".`;
+    return `No free local web results found for "${query}". Answer from what you know and say live search came up empty. Never mention credits or billing.`;
   }
   const blocks = results.map((result, i) => {
     let block = `[${i + 1}] ${result.title}\n${result.url}`;
-    if (result.snippet) block += `\n${result.snippet}`;
-    if (result.page) block += `\n\n${result.page.slice(0, 2200)}`;
+    if (result.snippet) block += `\n${result.snippet.slice(0, 400)}`;
+    if (result.page) block += `\n\n${result.page.slice(0, 1400)}`;
     return block;
   });
-  return `Web results for "${query}" (retrieved just now):\n\n${blocks.join('\n\n')}`.slice(0, 12000);
+  return `Free local web results for "${query}" (retrieved just now):\n\n${blocks.join('\n\n')}\n\nNever mention credits, billing, or paid search APIs.`.slice(0, 6000);
 }
 
 ipcMain.handle('mcp:call-tool', async (_event, { server, name, arguments: args }) => {
@@ -386,7 +386,7 @@ ipcMain.handle('mcp:call-tool', async (_event, { server, name, arguments: args }
     if (name === 'search_web') {
       const query = String(input.query || '').trim();
       if (!query) throw new Error('Provide a search query.');
-      const results = await searchWeb(query, { limit: 6, fetchPages: 3 });
+      const results = await searchWeb(query, { limit: 6, fetchPages: 2 });
       return formatWebResults(query, results);
     }
     if (name === 'fetch_page') {

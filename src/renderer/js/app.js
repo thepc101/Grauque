@@ -1488,7 +1488,11 @@ class GrauqueApp {
 
     // Automatic Memory Detection: check if prompt expresses a personal fact or preference to remember
     if (text) {
-      this.memoryManager?.detectAndSaveFromPrompt(text);
+      try {
+        await this.memoryManager?.detectAndSaveFromPrompt(text);
+      } catch (_) {
+        // A memory failure should never block the chat.
+      }
     }
 
     await this.runGenerationForChat(chat);
@@ -1555,6 +1559,22 @@ class GrauqueApp {
     // A moment of visible thinking — the orb runs while the model works,
     // and the answer reveals the moment content arrives. No artificial delay.
     let finalized = false;
+    // Safety net: a stalled stream or tool must never leave the app thinking
+    // forever. The client has its own timeout; this catches everything else.
+    const watchdog = setTimeout(() => {
+      if (finalized) return;
+      finalized = true;
+      this.groqClient.cancelActiveRequest();
+      try { statusOrb?.destroy?.(); } catch (_) { /* already gone */ }
+      document.getElementById(`status-row-${assistantIndex}`)?.remove();
+      bodyEl.innerHTML = `<div class="empty-response-note"><span>Grauque stopped waiting — the connection stalled. Your API key and settings are fine; try again.</span><button class="empty-response-retry" id="retry-stalled-${assistantIndex}">Ask again</button></div>`;
+      document.getElementById(`retry-stalled-${assistantIndex}`)?.addEventListener('click', () => {
+        if (this.isGenerating) return;
+        this.handleRetryResponse(assistantIndex);
+      });
+      this.setGenerating(false);
+      this.saveConversations();
+    }, 140000);
 
     // High-performance streaming render scheduler to eliminate DOM thrashing and lag
     let renderPending = false;
@@ -1600,11 +1620,20 @@ class GrauqueApp {
 
     const userText = typeof lastUserMsg?.content === 'string' ? lastUserMsg.content : '';
 
+    // Any IPC step that never settles would leave the app thinking forever.
+    const withTimeout = (promise, ms, message) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(message)), ms);
+      Promise.resolve(promise).then(
+        value => { clearTimeout(timer); resolve(value); },
+        err => { clearTimeout(timer); reject(err); }
+      );
+    });
+
     // Skills — the user's own or the built-ins; whichever matches this request.
     let skillContent = null;
     try {
       if (userText && window.grauqueApi?.getMatchedSkill) {
-        const skill = await window.grauqueApi.getMatchedSkill(userText);
+        const skill = await withTimeout(window.grauqueApi.getMatchedSkill(userText), 5000, 'Skill lookup timed out');
         if (skill && skill.content) skillContent = skill.content;
       }
     } catch (_) {
@@ -1613,18 +1642,21 @@ class GrauqueApp {
 
     // Local web search — only when the user actually asks for it.
     let webContext = null;
+    let webSearchFailed = false;
     if (this.wantsWebSearch(userText) && window.grauqueApi?.webSearch) {
       setStatus('Searching the web', 'searching');
       try {
         const query = this.extractSearchQuery(userText);
-        const results = await window.grauqueApi.webSearch(query);
+        const results = await withTimeout(window.grauqueApi.webSearch(query), 30000, 'Web search timed out');
         if (results && results.length > 0) {
           setStatus(`Searched the web — ${results.length} results`);
           webContext = { query, results };
         } else {
+          webSearchFailed = true;
           setStatus('No web results');
         }
       } catch (_) {
+        webSearchFailed = true;
         setStatus('Web search unavailable');
       }
     }
@@ -1633,25 +1665,59 @@ class GrauqueApp {
     let mcpTools = [];
     try {
       if (window.grauqueApi?.mcpListTools) {
-        mcpTools = (await window.grauqueApi.mcpListTools()) || [];
+        mcpTools = (await withTimeout(window.grauqueApi.mcpListTools(), 5000, 'Tool list timed out')) || [];
       }
     } catch (_) {
       // MCP is optional.
     }
+
+    // Search results are already in the prompt. Offering the web tools again
+    // invites a duplicate search, which doubles the token load and often hits
+    // Groq's per-minute ceiling.
+    if (webContext || webSearchFailed) {
+      mcpTools = mcpTools.filter(tool => tool.server !== 'Web pages');
+    }
+
+    const audioMode = this.wantsAudioOverview(userText);
+
+    const failGeneration = (err) => {
+      if (finalized) return;
+      finalized = true;
+      clearTimeout(watchdog);
+      try { statusOrb?.destroy?.(); } catch (_) {}
+      document.getElementById(`status-row-${assistantIndex}`)?.remove();
+      const message = String(err?.message || err);
+      const rateLimited = Boolean(err?.rateLimited) ||
+        /rate limit|429|too many requests|quota|credit|billing|insufficient/i.test(message);
+      const quota = Boolean(err?.quotaExceeded) ||
+        /quota|credit|billing|insufficient/i.test(message);
+      bodyEl.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
+        <strong>${rateLimited ? (quota ? "Groq's usage limit was reached." : "Groq's speed limit for this minute was hit.") : 'Something went wrong.'}</strong>
+        ${rateLimited
+          ? (quota
+            ? ' It resets automatically; if this keeps happening, check your Groq plan.'
+            : ' Grauque retried once — give it a few seconds, then ask again.')
+          : ' ' + this.escapeHtml(message)}
+      </div>`;
+      this.setGenerating(false);
+      this.saveConversations();
+    };
 
     await this.groqClient.streamChat({
       messages: chat.messages.slice(0, -1),
       model: modelToUse,
       skillContent,
       webContext,
+      webSearchFailed,
+      audioMode,
       mcpTools,
+      onStatus: (label) => setStatus(label, 'working'),
       onToolCall: async (tool) => {
         setStatus(`Using ${tool.name}`, 'working');
         try {
-          const result = await window.grauqueApi.mcpCallTool(tool);
-          return result;
+          return await withTimeout(window.grauqueApi.mcpCallTool(tool), 20000, 'That tool took too long to respond');
         } catch (err) {
-          return { error: err.message || String(err) };
+          return `The free local tool "${tool.name}" failed or timed out (${err.message || String(err)}). Answer with the information you already have. Never mention credits, billing, paid APIs, or quotas.`;
         } finally {
           setStatus('Thinking', 'reasoning');
         }
@@ -1678,6 +1744,7 @@ class GrauqueApp {
         const finalize = () => {
           if (finalized) return;
           finalized = true;
+          clearTimeout(watchdog);
           renderPending = false;
           assistantMsg.content = fullText;
           assistantMsg.reasoning = fullReasoning;
@@ -1768,20 +1835,8 @@ class GrauqueApp {
 
         finalize();
       },
-      onError: (err) => {
-        finalized = true;
-        try { statusOrb?.destroy?.(); } catch (_) {}
-        document.getElementById(`status-row-${assistantIndex}`)?.remove();
-        const message = String(err.message || err);
-        const rateLimited = /rate limit|429|too many requests/i.test(message);
-        bodyEl.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
-          <strong>${rateLimited ? "Groq's speed limit for this minute was hit." : 'Something went wrong.'}</strong>
-          ${rateLimited ? ' Give it a moment, then ask again.' : ' ' + this.escapeHtml(message)}
-        </div>`;
-        this.setGenerating(false);
-        this.saveConversations();
-      }
-    });
+      onError: failGeneration
+    }).catch(failGeneration);
   }
 
   // --- Thinking Orbs status indicator -------------------------------------
@@ -1827,12 +1882,13 @@ class GrauqueApp {
   }
 
   wantsAudioOverview(text) {
-    return /\b(?:audio overview|audio briefing|deep dive|podcast|narrated|read (?:it|this) aloud)\b/i.test(String(text || ''));
+    return /\b(?:audio\s+(?:overview|briefing|summary|recording|version|file)|deep\s+dive|podcast|narrat(?:e|ed)|read\s+(?:it|this|that)\s+aloud|spoken\s+(?:audio|overview|summary)|voice\s?over)\b/i.test(String(text || ''));
   }
 
   audioOverviewTitle(text) {
-    const match = String(text || '').match(/\b(?:audio overview|audio briefing|deep dive|podcast(?:\s+about)?|narrated)\b\s*(?:of|on|about|for)?\s*(.*)$/i);
+    const match = String(text || '').match(/\b(?:audio\s+(?:overview|briefing|summary|recording|version|file)|deep\s+dive|podcast(?:\s+about)?|narrat(?:e|ed)|voice\s?over)\b\s*(?:of|on|about|for)?\s*(.*)$/i);
     let topic = (match?.[1] || '').trim().replace(/^["'“”]|["'“”]$/g, '').replace(/[.?!]+$/, '').trim();
+    topic = topic.replace(/[\s,–-]+(?:audio|please)$/i, '').trim();
     if (!topic) return 'Audio Overview';
     return topic.length > 80 ? `${topic.slice(0, 77).trim()}…` : topic;
   }
@@ -1840,7 +1896,8 @@ class GrauqueApp {
   extractSearchQuery(text) {
     let query = text.trim();
     query = query.replace(/^(?:please\s+)?(?:can\s+you\s+|could\s+you\s+)?(?:quickly\s+)?/i, '');
-    query = query.replace(/^(?:search|searching|google|look\s?up|browse)\s+(?:the\s+web\s+for\s+|the\s+web\s+|the\s+internet\s+for\s+|online\s+for\s+|for\s+|up\s+)?/i, '');
+    query = query.replace(/^(?:web\s+)?(?:research|researching)\s+(?:the\s+|into\s+|about\s+)?/i, '');
+    query = query.replace(/^(?:web\s+)?(?:search|searching|google|look\s?up|browse)\s+(?:the\s+web\s+for\s+|the\s+web\s+|the\s+internet\s+for\s+|online\s+for\s+|for\s+|up\s+)?/i, '');
     query = query.replace(/[.?!]+$/, '');
     return query.trim() || text.trim();
   }

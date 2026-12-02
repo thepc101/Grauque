@@ -26,12 +26,13 @@ class MemoryManager {
   }
 
   async addMemory(text, category = 'general') {
-    if (!text || !text.trim()) return null;
-    const cleanText = text.trim().replace(/^[-*•\s]+/, '');
+    if (typeof text !== 'string' || !text.trim()) return null;
+    const cleanText = text.trim().replace(/^[-*•\s]+/, '').replace(/\s+/g, ' ').slice(0, 300);
+    if (!cleanText) return null;
 
     const memories = this.getMemories();
     // Check for duplicate
-    const exists = memories.some(m => m.text.toLowerCase() === cleanText.toLowerCase());
+    const exists = memories.some(m => m && typeof m.text === 'string' && m.text.toLowerCase() === cleanText.toLowerCase());
     if (exists) return null;
 
     const newMem = {
@@ -42,7 +43,8 @@ class MemoryManager {
     };
 
     memories.unshift(newMem);
-    this.app.settings.memories = memories;
+    // A runaway memory list would make every request enormous.
+    this.app.settings.memories = memories.slice(0, 50);
 
     if (window.grauqueApi && window.grauqueApi.saveSettings) {
       await window.grauqueApi.saveSettings(this.app.settings);
@@ -82,7 +84,7 @@ class MemoryManager {
    * "Note that I am studying for the MCAT"
    * "Keep in mind that my name is Alex"
    */
-  detectAndSaveFromPrompt(prompt) {
+  async detectAndSaveFromPrompt(prompt) {
     if (!prompt || !this.isMemoryEnabled()) return null;
     const text = prompt.trim();
 
@@ -117,7 +119,7 @@ class MemoryManager {
         }
 
         if (extracted.length >= 4 && extracted.length <= 250) {
-          this.addMemory(extracted);
+          await this.addMemory(extracted);
           return extracted;
         }
       }
@@ -203,7 +205,7 @@ class MemoryManager {
 
   escapeHtml(str) {
     if (!str) return '';
-    return str
+    return String(str)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
