@@ -34,6 +34,12 @@ assert(app.includes('this.settings.webSearchEnabled !== false'), 'web search set
 assert(app.includes('requestedCount'), 'quiz setup honors a requested question count');
 assert(!/confirm\(`Delete/.test(app), 'chat deletion uses the in-app confirmation');
 assert(!/confirm\('Forget/.test(app), 'memory clearing uses the in-app confirmation');
+assert(app.includes('if (this.isPdfParsing)'), 'send waits for PDF extraction');
+assert(app.includes('getFilePath'), 'file paths come from the Electron bridge');
+
+const groqClient = read('src/renderer/js/groq-client.js');
+assert(groqClient.includes('selectDocumentContext'), 'long PDFs use page-aware context');
+assert(/let systemPrompt =/.test(groqClient), 'system prompt can accept document rules');
 
 // 3. Audio overview and speech bridge.
 const audioSkill = read('src/main/skills/audio-overview.md');

@@ -32,10 +32,11 @@ class PdfParserService {
    * @param {Object} options
    * @param {string} [options.filePath] - Absolute path to PDF
    * @param {Buffer|ArrayBuffer|string} [options.fileData] - Binary buffer or base64 string
+   * @param {string} [options.fileName] - Original attachment name, used as the display title
    * @param {number} [options.maxPages=50] - Maximum pages to extract
    * @returns {Promise<Object>}
    */
-  async extractText({ filePath, fileData, maxPages = 50 }) {
+  async extractText({ filePath, fileData, fileName, maxPages = 200 }) {
     let tempPath = null;
     let targetPath = filePath;
 
@@ -70,7 +71,7 @@ class PdfParserService {
         try {
           const result = await this.runNativeExtract(bin, targetPath, maxPages);
           if (result && result.success) {
-            return this.formatResult(result, path.basename(filePath || 'Document.pdf'));
+            return this.formatResult(result, path.basename(filePath || 'Document.pdf'), fileName);
           }
         } catch (nativeErr) {
           console.warn('[PdfParserService] Native extractor failed, using JS fallback:', nativeErr.message);
@@ -78,7 +79,13 @@ class PdfParserService {
       }
 
       // Fallback: Pure Node.js PDF stream extractor
-      return await this.extractWithNodeFallback(targetPath, maxPages);
+      const fallback = await this.extractWithNodeFallback(targetPath, maxPages, fileName);
+      if (!fallback.success) return fallback;
+      return this.formatResult(
+        fallback,
+        path.basename(filePath || fileName || 'Document.pdf'),
+        fileName
+      );
     } finally {
       if (tempPath && fs.existsSync(tempPath)) {
         try { fs.unlinkSync(tempPath); } catch (_) {}
@@ -102,7 +109,7 @@ class PdfParserService {
     });
   }
 
-  extractWithNodeFallback(filePath, maxPages = 50) {
+  extractWithNodeFallback(filePath, maxPages = 50, fileName = null) {
     return new Promise((resolve) => {
       try {
         const buffer = fs.readFileSync(filePath);
@@ -162,7 +169,7 @@ class PdfParserService {
         const fullText = textChunks.map(c => `--- PAGE ${c.page} ---\n${c.text}`).join('\n\n');
         resolve({
           success: true,
-          title: path.basename(filePath),
+          title: fileName || path.basename(filePath),
           totalPages: pagesFound,
           processedPages: pagesFound,
           characterCount: fullText.length,
@@ -181,34 +188,46 @@ class PdfParserService {
     });
   }
 
-  formatResult(rawResult, defaultTitle) {
+  formatResult(rawResult, defaultTitle, preferredTitle = null) {
     const totalPages = rawResult.totalPages || 0;
     const processedPages = rawResult.processedPages || totalPages;
     const rawText = rawResult.text || '';
 
-    // Smart token and length preservation
-    // Groq models have fast OTPM limits; limit to ~24,000 characters (~6,000 words / tokens)
-    // to prevent OTPM errors while giving abundant context for the LLM
-    const MAX_SAFE_CHARS = 28000;
+    // Keep the full document locally; the client selects only the relevant
+    // pages for each request so Groq stays under its per-minute token limit.
+    const MAX_SAFE_CHARS = 500000;
     let safeText = rawText;
     let isTruncated = false;
 
     if (rawText.length > MAX_SAFE_CHARS) {
-      safeText = rawText.slice(0, MAX_SAFE_CHARS) + `\n\n[... Note: PDF content truncated after ${MAX_SAFE_CHARS} characters to stay within Groq fast-inference context limits ...]`;
+      safeText = rawText.slice(0, MAX_SAFE_CHARS) + `\n\n[... Note: this document is very long; content beyond ${MAX_SAFE_CHARS.toLocaleString()} characters was not stored ...]`;
       isTruncated = true;
+    }
+
+    const meaningfulText = safeText.replace(/--- PAGE \d+ ---/g, '').trim();
+    if (!meaningfulText) {
+      return {
+        success: false,
+        error: 'No readable text found. This PDF may be blank, password-protected, or a scan that could not be read.',
+        text: '',
+        pages: rawResult.pages || []
+      };
     }
 
     const wordCount = safeText.split(/\s+/).filter(Boolean).length;
 
     return {
       success: true,
-      title: rawResult.title || defaultTitle,
+      // The attachment keeps the name the user chose, not the PDF's embedded
+      // metadata title or the extractor's temporary filename.
+      title: preferredTitle || rawResult.title || defaultTitle,
       author: rawResult.author || '',
       totalPages,
       processedPages,
       wordCount,
       characterCount: rawResult.characterCount || rawText.length,
       isTruncated,
+      usedOCR: Boolean(rawResult.usedOCR),
       text: safeText,
       pages: rawResult.pages || []
     };

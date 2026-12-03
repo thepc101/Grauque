@@ -89,6 +89,8 @@ class GrauqueApp {
     this.pdfMetaBadge = document.getElementById('pdf-meta-badge');
     this.btnRemovePdf = document.getElementById('btn-remove-pdf');
     this.currentAttachedPdf = null;
+    this.isPdfParsing = false;
+    this.pdfParseRequestId = 0;
 
     // Voice dictation
     this.btnMicPrompt = document.getElementById('btn-mic-prompt');
@@ -412,6 +414,26 @@ class GrauqueApp {
       }
     });
 
+    // PDF chips open the original file in Preview when it is still on disk.
+    const openPdfChip = async (card) => {
+      const targetPath = card?.getAttribute('data-pdf-path');
+      if (!targetPath || !window.grauqueApi?.openPath) return;
+      const result = await window.grauqueApi.openPath(targetPath);
+      if (!result?.success) this.showToast('Could not open this PDF — it may have moved.');
+    };
+    this.messagesContainer?.addEventListener('click', (e) => {
+      const card = e.target.closest('.msg-attached-pdf[data-pdf-path]');
+      if (card) openPdfChip(card);
+    });
+    this.messagesContainer?.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('.msg-attached-pdf[data-pdf-path]');
+      if (card) {
+        e.preventDefault();
+        openPdfChip(card);
+      }
+    });
+
     // Welcome — the dotted-underlined word picks what to ask
     this.welcomeWord?.addEventListener('click', () => {
       const isOpen = this.welcomeWordPop?.classList.toggle('open');
@@ -732,6 +754,8 @@ class GrauqueApp {
   async handlePdfSelected(file) {
     if (!file) return;
 
+    const requestId = ++this.pdfParseRequestId;
+    this.isPdfParsing = true;
     const fileName = file.name || 'Document.pdf';
     if (this.pdfPreviewStrip) {
       this.pdfPreviewStrip.style.display = 'flex';
@@ -747,6 +771,9 @@ class GrauqueApp {
 
     try {
       let filePath = file.path;
+      if (!filePath && window.grauqueApi?.getFilePath) {
+        try { filePath = window.grauqueApi.getFilePath(file) || ''; } catch (_) { filePath = ''; }
+      }
       let fileData = null;
 
       // Fallback if path is empty (e.g. web drag & drop)
@@ -762,10 +789,11 @@ class GrauqueApp {
       }
 
       if (window.grauqueApi && window.grauqueApi.parsePdf) {
-        const result = await window.grauqueApi.parsePdf({ filePath, fileData });
+        const result = await window.grauqueApi.parsePdf({ filePath, fileData, fileName });
+        if (requestId !== this.pdfParseRequestId) return;
         if (result && result.success && result.text) {
-          result.title = result.title || fileName;
-          this.handleParsedPdfResult(result);
+          if (!result.title) result.title = fileName;
+          this.handleParsedPdfResult(result, filePath);
         } else {
           throw new Error(result?.error || 'No readable text content found in PDF.');
         }
@@ -773,14 +801,17 @@ class GrauqueApp {
         throw new Error('PDF extraction service is unavailable.');
       }
     } catch (err) {
+      if (requestId !== this.pdfParseRequestId) return;
       console.error('PDF parsing error:', err);
       if (this.pdfMetaBadge) {
         this.pdfMetaBadge.textContent = `Error: ${err.message || 'Could not parse PDF'}`;
       }
+    } finally {
+      if (requestId === this.pdfParseRequestId) this.isPdfParsing = false;
     }
   }
 
-  handleParsedPdfResult(result) {
+  handleParsedPdfResult(result, sourcePath = '') {
     if (!result || !result.success) return;
 
     this.currentAttachedPdf = {
@@ -789,7 +820,9 @@ class GrauqueApp {
       wordCount: result.wordCount || 0,
       characterCount: result.characterCount || (result.text ? result.text.length : 0),
       text: result.text || '',
-      isTruncated: Boolean(result.isTruncated)
+      isTruncated: Boolean(result.isTruncated),
+      usedOCR: Boolean(result.usedOCR),
+      sourcePath: sourcePath || ''
     };
 
     if (this.pdfPreviewStrip) {
@@ -800,8 +833,9 @@ class GrauqueApp {
     }
     if (this.pdfMetaBadge) {
       const wordStr = this.currentAttachedPdf.wordCount ? ` • ${this.currentAttachedPdf.wordCount.toLocaleString()} words` : '';
-      const truncStr = this.currentAttachedPdf.isTruncated ? ' (truncated for fast inference)' : '';
-      this.pdfMetaBadge.textContent = `Ready • ${this.currentAttachedPdf.totalPages} page${this.currentAttachedPdf.totalPages === 1 ? '' : 's'}${wordStr}${truncStr}`;
+      const ocrStr = this.currentAttachedPdf.usedOCR ? ' • scanned text' : '';
+      const truncStr = this.currentAttachedPdf.isTruncated ? ' • very long (partial)' : '';
+      this.pdfMetaBadge.textContent = `Ready • ${this.currentAttachedPdf.totalPages} page${this.currentAttachedPdf.totalPages === 1 ? '' : 's'}${wordStr}${ocrStr}${truncStr}`;
     }
     if (this.btnAttachPdf) {
       this.btnAttachPdf.classList.add('has-file');
@@ -809,6 +843,8 @@ class GrauqueApp {
   }
 
   clearAttachedPdf() {
+    this.pdfParseRequestId += 1;
+    this.isPdfParsing = false;
     this.currentAttachedPdf = null;
     if (this.pdfPreviewStrip) {
       this.pdfPreviewStrip.style.display = 'none';
@@ -874,11 +910,37 @@ class GrauqueApp {
   }
 
   saveConversations() {
+    const persist = () => localStorage.setItem('grauque_conversations', JSON.stringify(this.conversations));
     try {
-      localStorage.setItem('grauque_conversations', JSON.stringify(this.conversations));
+      persist();
+      return;
     } catch (e) {
-      console.warn('Failed to save conversations:', e);
+      if (e?.name !== 'QuotaExceededError') {
+        console.warn('Failed to save conversations:', e);
+        return;
+      }
     }
+
+    // Documents can be large. If history hits the localStorage quota, release
+    // the extracted text from the oldest chats first so the chats themselves
+    // are never lost.
+    const oldestFirst = [...this.conversations].sort(
+      (a, b) => (a.updatedAt || a.createdAt || 0) - (b.updatedAt || b.createdAt || 0)
+    );
+    for (const chat of oldestFirst) {
+      for (const message of chat.messages || []) {
+        if (!message.pdf?.text) continue;
+        message.pdf.text = '';
+        message.pdf.textReleased = true;
+        try {
+          persist();
+          return;
+        } catch (_) {
+          // Still over quota — release the next document.
+        }
+      }
+    }
+    console.warn('Failed to save conversations: local storage is full.');
   }
 
   createNewConversation() {
@@ -1191,8 +1253,12 @@ class GrauqueApp {
       }
       let pdfHtml = '';
       if (msg.pdf) {
+        const canOpen = Boolean(msg.pdf.sourcePath);
+        const openAttrs = canOpen
+          ? ` data-pdf-path="${this.escapeHtml(msg.pdf.sourcePath)}" role="button" tabindex="0" title="Open in Preview"`
+          : '';
         pdfHtml = `
-          <div class="msg-attached-pdf">
+          <div class="msg-attached-pdf${canOpen ? ' is-openable' : ''}"${openAttrs}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
@@ -1672,6 +1738,10 @@ class GrauqueApp {
     const attachedPdf = this.currentAttachedPdf;
 
     if ((!text && !attachedImage && !attachedPdf) || this.isGenerating) return;
+    if (this.isPdfParsing) {
+      this.showToast('Still reading the document — one moment.');
+      return;
+    }
 
     // A quiz request opens the setup popup — questions and difficulty first.
     if (!this.quizPromptComposed && text && !attachedImage && !attachedPdf && this.isQuizRequest(text)) {

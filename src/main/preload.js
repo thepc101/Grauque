@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('grauqueApi', {
   // Quick Prompt IPC
@@ -24,6 +24,10 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   // PDF Extraction IPC
   parsePdf: (options) => ipcRenderer.invoke('pdf:parse', options),
   pickPdfFile: () => ipcRenderer.invoke('pdf:pick-file'),
+  // Electron 32+ removed File.path; this is the supported replacement.
+  getFilePath: (file) => {
+    try { return webUtils.getPathForFile(file) || ''; } catch (_) { return ''; }
+  },
 
   // Skills
   listSkills: () => ipcRenderer.invoke('skills:list'),
@@ -42,6 +46,7 @@ contextBridge.exposeInMainWorld('grauqueApi', {
 
   // System info & URL Opening
   openExternal: (url) => ipcRenderer.invoke('system:open-external', url),
+  openPath: (targetPath) => ipcRenderer.invoke('system:open-path', targetPath),
   platform: process.platform,
   arch: process.arch,
   homeDir: process.env.HOME || ''

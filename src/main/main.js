@@ -444,6 +444,14 @@ ipcMain.handle('system:open-accessibility-settings', () => {
   return true;
 });
 
+ipcMain.handle('system:open-path', async (_event, targetPath) => {
+  if (!targetPath || typeof targetPath !== 'string' || !/\.pdf$/i.test(targetPath)) {
+    return { success: false, error: 'Only PDF files can be opened here.' };
+  }
+  const error = await shell.openPath(targetPath);
+  return error ? { success: false, error } : { success: true };
+});
+
 ipcMain.handle('system:open-external', (_event, url) => {
   if (url && (url.startsWith('http://') || url.startsWith('https://'))) {
     shell.openExternal(url).catch(() => {});

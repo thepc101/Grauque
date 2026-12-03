@@ -5,6 +5,21 @@ const MEMORY_MAX_CHARS = 2000;
 const REQUEST_TIMEOUT_MS = 120000;
 const RATE_LIMIT_MAX_RETRIES = 1;
 const RATE_LIMIT_MAX_WAIT_MS = 20000;
+// Long documents are never crammed into one request. The relevant pages plus
+// a spread of pages for summaries fit comfortably under Groq's per-minute cap.
+const DOCUMENT_CONTEXT_BUDGET = 15000;
+const DOCUMENT_PAGE_LIMIT = 12;
+const DOCUMENT_STOPWORDS = new Set((
+  'a an the and or but if then than that this these those there their they them ' +
+  'is are was were be been being do does did doing have has had having can could ' +
+  'should would will shall may might must not no yes all any some each other such ' +
+  'to of in on at by for with about into over under between within from up down out ' +
+  'i me my we our you your he him his she her it its we us they them who whom whose ' +
+  'what which when where why how page pages document documents pdf file files ' +
+  'summary summarize summarise overview tell give show please reply answer question ' +
+  'questions whole entire brief short long main key points ideas list using based ' +
+  'according also just only more most very much many few several one two three'
+).split(/\s+/));
 
 class GroqClient {
   constructor(getSettingsFn) {
@@ -23,6 +38,133 @@ class GroqClient {
     if (!model) return false;
     const lower = model.toLowerCase();
     return lower.includes('qwen') || lower.includes('vision');
+  }
+
+  documentTerms(query) {
+    const words = String(query || '').toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [];
+    return [...new Set(words.filter(word => !DOCUMENT_STOPWORDS.has(word)))];
+  }
+
+  splitDocumentPages(text) {
+    const pages = [];
+    const marker = /^--- PAGE (\d+) ---[ \t]*$/gm;
+    let match;
+    let current = null;
+    while ((match = marker.exec(text)) !== null) {
+      if (current) {
+        pages.push({ page: current.page, text: text.slice(current.end, match.index).trim() });
+      }
+      current = { page: Number(match[1]), end: marker.lastIndex };
+    }
+    if (current) {
+      pages.push({ page: current.page, text: text.slice(current.end).trim() });
+    }
+    return pages;
+  }
+
+  // Pick the pages worth sending: the pages the user named, pages that match
+  // the question's terms, and — for overview requests — evenly spaced coverage.
+  selectDocumentContext(pdf, query, budget = DOCUMENT_CONTEXT_BUDGET) {
+    const text = String(pdf?.text || '');
+    if (!text) return '';
+    if (text.length <= budget) return text;
+
+    const pages = this.splitDocumentPages(text);
+    if (pages.length === 0) {
+      const head = Math.floor(budget * 0.7);
+      const tail = Math.floor(budget * 0.25);
+      return `${text.slice(0, head).trim()}\n\n[... middle omitted for length ...]\n\n${text.slice(-tail).trim()}`;
+    }
+
+    const terms = this.documentTerms(query);
+    const askedPages = new Set();
+    const queryText = String(query || '');
+    // "page 4", "pages 3 and 17", "pages 2, 8, and 12" all count.
+    if (/\bpages?\b/i.test(queryText)) {
+      for (const match of queryText.matchAll(/\b(\d{1,4})\b/g)) {
+        askedPages.add(Number(match[1]));
+      }
+    }
+    const summaryIntent = /\b(?:summar|overview|key (?:points|ideas)|main (?:points|ideas)|whole|entire|all (?:the )?pages|brief)\b/i
+      .test(String(query || ''));
+
+    const scored = pages.map((page) => {
+      const lower = page.text.toLowerCase();
+      let score = 0;
+      for (const term of terms) {
+        let hits = 0;
+        let from = 0;
+        while (hits < 5) {
+          const at = lower.indexOf(term, from);
+          if (at === -1) break;
+          hits += 1;
+          from = at + term.length;
+        }
+        if (hits > 0) score += hits * (term.length >= 6 ? 2 : 1);
+      }
+      if (askedPages.has(page.page)) score += 1000;
+      return { ...page, score };
+    });
+
+    const chosen = [];
+    let used = 0;
+    const take = (page) => {
+      if (!page || chosen.some((entry) => entry.page === page.page)) return;
+      const cost = page.text.length + 40;
+      if (chosen.length >= DOCUMENT_PAGE_LIMIT) return;
+      if (used + cost > budget) return;
+      chosen.push(page);
+      used += cost;
+    };
+
+    take(scored[0]);
+    for (const pageNumber of [...askedPages].sort((a, b) => a - b)) {
+      take(scored.find((page) => page.page === pageNumber));
+    }
+
+    if (summaryIntent) {
+      const stride = Math.max(1, Math.floor(pages.length / 4));
+      const finalPageNumber = pages[pages.length - 1].page;
+      for (let pageNumber = stride; pageNumber < finalPageNumber; pageNumber += stride) {
+        take(scored.find((page) => page.page === pageNumber));
+      }
+      take(scored[scored.length - 1]);
+    }
+
+    const ranked = [...scored]
+      .filter((page) => page.score > 0)
+      .sort((a, b) => b.score - a.score);
+    for (const page of ranked) take(page);
+
+    if (chosen.length === 1) {
+      for (const page of scored.slice(1)) {
+        take(page);
+        if (chosen.length >= 3) break;
+      }
+    }
+
+    // A single page can be larger than the whole budget (dense tables, code).
+    // Send its beginning rather than an empty document.
+    if (chosen.length === 0) {
+      return `${text.slice(0, budget).trim()}\n\n[... remainder omitted for length ...]`;
+    }
+
+    chosen.sort((a, b) => a.page - b.page);
+
+    const parts = [];
+    let previous = 0;
+    for (const page of chosen) {
+      if (page.page > previous + 1) {
+        parts.push(`[Pages ${previous + 1}–${page.page - 1} omitted for length]`);
+      }
+      parts.push(`--- PAGE ${page.page} ---\n${page.text}`);
+      previous = page.page;
+    }
+    const finalPage = pages[pages.length - 1].page;
+    if (previous < finalPage) {
+      parts.push(`[Pages ${previous + 1}–${finalPage} omitted for length]`);
+    }
+    return parts.join('\n\n');
   }
 
   buildSystemPrompt(settings, skillContent, webContext, options = {}) {
@@ -121,8 +263,9 @@ class GroqClient {
       : (Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7);
     const isVision = this.isVisionModel(model);
 
-    // Build the message payload.
-    const systemPrompt = this.buildSystemPrompt(settings, skillContent, webContext, { webSearchFailed, audioMode });
+    // Build the message payload. This is `let` because document context below
+    // appends document-handling rules to it.
+    let systemPrompt = this.buildSystemPrompt(settings, skillContent, webContext, { webSearchFailed, audioMode });
 
     // Keep the most recent attached document available during follow-up questions,
     // even after its original message falls outside the short chat-history window.
@@ -133,7 +276,8 @@ class GroqClient {
     if (latestPdfMessage && !latestUserHasPdf && latestUserIndex >= 0) {
       const latestUser = recentMessages[latestUserIndex];
       const pdf = latestPdfMessage.pdf;
-      latestUser.content = `${latestUser.content || ''}\n\n[Context from attached document: "${pdf.title || 'Document.pdf'}"]\n${pdf.text}\n[End attached document context]`;
+      const documentContext = this.selectDocumentContext(pdf, latestUserText);
+      latestUser.content = `${latestUser.content || ''}\n\n[Context from attached document: "${pdf.title || 'Document.pdf'}"]\n${documentContext}\n[End attached document context]`;
     }
 
     if (latestPdfMessage) {
@@ -159,9 +303,10 @@ class GroqClient {
           : 'Please analyze and summarize this attached document.';
 
         if (isLatestUserTurn && msg.pdf.text) {
+          const documentContext = this.selectDocumentContext(msg.pdf, userPrompt);
           payloadMessages.push({
             role: 'user',
-            content: `[Attached PDF: "${msg.pdf.title || 'Document.pdf'}" (${msg.pdf.totalPages || 1} pages)]\n\n--- DOCUMENT CONTENT ---\n${msg.pdf.text}\n--- END OF DOCUMENT ---\n\nUser Question/Instruction:\n${userPrompt}`
+            content: `[Attached PDF: "${msg.pdf.title || 'Document.pdf'}" (${msg.pdf.totalPages || 1} pages)]\n\n--- DOCUMENT CONTENT ---\n${documentContext}\n--- END OF DOCUMENT ---\n\nUser Question/Instruction:\n${userPrompt}`
           });
         } else {
           payloadMessages.push({

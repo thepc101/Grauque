@@ -756,6 +756,15 @@ summary:focus-visible {
   font-size: 13px;
 }
 
+.msg-attached-pdf.is-openable {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.msg-attached-pdf.is-openable:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
 .msg-pdf-name {
   font-weight: 500;
 }
