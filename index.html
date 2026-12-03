@@ -1,141 +1,245 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Download</title>
-  <style>
-    body {
-      max-width: 560px;
-      margin: 80px auto;
-      text-align: center;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download</title>
+
+<style>
+body {
+  margin: 8px;
+  font-family: "Times New Roman", serif;
+  font-size: 16px;
+  color: black;
+  background: white;
+}
+
+header {
+  text-align: center;
+  color: navy;
+  padding: 4px 0 16px;
+}
+
+header h1 {
+  font-size: 26px;
+  font-variant: small-caps;
+  margin: 0;
+}
+
+header p {
+  font-weight: bold;
+  margin: 3px 0;
+  font-size: 14px;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid #999;
+}
+
+main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 10px 5%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8%;
+}
+
+h2 {
+  color: navy;
+  font-size: 18px;
+}
+
+li {
+  margin-bottom: 22px;
+  padding-left: 2px;
+}
+
+a {
+  color: purple;
+  text-decoration: underline;
+}
+
+select {
+  font-family: inherit;
+  font-size: 16px;
+}
+
+.small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+footer {
+  text-align: center;
+  color: navy;
+  font-size: 12px;
+  padding: 16px;
+}
+
+@media (max-width: 650px) {
+  main {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+</style>
 </head>
+
 <body>
+
+<header>
   <h1>Download</h1>
+  <p>Mac Application</p>
+</header>
 
-  <p>
-    <label for="architecture">Mac architecture:</label>
-    <select id="architecture">
-      <option value="arm64">Apple Silicon</option>
-      <option value="x64">Intel</option>
-    </select>
-  </p>
+<hr>
 
-  <p id="version">Checking latest release...</p>
-  <p id="result"></p>
-  <p><a id="download" hidden>Download</a></p>
-  <p id="status"></p>
+<main>
 
-  <p><a id="release-page" href="https://github.com/thepc101/grauque/releases">View release on GitHub</a></p>
+<section>
+  <h2>Download Options</h2>
+  <ul>
+    <li>
+      <label for="architecture">Select your Mac:</label>
+      <select id="architecture">
+        <option value="arm64">Apple Silicon</option>
+        <option value="x64">Intel</option>
+      </select>
+    </li>
 
-  <script>
-    const repository = "thepc101/grauque";
-    const releaseApi = `https://api.github.com/repos/${repository}/releases/latest`;
+    <li>
+      <a href="https://github.com/thepc101/grauque/releases">
+        View all releases
+      </a>
+    </li>
+  </ul>
+</section>
 
-    const architecture = document.getElementById("architecture");
-    const version = document.getElementById("version");
-    const result = document.getElementById("result");
-    const download = document.getElementById("download");
-    const status = document.getElementById("status");
-    const releasePage = document.getElementById("release-page");
+<section>
+  <h2>Latest Release</h2>
+  <ul>
+    <li>
+      <span id="version">Checking latest release...</span>
+      <span id="published" class="small"></span>
+    </li>
 
-    let releaseAssets = [];
+    <li>
+      <span id="asset-name">Checking downloads...</span>
+      <span id="asset-size" class="small"></span>
+    </li>
 
-    function architectureMatches(filename, target) {
-      const name = filename.toLowerCase();
+    <li>
+      <a id="download" href="#" hidden>Download</a>
+      <span id="status" class="small"></span>
+    </li>
+  </ul>
+</section>
 
-      const universal = /universal|universal2|all[-_. ]?architectures/.test(name);
-      if (universal) return true;
+</main>
 
-      if (target === "arm64") {
-        return /arm64|aarch64|apple[-_. ]?silicon|(^|[-_.])m[1-9]($|[-_.])/.test(name);
-      }
+<hr>
 
-      return /x86_64|x64|amd64|intel/.test(name);
+<footer>
+  <a href="https://github.com/thepc101/grauque">
+    GitHub Repository
+  </a>
+</footer>
+
+<script>
+const repository = "thepc101/grauque";
+
+const architecture = document.getElementById("architecture");
+const version = document.getElementById("version");
+const published = document.getElementById("published");
+const assetName = document.getElementById("asset-name");
+const assetSize = document.getElementById("asset-size");
+const download = document.getElementById("download");
+const status = document.getElementById("status");
+
+let assets = [];
+
+function findInstaller(target) {
+  const installers = assets.filter(asset =>
+    /\.dmg$/i.test(asset.name)
+  );
+
+  if (target === "x64") {
+    return installers.find(asset =>
+      /^Grauque-\d+(?:\.\d+)*\.dmg$/i.test(asset.name)
+    ) || null;
+  }
+
+  return installers.find(asset =>
+    /(arm64|aarch64|apple[-_. ]?silicon)/i.test(asset.name)
+  ) || null;
+}
+
+function updateDownload() {
+  const asset = findInstaller(architecture.value);
+
+  download.hidden = true;
+  assetName.textContent = "";
+  assetSize.textContent = "";
+
+  if (!asset) {
+    assetName.textContent = "No matching installer found.";
+    status.textContent =
+      "Check GitHub releases for this architecture.";
+    return;
+  }
+
+  assetName.textContent = asset.name;
+
+  assetSize.textContent = asset.size
+    ? (asset.size / 1048576).toFixed(1) + " MB"
+    : "";
+
+  download.href = asset.browser_download_url;
+  download.textContent = "Download " + asset.name;
+  download.hidden = false;
+
+  status.textContent = "Direct download from GitHub.";
+}
+
+async function loadRelease() {
+  try {
+    const response = await fetch(
+      `https://api.github.com/repos/${repository}/releases/latest`
+    );
+
+    if (!response.ok) {
+      throw new Error("GitHub returned HTTP " + response.status);
     }
 
-    function findInstaller(target) {
-      const installers = releaseAssets.filter(asset =>
-        /\.(dmg|pkg|zip)$/i.test(asset.name) &&
-        !/source[-_. ]?code/i.test(asset.name)
-      );
+    const release = await response.json();
 
-      const matches = installers.filter(asset =>
-        architectureMatches(asset.name, target)
-      );
+    assets = release.assets || [];
 
-      matches.sort((a, b) => {
-        const score = asset => {
-          const name = asset.name.toLowerCase();
-          let value = 0;
-          if (/\.dmg$|\.pkg$/.test(name)) value += 2;
-          if (target === "arm64" && /arm64|aarch64/.test(name)) value += 3;
-          if (target === "x64" && /x86_64|x64|amd64|intel/.test(name)) value += 3;
-          if (/universal/.test(name)) value += 1;
-          return value;
-        };
-        return score(b) - score(a);
-      });
+    version.textContent =
+      release.name || release.tag_name || "Latest release";
 
-      return matches[0] || null;
-    }
+    published.textContent = release.published_at
+      ? "Published " +
+        new Date(release.published_at).toLocaleDateString()
+      : "";
 
-    function updateDownload() {
-      const asset = findInstaller(architecture.value);
+    updateDownload();
 
-      download.hidden = true;
-      result.textContent = "";
+  } catch (error) {
+    version.textContent = "Unable to load release.";
+    assetName.textContent = "";
+    status.textContent = error.message;
+  }
+}
 
-      if (!asset) {
-        status.textContent =
-          "No installer clearly matching this architecture was found in the latest release.";
-        return;
-      }
+architecture.addEventListener("change", updateDownload);
 
-      result.textContent = asset.name;
-      download.href = asset.browser_download_url;
-      download.textContent = "Download " + asset.name;
-      download.hidden = false;
+loadRelease();
+</script>
 
-      const size = asset.size
-        ? " (" + (asset.size / 1024 / 1024).toFixed(1) + " MB)"
-        : "";
-      status.textContent = "Latest release asset" + size + ".";
-    }
-
-    async function loadLatestRelease() {
-      try {
-        const response = await fetch(releaseApi, {
-          headers: { Accept: "application/vnd.github+json" }
-        });
-
-        if (!response.ok) {
-          throw new Error("GitHub returned HTTP " + response.status + ".");
-        }
-
-        const release = await response.json();
-        releaseAssets = release.assets || [];
-
-        version.textContent =
-          (release.name || release.tag_name || "Latest release") +
-          (release.published_at
-            ? " — " + new Date(release.published_at).toLocaleDateString()
-            : "");
-
-        releasePage.href = release.html_url ||
-          `https://github.com/${repository}/releases`;
-
-        updateDownload();
-      } catch (error) {
-        version.textContent = "Could not load the latest release.";
-        status.textContent = error.message;
-      }
-    }
-
-    architecture.addEventListener("change", updateDownload);
-    loadLatestRelease();
-  </script>
 </body>
 </html>
