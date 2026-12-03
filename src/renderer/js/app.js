@@ -255,28 +255,28 @@ class GrauqueApp {
       this.updateReadyToInstall = false;
       this.updatePillEl.classList.add('is-available');
       this.updateBtn.disabled = false;
-      this.updateLabel.textContent = `Update to ${latest}`;
+      this.updateLabel.textContent = 'Update';
       this.updateBtn.title = `Grauque ${latest} is available`;
       return;
     }
     if (state === 'downloading') {
       this.updatePillEl.classList.add('is-downloading');
       this.updateBtn.disabled = true;
-      this.updateLabel.textContent = typeof pct === 'number' ? `Downloading ${pct}%` : 'Preparing…';
+      this.updateLabel.textContent = typeof pct === 'number' ? `Updating ${pct}%` : 'Updating…';
       this.updateBtn.title = 'Downloading the update';
       return;
     }
     if (state === 'ready') {
       this.updatePillEl.classList.add('is-ready');
       this.updateBtn.disabled = false;
-      this.updateLabel.textContent = 'Restart to update';
+      this.updateLabel.textContent = 'Restart';
       this.updateBtn.title = 'The update is downloaded — restart to install';
       return;
     }
     if (state === 'failed') {
       this.updatePillEl.classList.add('is-available');
       this.updateBtn.disabled = false;
-      this.updateLabel.textContent = `Update to ${this.updateLatest || 'the latest version'}`;
+      this.updateLabel.textContent = 'Update';
       this.updateBtn.title = 'The last attempt failed — try again';
       return;
     }
