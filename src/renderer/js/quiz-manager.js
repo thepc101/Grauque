@@ -226,17 +226,53 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
     }
   }
 
-  renderInteractiveQuiz(quizData, containerId) {
+  renderInteractiveQuiz(quizData, containerId, opts = {}) {
     const container = document.createElement('div');
     container.className = 'interactive-quiz-container';
     container.id = containerId || `quiz-${Date.now()}`;
     container.tabIndex = 0;
 
     const totalQuestions = quizData.questions.length;
+    const store = this.app && this.app.stateStore ? this.app.stateStore : null;
+    const chatId = opts.chatId || null;
+    const resume = Boolean(opts.resume);
+
+    // A finished quiz reopens fresh — "retake" clears its saved progress.
+    let saved = null;
+    if (store && chatId && resume) {
+      const loaded = store.loadQuizState(chatId);
+      if (loaded && !loaded.finished && Array.isArray(loaded.answers)) {
+        saved = loaded;
+      }
+    } else if (store && chatId) {
+      store.clearQuizState(chatId);
+    }
+
     const answers = new Array(totalQuestions).fill(null); // index -> selected optionIndex
+    if (saved) {
+      saved.answers.slice(0, totalQuestions).forEach((value, i) => {
+        if (Number.isInteger(value) && value >= 0) answers[i] = value;
+      });
+    }
     const hintsShown = new Set();
-    let activeIndex = 0;
+    let activeIndex = saved && Number.isInteger(saved.questionIndex)
+      ? Math.min(Math.max(saved.questionIndex, 0), Math.max(totalQuestions - 1, 0))
+      : 0;
     let viewAll = false;
+
+    const persistQuiz = (finished) => {
+      if (!store || !chatId) return;
+      let score = 0;
+      answers.forEach((picked, idx) => {
+        if (picked !== null && picked === quizData.questions[idx].answerIndex) score++;
+      });
+      store.saveQuizState(chatId, {
+        questionIndex: activeIndex,
+        score,
+        answers: [...answers],
+        finished
+      });
+    };
 
     const optionLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
 
@@ -388,6 +424,7 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
 
     const paint = () => {
       const { answeredCount, score, missed } = computeStats();
+      persistQuiz(answeredCount === totalQuestions);
       const pct = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
       const hadFocus = document.activeElement === container || container.contains(document.activeElement);
 
@@ -492,7 +529,7 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
         `;
 
         summaryBox.querySelector(`#${container.id}-retake`)?.addEventListener('click', () => {
-          const newEl = this.renderInteractiveQuiz(quizData, containerId);
+          const newEl = this.renderInteractiveQuiz(quizData, containerId, { chatId });
           container.replaceWith(newEl);
           const panelTitle = document.querySelector('.quiz-panel-title');
           if (panelTitle) panelTitle.textContent = quizData.title || 'Quiz';
@@ -510,7 +547,7 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
               explanation: m.explanation
             }))
           };
-          const newEl = this.renderInteractiveQuiz(subset, containerId);
+          const newEl = this.renderInteractiveQuiz(subset, containerId, { chatId });
           container.replaceWith(newEl);
           const panelTitle = document.querySelector('.quiz-panel-title');
           if (panelTitle) panelTitle.textContent = subset.title;

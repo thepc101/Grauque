@@ -1,5 +1,8 @@
 class GrauqueApp {
   constructor() {
+    this.stateStore = (typeof window !== 'undefined' && window.StateStore)
+      ? new window.StateStore(window.localStorage)
+      : null;
     this.conversations = [];
     this.activeConversationId = null;
     this.settings = {};
@@ -152,8 +155,26 @@ class GrauqueApp {
 
   async init() {
     await this.loadSettings();
+    // Read before loadConversations() picks a default chat — that selection
+    // would otherwise overwrite the saved pointer.
+    const savedLastChat = this.stateStore ? this.stateStore.getLastChat() : null;
     this.loadConversations();
     this.memoryManager.updateMemoryBadge();
+
+    // Reopen where the user left off: their last chat, and an unfinished quiz
+    // picked back up at the exact question it was left on.
+    if (savedLastChat && this.conversations.some((c) => c.id === savedLastChat)) {
+      this.setActiveConversation(savedLastChat);
+      const chat = this.conversations.find((c) => c.id === savedLastChat);
+      const quizMessage = (chat.messages || []).find((m) => (m.content || '').includes('quiz-json'));
+      const savedQuiz = this.stateStore.loadQuizState(savedLastChat);
+      if (quizMessage && savedQuiz && !savedQuiz.finished && !this.isGenerating) {
+        const quizData = this.quizManager.extractQuizData(quizMessage.content);
+        if (quizData && quizData.questions && quizData.questions.length) {
+          this.openQuizPanel(quizData);
+        }
+      }
+    }
 
     // Listen for prompt submitted from the double-tap Option quick-box!
     if (window.grauqueApi && window.grauqueApi.onPromptFromQuickBox) {
@@ -444,6 +465,13 @@ class GrauqueApp {
     this.chatInput?.addEventListener('input', () => {
       this.chatInput.style.height = 'auto';
       this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
+      // Drafts are kept per chat, saved quietly a beat behind the typing.
+      clearTimeout(this._draftSaveTimer);
+      this._draftSaveTimer = setTimeout(() => {
+        if (this.activeConversationId && this.stateStore) {
+          this.stateStore.saveDraft(this.activeConversationId, this.chatInput.value);
+        }
+      }, 400);
     });
 
     this.chatInput?.addEventListener('keydown', (e) => {
@@ -1076,6 +1104,7 @@ class GrauqueApp {
 
   setActiveConversation(id) {
     this.activeConversationId = id;
+    this.stateStore?.setLastChat(id);
     const chat = this.conversations.find(c => c.id === id);
     if (!chat) return;
 
@@ -1083,6 +1112,12 @@ class GrauqueApp {
     this.renderMessages(chat.messages);
     this.renderHistoryList();
     this.updateNavButtons();
+
+    // A half-typed message survives chat switches and app restarts.
+    if (this.chatInput) {
+      this.chatInput.value = this.stateStore ? this.stateStore.loadDraft(id) : '';
+      this.chatInput.style.height = 'auto';
+    }
   }
 
   // Step through conversations with the sidebar arrows.
@@ -1874,6 +1909,7 @@ class GrauqueApp {
 
     this.chatInput.value = '';
     this.chatInput.style.height = 'auto';
+    this.stateStore?.clearDraft(this.activeConversationId);
     this.clearAttachedImage();
     this.clearAttachedPdf();
 
@@ -2583,7 +2619,12 @@ class GrauqueApp {
     if (quizData !== this.currentQuizData || !this.quizPanelBody.hasChildNodes()) {
       this.currentQuizData = quizData;
       this.quizPanelBody.replaceChildren();
-      this.quizPanelBody.appendChild(this.quizManager.renderInteractiveQuiz(quizData, 'quiz-panel-widget'));
+      this.quizPanelBody.appendChild(
+        this.quizManager.renderInteractiveQuiz(quizData, 'quiz-panel-widget', {
+          chatId: this.activeConversationId,
+          resume: true
+        })
+      );
       this.quizPanelBody.scrollTop = 0;
     }
     this.quizPanel.classList.add('open');

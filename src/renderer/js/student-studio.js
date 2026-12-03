@@ -180,6 +180,21 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       needsReview: new Set()
     });
 
+    // Restore where this deck left off — closing the app mid-study is not a
+    // restart. Keyed per chat and deck so two decks in one chat never collide.
+    const store = this.app && this.app.stateStore ? this.app.stateStore : null;
+    const chatId = this.app ? this.app.activeConversationId : null;
+    if (store && chatId) {
+      const saved = store.loadDeckState(`${chatId}::${deckId}`);
+      if (saved && Number.isInteger(saved.currentIndex) && saved.currentIndex >= 0 && saved.currentIndex < allCards.length) {
+        const deck = this.activeDecks.get(deckId);
+        deck.currentIndex = saved.currentIndex;
+        deck.flipped = Boolean(saved.flipped);
+        if (Array.isArray(saved.mastered)) deck.mastered = new Set(saved.mastered);
+        if (Array.isArray(saved.needsReview)) deck.needsReview = new Set(saved.needsReview);
+      }
+    }
+
     const wrap = document.createElement('div');
     wrap.className = 'flashcard-deck-widget';
     wrap.id = deckId;
@@ -302,6 +317,18 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
     const rateAgain = document.getElementById(`${deckId}-rate-again`);
     const rateEasy = document.getElementById(`${deckId}-rate-easy`);
 
+    const persistDeck = () => {
+      const store = this.app && this.app.stateStore ? this.app.stateStore : null;
+      const chatId = this.app ? this.app.activeConversationId : null;
+      if (!store || !chatId) return;
+      store.saveDeckState(`${chatId}::${deckId}`, {
+        currentIndex: state.currentIndex,
+        flipped: state.flipped,
+        mastered: [...state.mastered],
+        needsReview: [...state.needsReview]
+      });
+    };
+
     const flipCard = () => {
       state.flipped = !state.flipped;
       if (flipper) {
@@ -310,6 +337,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       widget?.classList.toggle('is-flipped', state.flipped);
       const flipLabel = btnFlip?.querySelector('span');
       if (flipLabel) flipLabel.textContent = state.flipped ? 'Show question' : 'Show answer';
+      persistDeck();
     };
 
     const updateCardView = () => {
@@ -349,6 +377,8 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
           span.textContent = state.filterReviewOnly ? `All cards (${state.allCards.length})` : `Review (${state.needsReview.size})`;
         }
       }
+
+      persistDeck();
     };
 
     const nextCard = () => {
@@ -442,6 +472,9 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
     btnAnki?.addEventListener('click', () => {
       this.exportDeckToAnki(deckId);
     });
+
+    // Paint once so a restored deck opens on the card it was left on.
+    updateCardView();
   }
 
   exportDeckToAnki(deckId) {

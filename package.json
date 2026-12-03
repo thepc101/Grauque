@@ -9,7 +9,7 @@
     "compile-helper": "clang -arch x86_64 -arch arm64 -framework Cocoa -framework ApplicationServices src/main/native/opt-tap-listener.m -o bin/opt-tap-listener && clang -arch x86_64 -arch arm64 -framework Foundation -framework PDFKit -framework Vision -O2 src/main/native/pdf-extract.m -o bin/pdf-extract",
     "pack": "electron-builder --dir",
     "dist": "npm run compile-helper && electron-builder --mac dmg --x64 --arm64",
-    "test": "node tests/regression.test.js && node tests/pdf-generation.test.js && node tests/pdf-context.test.js && node tests/pdf-parser.test.js"
+    "test": "node tests/regression.test.js && node tests/pdf-generation.test.js && node tests/pdf-context.test.js && node tests/pdf-parser.test.js && node tests/updater-core.test.js && node tests/state-store.test.js"
   },
   "author": "pc <123230543+thepc101@users.noreply.github.com>",
   "license": "MIT",
