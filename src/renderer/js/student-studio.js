@@ -5,93 +5,63 @@ class StudentStudio {
     this.timerInterval = null;
     this.timerSeconds = 25 * 60;
     this.timerTotalSeconds = 25 * 60;
-    this.timerMode = 'focus'; // focus, shortBreak, longBreak
+    this.timerMode = 'focus';
     this.timerRunning = false;
     this.sessionsCompleted = 0;
 
-    // Audio Overview synthesis state
-    this.activeAudioUtterance = null;
+    // Audio Overview synthesis & playback state
     this.activeAudioStop = null;
     this.audioOverviewPlaying = false;
-    this.audioPlaybackRate = 1.05;
+    this.audioCache = new Map(); // scriptText -> dataUrl
   }
 
   // --- Flashcard Generator & Engine ---
   getFlashcardPrompt(topic, count = 6, focus = 'High-Yield Concepts', attachedDocTitle = '') {
     let groundingClause = '';
     if (attachedDocTitle) {
-      groundingClause = `\nThe cards must be strictly grounded in and directly extract key concepts, terms, and principles from the attached document: "${attachedDocTitle}".`;
+      groundingClause = `\nGround the cards directly in the attached document: "${attachedDocTitle}".`;
     }
 
-    return `Generate an interactive flashcard study deck about "${topic}".
-Focus: ${focus}.
-Number of cards: ${count}.${groundingClause}
+    return `Create ${count} flashcards about "${topic}" (${focus}).${groundingClause}
 
-Please format the response in two parts:
-1. First, provide a concise high-yield summary of key principles for "${topic}".
-2. Second, provide the flashcard deck structured inside the following exact JSON code block so the interactive 3D flashcard runner can render it:
+Respond with one \`\`\`flashcard-json code block and nothing else:
 
 \`\`\`flashcard-json
 {
-  "title": "${topic} Flashcards",
+  "title": "${topic}",
   "subject": "${topic}",
   "cards": [
     {
       "id": 1,
-      "front": "Front of card: concept, question, or term to define",
-      "back": "Back of card: clear, high-yield explanation or definition",
+      "front": "Focused term, concept, or question",
+      "back": "Clear, complete explanation or definition",
       "category": "${focus}"
     }
   ]
 }
-\`\`\`
-
-3. Finally, list 2 high-yield exam tips to remember when studying ${topic}.`;
+\`\`\``;
   }
 
   getStudyGuidePrompt(topic, notes = '', attachedDocTitle = '') {
-    let p = `Generate a comprehensive Exam Study Guide and High-Yield Cram Sheet for: "${topic}".\n`;
+    let p = `Write a study guide for "${topic}".\n`;
     if (attachedDocTitle) {
-      p += `\nGround this guide directly on the attached source document: "${attachedDocTitle}".\n`;
+      p += `\nGround this guide in the attached document: "${attachedDocTitle}".\n`;
     }
     if (notes && notes.trim()) {
-      p += `\nReference lecture notes & materials:\n"""\n${notes.trim()}\n"""\n`;
+      p += `\nSource notes:\n"""\n${notes.trim()}\n"""\n`;
     }
-    p += `\nPlease structure the guide with:
-1. Executive Briefing & Core Theory
-2. High-Yield Key Concepts Glossary
-3. Essential Equations, Laws, & Principles Reference Table
-4. Common Exam Traps & Tricky Distinctions to Avoid
-5. Rapid-Fire Self-Check Practice Questions with Answers`;
     return p;
   }
 
   getTutorPrompt(problem, approach = 'step-by-step', attachedDocTitle = '') {
-    let styleInstruction = 'Provide a step-by-step solution walkthrough explaining each step clearly.';
+    let styleInstruction = 'Work through the solution step by step, explaining why each step is taken.';
     if (approach === 'socratic-hint') {
-      styleInstruction = 'Do NOT give away the final answer immediately. Provide Socratic guiding questions and 2 progressive hints to guide the student to the solution.';
+      styleInstruction = 'Give one guiding hint and a question without revealing the final answer yet.';
     } else if (approach === 'conceptual-analogy') {
-      styleInstruction = 'Explain the underlying concept using an intuitive real-world analogy first, then show how the mathematics/logic connects to it.';
+      styleInstruction = 'Explain the core concept with a concrete everyday analogy first, then connect it to the formal solution.';
     }
-
-    let docGrounding = '';
-    if (attachedDocTitle) {
-      docGrounding = `\nContext: Grounded on problem set / chapter from "${attachedDocTitle}".\n`;
-    }
-
-    return `I need help solving this problem as my academic tutor:${docGrounding}
-"""
-${problem}
-"""
-
-Tutoring Approach: ${styleInstruction}
-
-Please include:
-1. Problem breakdown (given information & target)
-2. Governing laws, formulas, or theorems
-3. Step-by-step resolution with clear explanations of *why* each step is taken
-4. Key takeaway or pattern to recognize on exams
-5. One similar practice problem for me to try`;
+    const docGrounding = attachedDocTitle ? `\nGrounded in "${attachedDocTitle}".\n` : '';
+    return `Walk me through this problem:${docGrounding}\n"""\n${problem}\n"""\n\nApproach: ${styleInstruction}`;
   }
 
   cleanAndParseJson(str) {
@@ -99,24 +69,22 @@ Please include:
     const trimmed = str.trim();
     try {
       return JSON.parse(trimmed);
-    } catch (e1) {
+    } catch (_) {
       try {
-        let cleaned = trimmed
+        const cleaned = trimmed
           .replace(/,\s*([\]}])/g, '$1')
           .replace(/\/\/.*$/gm, '')
           .replace(/\/\*[\s\S]*?\*\//g, '');
         return JSON.parse(cleaned);
-      } catch (e2) {
+      } catch (_) {
         return null;
       }
     }
   }
 
-  // Resilient Flashcard Extraction (JSON code blocks or markdown fallback)
   extractFlashcardData(text) {
     if (!text) return null;
 
-    // 1. Try finding JSON code blocks
     const codeBlockRegex = /```(?:flashcard-json|json)?\s*([\s\S]*?)\s*```/gi;
     let match;
     while ((match = codeBlockRegex.exec(text)) !== null) {
@@ -129,7 +97,6 @@ Please include:
       }
     }
 
-    // Check raw un-fenced JSON
     const rawJsonMatch = text.match(/(\{\s*"title"[\s\S]*?"cards"\s*:\s*\[[\s\S]*?\]\s*\})/i);
     if (rawJsonMatch) {
       const parsed = this.cleanAndParseJson(rawJsonMatch[1]);
@@ -138,7 +105,6 @@ Please include:
       }
     }
 
-    // 2. Fallback: Parse markdown flashcards
     const markdownCards = this.parseMarkdownFlashcards(text);
     if (markdownCards && markdownCards.cards.length >= 2) {
       return this.normalizeFlashcardData(markdownCards);
@@ -151,7 +117,6 @@ Please include:
     if (!text) return null;
     const cards = [];
 
-    // Pattern 1: Front: ... Back: ... or Q: ... A: ...
     const p1 = /(?:^|\n)\s*(?:\d+[\.\)]\s*)?(?:Front|Q|Question)\s*[:\-]\s*([^\n]+)\s*\n\s*(?:Back|A|Answer|Definition)\s*[:\-]\s*([^\n]+)/gi;
     let m1;
     while ((m1 = p1.exec(text)) !== null) {
@@ -159,19 +124,13 @@ Please include:
         id: cards.length + 1,
         front: m1[1].replace(/[*_~`#]/g, '').trim(),
         back: m1[2].replace(/[*_~`#]/g, '').trim(),
-        category: 'Core Recall'
+        category: 'Core'
       });
     }
-
     if (cards.length >= 2) {
-      return {
-        title: 'Study Flashcards',
-        subject: 'General Study',
-        cards: cards
-      };
+      return { title: 'Flashcards', subject: 'Study', cards };
     }
 
-    // Pattern 2: Term: ... Definition: ...
     const p2 = /(?:^|\n)\s*(?:\d+[\.\)]\s*)?(?:Term|Concept)\s*[:\-]\s*([^\n]+)\s*\n\s*(?:Definition|Meaning|Explanation)\s*[:\-]\s*([^\n]+)/gi;
     let m2;
     while ((m2 = p2.exec(text)) !== null) {
@@ -179,36 +138,11 @@ Please include:
         id: cards.length + 1,
         front: m2[1].replace(/[*_~`#]/g, '').trim(),
         back: m2[2].replace(/[*_~`#]/g, '').trim(),
-        category: 'Definitions'
+        category: 'Term'
       });
     }
-
     if (cards.length >= 2) {
-      return {
-        title: 'Study Flashcards',
-        subject: 'Definitions',
-        cards: cards
-      };
-    }
-
-    // Pattern 3: Numbered bold terms: 1. **Term**: Definition or - **Term**: Definition
-    const p3 = /(?:^|\n)\s*(?:\d+[\.\)]|\-|\*)\s*\*\*([^\*]+)\*\*\s*[:\-–]\s*([^\n]+)/g;
-    let m3;
-    while ((m3 = p3.exec(text)) !== null) {
-      cards.push({
-        id: cards.length + 1,
-        front: m3[1].trim(),
-        back: m3[2].trim(),
-        category: 'High-Yield Concept'
-      });
-    }
-
-    if (cards.length >= 2) {
-      return {
-        title: 'High-Yield Study Cards',
-        subject: 'Core Concepts',
-        cards: cards
-      };
+      return { title: 'Flashcards', subject: 'Definitions', cards };
     }
 
     return null;
@@ -218,26 +152,28 @@ Please include:
     const cards = (data.cards || []).map((c, idx) => ({
       id: c.id || (idx + 1),
       front: String(c.front || c.question || c.term || `Card ${idx + 1}`).trim(),
-      back: String(c.back || c.answer || c.definition || 'No definition provided.').trim(),
-      category: String(c.category || data.subject || 'High-Yield').trim()
-    }));
+      back: String(c.back || c.answer || c.definition || '').trim(),
+      category: String(c.category || data.subject || 'Card').trim()
+    })).filter(c => c.front && c.back);
 
     return {
-      title: data.title || 'Flashcard Deck',
-      subject: data.subject || 'General Study',
-      cards: cards
+      title: String(data.title || 'Flashcards').replace(/\s+Flashcards$/i, '').trim() || 'Flashcards',
+      subject: data.subject || data.title || 'Flashcards',
+      cards
     };
   }
 
   createFlashcardWidget(deckData, widgetId) {
     const deckId = widgetId || ('deck_' + Math.random().toString(36).substring(2, 9));
-    const cards = deckData.cards || [];
-    if (!cards.length) return null;
+    const allCards = deckData.cards || [];
+    if (!allCards.length) return null;
 
     this.activeDecks.set(deckId, {
-      title: deckData.title || 'Study Deck',
-      subject: deckData.subject || 'General Study',
-      cards: cards,
+      title: deckData.title || 'Flashcards',
+      subject: deckData.subject || deckData.title || 'Flashcards',
+      allCards: [...allCards],
+      cards: [...allCards],
+      filterReviewOnly: false,
       currentIndex: 0,
       flipped: false,
       mastered: new Set(),
@@ -252,73 +188,73 @@ Please include:
       <div class="deck-header">
         <div class="deck-title-row">
           <span class="deck-title-text">${this.escape(deckData.title || 'Flashcards')}</span>
-          <span class="deck-counter" id="${deckId}-counter">1 / ${cards.length}</span>
+          <span class="deck-counter" id="${deckId}-counter">1 / ${allCards.length}</span>
         </div>
         <div class="deck-header-actions">
-          <button class="deck-tool-btn" id="${deckId}-btn-shuffle" title="Shuffle deck cards">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <button class="deck-tool-btn" id="${deckId}-btn-filter" title="Study only cards marked for review" style="display:none;">
+            <span>Review only</span>
+          </button>
+          <button class="deck-icon-btn" id="${deckId}-btn-shuffle" title="Shuffle cards" aria-label="Shuffle cards">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="16 3 21 3 21 8"></polyline>
               <line x1="4" y1="20" x2="21" y2="3"></line>
               <polyline points="21 16 21 21 16 21"></polyline>
               <line x1="15" y1="15" x2="21" y2="21"></line>
               <line x1="4" y1="4" x2="9" y2="9"></line>
             </svg>
-            <span>Shuffle</span>
           </button>
-          <button class="deck-tool-btn" id="${deckId}-btn-anki" title="Export deck to Anki (.txt)">
+          <button class="deck-tool-btn deck-quiz-btn" id="${deckId}-btn-quiz" title="Turn this deck into a quiz">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            <span>Quiz</span>
+          </button>
+          <button class="deck-icon-btn" id="${deckId}-btn-anki" title="Export for Anki (.txt)" aria-label="Export for Anki">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="7 10 12 15 17 10"></polyline>
               <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
-            <span>Anki</span>
           </button>
         </div>
       </div>
 
       <div class="deck-progress-bar">
-        <div class="deck-progress-fill" id="${deckId}-progress" style="width: ${(1 / cards.length) * 100}%;"></div>
+        <div class="deck-progress-fill" id="${deckId}-progress" style="width: ${(1 / allCards.length) * 100}%;"></div>
       </div>
 
-      <!-- 3D Card Scene -->
       <div class="card-scene" id="${deckId}-scene" tabindex="0" title="Click or press Space to flip">
         <div class="card-flipper" id="${deckId}-flipper">
-          <!-- Front -->
           <div class="card-face card-front">
             <div class="card-face-header">
-              <span class="card-category-tag" id="${deckId}-cat-front">${this.escape(cards[0].category || 'Prompt')}</span>
-              <span class="card-flip-hint">Click or Space to flip</span>
+              <span class="card-category-tag" id="${deckId}-cat-front">${this.escape(allCards[0].category || 'Term')}</span>
+              <span class="card-flip-hint">Space</span>
             </div>
-            <div class="card-body-text" id="${deckId}-text-front">${this.escape(cards[0].front)}</div>
+            <div class="card-body-text" id="${deckId}-text-front">${this.escape(allCards[0].front)}</div>
           </div>
-          <!-- Back -->
           <div class="card-face card-back">
             <div class="card-face-header">
-              <span class="card-category-tag" id="${deckId}-cat-back">High-Yield Answer</span>
-              <span class="card-flip-hint">Click or Space to flip back</span>
+              <span class="card-category-tag" id="${deckId}-cat-back">Answer</span>
+              <span class="card-flip-hint">1–4</span>
             </div>
-            <div class="card-body-text" id="${deckId}-text-back">${this.escape(cards[0].back)}</div>
+            <div class="card-body-text" id="${deckId}-text-back">${this.escape(allCards[0].back)}</div>
           </div>
         </div>
       </div>
 
-      <!-- Rating & Navigation Controls -->
       <div class="deck-controls">
         <div class="deck-nav-buttons">
           <button class="deck-ctrl-btn" id="${deckId}-btn-prev" title="Previous card (←)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="19" y1="12" x2="5" y2="12"></line>
               <polyline points="12 19 5 12 12 5"></polyline>
             </svg>
           </button>
           <button class="deck-flip-trigger-btn" id="${deckId}-btn-flip">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-            </svg>
-            <span>Flip (Space)</span>
+            <span>Show answer</span>
           </button>
           <button class="deck-ctrl-btn" id="${deckId}-btn-next" title="Next card (→)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="5" y1="12" x2="19" y2="12"></line>
               <polyline points="12 5 19 12 12 19"></polyline>
             </svg>
@@ -326,24 +262,19 @@ Please include:
         </div>
 
         <div class="deck-rating-buttons">
-          <button class="rate-btn rate-again" id="${deckId}-rate-again" title="Mark for review (Again)">
-            <span>Again</span>
+          <button class="rate-btn rate-again" id="${deckId}-rate-again" title="Need to review again (1)">
+            <span>Review</span>
           </button>
-          <button class="rate-btn rate-hard" id="${deckId}-rate-hard" title="Hard to recall">
-            <span>Hard</span>
-          </button>
-          <button class="rate-btn rate-good" id="${deckId}-rate-good" title="Good recall">
-            <span>Good</span>
-          </button>
-          <button class="rate-btn rate-easy" id="${deckId}-rate-easy" title="Mastered effortlessly">
-            <span>Easy</span>
+          <button class="rate-btn rate-easy" id="${deckId}-rate-easy" title="Got it (2)">
+            <span>Got it</span>
           </button>
         </div>
       </div>
 
       <div class="deck-mastery-stats" id="${deckId}-stats">
-        <span>Mastered: <b id="${deckId}-stat-mastered" style="color:#10b981;">0</b></span>
-        <span>Needs Review: <b id="${deckId}-stat-review" style="color:#f59e0b;">0</b></span>
+        <span><b id="${deckId}-stat-mastered">0</b> known</span>
+        <span class="deck-stat-dot">·</span>
+        <span><b id="${deckId}-stat-review">0</b> to review</span>
       </div>
     `;
 
@@ -361,14 +292,14 @@ Please include:
     const scene = document.getElementById(`${deckId}-scene`);
     const flipper = document.getElementById(`${deckId}-flipper`);
     const btnFlip = document.getElementById(`${deckId}-btn-flip`);
+    const widget = scene?.closest('.flashcard-deck-widget');
     const btnPrev = document.getElementById(`${deckId}-btn-prev`);
     const btnNext = document.getElementById(`${deckId}-btn-next`);
     const btnShuffle = document.getElementById(`${deckId}-btn-shuffle`);
+    const btnFilter = document.getElementById(`${deckId}-btn-filter`);
+    const btnQuiz = document.getElementById(`${deckId}-btn-quiz`);
     const btnAnki = document.getElementById(`${deckId}-btn-anki`);
-
     const rateAgain = document.getElementById(`${deckId}-rate-again`);
-    const rateHard = document.getElementById(`${deckId}-rate-hard`);
-    const rateGood = document.getElementById(`${deckId}-rate-good`);
     const rateEasy = document.getElementById(`${deckId}-rate-easy`);
 
     const flipCard = () => {
@@ -376,12 +307,89 @@ Please include:
       if (flipper) {
         flipper.style.transform = state.flipped ? 'rotateY(180deg)' : 'rotateY(0deg)';
       }
+      widget?.classList.toggle('is-flipped', state.flipped);
+      const flipLabel = btnFlip?.querySelector('span');
+      if (flipLabel) flipLabel.textContent = state.flipped ? 'Show question' : 'Show answer';
+    };
+
+    const updateCardView = () => {
+      state.flipped = false;
+      if (flipper) flipper.style.transform = 'rotateY(0deg)';
+      widget?.classList.remove('is-flipped');
+      const flipLabel = btnFlip?.querySelector('span');
+      if (flipLabel) flipLabel.textContent = 'Show answer';
+
+      if (state.currentIndex >= state.cards.length) {
+        state.currentIndex = 0;
+      }
+      const card = state.cards[state.currentIndex] || state.allCards[0];
+      const textFront = document.getElementById(`${deckId}-text-front`);
+      const textBack = document.getElementById(`${deckId}-text-back`);
+      const catFront = document.getElementById(`${deckId}-cat-front`);
+      const counter = document.getElementById(`${deckId}-counter`);
+      const progress = document.getElementById(`${deckId}-progress`);
+
+      if (textFront) textFront.textContent = card.front;
+      if (textBack) textBack.textContent = card.back;
+      if (catFront) catFront.textContent = card.category || 'Term';
+      if (counter) counter.textContent = `${state.currentIndex + 1} / ${state.cards.length}`;
+      if (progress) progress.style.width = `${((state.currentIndex + 1) / state.cards.length) * 100}%`;
+
+      const statMastered = document.getElementById(`${deckId}-stat-mastered`);
+      const statReview = document.getElementById(`${deckId}-stat-review`);
+      if (statMastered) statMastered.textContent = state.mastered.size;
+      if (statReview) statReview.textContent = state.needsReview.size;
+
+      if (btnFilter) {
+        const hasReview = state.needsReview.size > 0;
+        btnFilter.style.display = (hasReview || state.filterReviewOnly) ? 'inline-flex' : 'none';
+        btnFilter.classList.toggle('active', state.filterReviewOnly);
+        const span = btnFilter.querySelector('span');
+        if (span) {
+          span.textContent = state.filterReviewOnly ? `All cards (${state.allCards.length})` : `Review (${state.needsReview.size})`;
+        }
+      }
+    };
+
+    const nextCard = () => {
+      state.currentIndex = state.currentIndex < state.cards.length - 1 ? state.currentIndex + 1 : 0;
+      updateCardView();
+    };
+
+    const prevCard = () => {
+      state.currentIndex = state.currentIndex > 0 ? state.currentIndex - 1 : state.cards.length - 1;
+      updateCardView();
+    };
+
+    const rateCurrentCard = (known) => {
+      const card = state.cards[state.currentIndex];
+      if (!card) return;
+      if (known) {
+        state.mastered.add(card.id);
+        state.needsReview.delete(card.id);
+      } else {
+        state.needsReview.add(card.id);
+        state.mastered.delete(card.id);
+      }
+      if (state.filterReviewOnly && state.needsReview.size > 0) {
+        state.cards = state.allCards.filter(c => state.needsReview.has(c.id));
+        if (state.currentIndex >= state.cards.length) state.currentIndex = 0;
+        updateCardView();
+      } else if (state.filterReviewOnly && state.needsReview.size === 0) {
+        state.filterReviewOnly = false;
+        state.cards = [...state.allCards];
+        state.currentIndex = 0;
+        updateCardView();
+      } else {
+        nextCard();
+      }
     };
 
     scene?.addEventListener('click', flipCard);
     btnFlip?.addEventListener('click', flipCard);
+    btnNext?.addEventListener('click', nextCard);
+    btnPrev?.addEventListener('click', prevCard);
 
-    // Keyboard navigation when scene is focused
     scene?.addEventListener('keydown', (e) => {
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
@@ -392,52 +400,14 @@ Please include:
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         nextCard();
+      } else if (e.key === '1') {
+        e.preventDefault();
+        rateCurrentCard(false);
+      } else if (e.key === '2' || e.key === '3' || e.key === '4') {
+        e.preventDefault();
+        rateCurrentCard(true);
       }
     });
-
-    const updateCardView = () => {
-      state.flipped = false;
-      if (flipper) flipper.style.transform = 'rotateY(0deg)';
-
-      const card = state.cards[state.currentIndex];
-      const textFront = document.getElementById(`${deckId}-text-front`);
-      const textBack = document.getElementById(`${deckId}-text-back`);
-      const catFront = document.getElementById(`${deckId}-cat-front`);
-      const counter = document.getElementById(`${deckId}-counter`);
-      const progress = document.getElementById(`${deckId}-progress`);
-
-      if (textFront) textFront.textContent = card.front;
-      if (textBack) textBack.textContent = card.back;
-      if (catFront) catFront.textContent = card.category || 'High-Yield';
-      if (counter) counter.textContent = `${state.currentIndex + 1} / ${state.cards.length}`;
-      if (progress) progress.style.width = `${((state.currentIndex + 1) / state.cards.length) * 100}%`;
-
-      const statMastered = document.getElementById(`${deckId}-stat-mastered`);
-      const statReview = document.getElementById(`${deckId}-stat-review`);
-      if (statMastered) statMastered.textContent = state.mastered.size;
-      if (statReview) statReview.textContent = state.needsReview.size;
-    };
-
-    const nextCard = () => {
-      if (state.currentIndex < state.cards.length - 1) {
-        state.currentIndex++;
-      } else {
-        state.currentIndex = 0; // loop
-      }
-      updateCardView();
-    };
-
-    const prevCard = () => {
-      if (state.currentIndex > 0) {
-        state.currentIndex--;
-      } else {
-        state.currentIndex = state.cards.length - 1;
-      }
-      updateCardView();
-    };
-
-    btnNext?.addEventListener('click', nextCard);
-    btnPrev?.addEventListener('click', prevCard);
 
     btnShuffle?.addEventListener('click', () => {
       for (let i = state.cards.length - 1; i > 0; i--) {
@@ -448,22 +418,26 @@ Please include:
       updateCardView();
     });
 
-    const rateCurrentCard = (type) => {
-      const cardId = state.cards[state.currentIndex].id;
-      if (type === 'easy' || type === 'good') {
-        state.mastered.add(cardId);
-        state.needsReview.delete(cardId);
+    btnFilter?.addEventListener('click', () => {
+      if (!state.filterReviewOnly && state.needsReview.size > 0) {
+        state.filterReviewOnly = true;
+        state.cards = state.allCards.filter(c => state.needsReview.has(c.id));
       } else {
-        state.needsReview.add(cardId);
-        state.mastered.delete(cardId);
+        state.filterReviewOnly = false;
+        state.cards = [...state.allCards];
       }
-      nextCard();
-    };
+      state.currentIndex = 0;
+      updateCardView();
+    });
 
-    rateAgain?.addEventListener('click', () => rateCurrentCard('again'));
-    rateHard?.addEventListener('click', () => rateCurrentCard('hard'));
-    rateGood?.addEventListener('click', () => rateCurrentCard('good'));
-    rateEasy?.addEventListener('click', () => rateCurrentCard('easy'));
+    btnQuiz?.addEventListener('click', () => {
+      if (!this.app || this.app.isGenerating) return;
+      const topic = state.title || state.subject || 'these flashcards';
+      this.app.openQuizSetup(topic);
+    });
+
+    rateAgain?.addEventListener('click', () => rateCurrentCard(false));
+    rateEasy?.addEventListener('click', () => rateCurrentCard(true));
 
     btnAnki?.addEventListener('click', () => {
       this.exportDeckToAnki(deckId);
@@ -475,7 +449,7 @@ Please include:
     if (!deck) return;
 
     let tsv = `#separator:tab\n#html:true\n#tags column:3\n`;
-    deck.cards.forEach(card => {
+    deck.allCards.forEach(card => {
       const front = card.front.replace(/\t/g, ' ').replace(/\n/g, '<br>');
       const back = card.back.replace(/\t/g, ' ').replace(/\n/g, '<br>');
       tsv += `${front}\t${back}\t${card.category || ''}\n`;
@@ -492,371 +466,314 @@ Please include:
     URL.revokeObjectURL(url);
   }
 
-  // --- Audio Overview widget ---
+  // --- Audio Overview widget (native macOS speech -> HTML5 <audio> player) ---
+  formatTime(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const total = Math.floor(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  estimateDurationSec(scriptText) {
+    const words = String(scriptText || '').trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(15, Math.round((words / 155) * 60));
+  }
+
   createAudioOverviewWidget(title, summaryScript, widgetId) {
     const audioId = widgetId || ('audio_' + Math.random().toString(36).substring(2, 9));
     const container = document.createElement('div');
     container.className = 'audio-overview-widget';
     container.id = audioId;
 
+    const cleanTitle = (title && title !== 'Audio Overview') ? title : 'Audio Overview';
+    const estSec = this.estimateDurationSec(summaryScript);
+
     container.innerHTML = `
       <div class="audio-overview-card">
         <div class="audio-card-header">
-          <div class="audio-icon-pulse">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <div class="audio-icon-pulse" id="${audioId}-pulse">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-              <line x1="12" y1="19" x2="12" y2="23"></line>
-              <line x1="8" y1="23" x2="16" y2="23"></line>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
             </svg>
           </div>
           <div class="audio-title-meta">
             <span class="audio-badge">Audio Overview</span>
-            <h4 class="audio-main-title">${this.escape(title || 'Study Deep Dive Briefing')}</h4>
+            <h4 class="audio-main-title">${this.escape(cleanTitle)}</h4>
+          </div>
+          <div class="audio-header-actions">
+            <button class="audio-quiz-btn" id="${audioId}-quiz" title="Quiz me on this overview">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+              <span>Quiz</span>
+            </button>
+            <button class="audio-download-btn" id="${audioId}-download" title="Save audio (.m4a)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Save</span>
+            </button>
           </div>
         </div>
 
-        <div class="audio-waveform-container" id="${audioId}-waveform">
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
-          <span class="wave-bar"></span>
+        <div class="audio-scrubber-row">
+          <span class="audio-time-label" id="${audioId}-current">0:00</span>
+          <input type="range" class="audio-scrubber" id="${audioId}-scrubber" min="0" max="1000" value="0" aria-label="Seek audio" />
+          <span class="audio-time-label" id="${audioId}-duration">~${this.formatTime(estSec)}</span>
         </div>
 
         <div class="audio-player-controls">
-          <button class="audio-play-btn" id="${audioId}-play" title="Play / Pause audio overview">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" id="${audioId}-play-icon">
-              <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          <button class="audio-play-btn" id="${audioId}-play" title="Play or pause">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" id="${audioId}-play-icon">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
             </svg>
             <span id="${audioId}-play-label">Play</span>
           </button>
 
-          <button class="audio-stop-btn" id="${audioId}-stop" title="Stop audio">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="6" width="12" height="12" rx="2"></rect>
-            </svg>
-          </button>
+          <button class="audio-skip-btn" id="${audioId}-back" title="Back 10 seconds">−10s</button>
+          <button class="audio-skip-btn" id="${audioId}-fwd" title="Forward 10 seconds">+10s</button>
 
           <div class="audio-rate-picker">
-            <button class="audio-speed-btn active" data-speed="1.0" id="${audioId}-speed-1">1.0x</button>
-            <button class="audio-speed-btn" data-speed="1.25" id="${audioId}-speed-125">1.25x</button>
-            <button class="audio-speed-btn" data-speed="1.5" id="${audioId}-speed-15">1.5x</button>
+            <button class="audio-speed-btn active" data-speed="1.0">1×</button>
+            <button class="audio-speed-btn" data-speed="1.25">1.25×</button>
+            <button class="audio-speed-btn" data-speed="1.5">1.5×</button>
           </div>
         </div>
 
         <details class="audio-transcript-details">
-          <summary>Show transcript</summary>
+          <summary>Transcript</summary>
           <div class="audio-transcript-text">${this.escape(summaryScript)}</div>
         </details>
       </div>
     `;
 
     setTimeout(() => {
-      this.bindAudioWidgetEvents(audioId, summaryScript);
+      this.bindAudioWidgetEvents(audioId, summaryScript, cleanTitle);
     }, 10);
 
     return container;
-  }
-
-  splitForSpeech(text) {
-    const sentences = String(text || '')
-      .replace(/\s+/g, ' ')
-      .split(/(?<=[.!?])\s+/)
-      .filter(Boolean);
-    const chunks = [];
-    let current = '';
-    for (const sentence of sentences) {
-      if (sentence.length > 400) {
-        // A long run-on sentence: split at commas so nothing gets clipped.
-        for (const part of sentence.split(/,\s+/)) {
-          if (current && current.length + part.length + 2 > 220) {
-            chunks.push(current);
-            current = '';
-          }
-          current += (current ? ', ' : '') + part;
-        }
-      } else {
-        if (current && current.length + sentence.length + 1 > 220) {
-          chunks.push(current);
-          current = '';
-        }
-        current += (current ? ' ' : '') + sentence;
-      }
-    }
-    if (current) chunks.push(current);
-    return chunks.length ? chunks : [String(text || '').trim()].filter(Boolean);
-  }
-
-  pickSpeechVoice() {
-    if (!window.speechSynthesis) return null;
-    const voices = window.speechSynthesis.getVoices();
-    return voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en') && /(Daniel|Samantha|Alex|Ava|Allison|Serena)/i.test(v.name))
-      || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en'))
-      || null;
   }
 
   stopAudioOverview() {
     if (this.activeAudioStop) {
       try { this.activeAudioStop(); } catch (_) { /* already stopped */ }
       this.activeAudioStop = null;
-    } else if (window.speechSynthesis) {
-      window.speechSynthesis.cancel();
     }
     this.audioOverviewPlaying = false;
   }
 
-  bindAudioWidgetEvents(audioId, scriptText) {
+  async synthesizeAudioDataUrl(scriptText) {
+    const key = String(scriptText || '').trim();
+    if (!key) return null;
+    if (this.audioCache.has(key)) {
+      return this.audioCache.get(key);
+    }
+    if (window.grauqueApi?.synthesizeSpeech) {
+      const res = await window.grauqueApi.synthesizeSpeech({ text: key });
+      if (res && res.success && res.dataUrl) {
+        if (this.audioCache.size > 16) {
+          const oldest = this.audioCache.keys().next().value;
+          this.audioCache.delete(oldest);
+        }
+        this.audioCache.set(key, res.dataUrl);
+        return res.dataUrl;
+      }
+    }
+    return null;
+  }
+
+  bindAudioWidgetEvents(audioId, scriptText, titleText = 'audio-overview') {
     const playBtn = document.getElementById(`${audioId}-play`);
-    const stopBtn = document.getElementById(`${audioId}-stop`);
     const playIcon = document.getElementById(`${audioId}-play-icon`);
     const playLabel = document.getElementById(`${audioId}-play-label`);
-    const waveform = document.getElementById(`${audioId}-waveform`);
+    const backBtn = document.getElementById(`${audioId}-back`);
+    const fwdBtn = document.getElementById(`${audioId}-fwd`);
+    const downloadBtn = document.getElementById(`${audioId}-download`);
+    const quizBtn = document.getElementById(`${audioId}-quiz`);
+    const scrubber = document.getElementById(`${audioId}-scrubber`);
+    const currentEl = document.getElementById(`${audioId}-current`);
+    const durationEl = document.getElementById(`${audioId}-duration`);
+    const pulseEl = document.getElementById(`${audioId}-pulse`);
     const speedButtons = document.querySelectorAll(`#${audioId} .audio-speed-btn`);
 
-    const cleanScript = String(scriptText || '')
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/\$\$[\s\S]*?\$\$/g, ' ')
-      .replace(/<[^>]*>/g, ' ')
-      .replace(/[*_~`#>|]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const chunks = this.splitForSpeech(cleanScript);
-    let chunkIndex = 0;
+    let audio = null;
     let currentRate = 1.0;
-    let state = 'idle'; // idle | playing | paused
-    let runToken = 0;
+    let loading = false;
+    let scrubbing = false;
 
     const paint = () => {
-      const playing = state === 'playing';
-      waveform?.classList.toggle('active', playing);
+      const playing = Boolean(audio && !audio.paused && !audio.ended);
+      pulseEl?.classList.toggle('playing', playing);
       if (playIcon) {
         playIcon.innerHTML = playing
           ? '<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>'
-          : '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
+          : '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
       }
-      if (playLabel) playLabel.textContent = playing ? 'Pause' : (state === 'paused' ? 'Resume' : 'Play');
+      if (playLabel) {
+        if (loading) playLabel.textContent = 'Preparing…';
+        else if (playing) playLabel.textContent = 'Pause';
+        else if (audio && audio.currentTime > 0 && !audio.ended) playLabel.textContent = 'Resume';
+        else playLabel.textContent = 'Play';
+      }
     };
 
     const stop = () => {
-      runToken++;
-      chunkIndex = 0;
-      state = 'idle';
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
-      paint();
-      if (this.activeAudioStop === stop) this.activeAudioStop = null;
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
       this.audioOverviewPlaying = false;
-    };
-
-    const speakNext = (token) => {
-      if (token !== runToken || state !== 'playing') return;
-      if (chunkIndex >= chunks.length) {
-        state = 'idle';
-        chunkIndex = 0;
-        paint();
-        this.audioOverviewPlaying = false;
-        if (this.activeAudioStop === stop) this.activeAudioStop = null;
-        return;
-      }
-      const utterance = new SpeechSynthesisUtterance(chunks[chunkIndex]);
-      utterance.rate = currentRate;
-      const voice = this.pickSpeechVoice();
-      if (voice) utterance.voice = voice;
-      utterance.onend = () => {
-        if (token !== runToken) return;
-        chunkIndex++;
-        speakNext(token);
-      };
-      utterance.onerror = (event) => {
-        if (token !== runToken) return;
-        if (event && event.error === 'canceled') return;
-        // Skip a chunk that fails rather than killing the whole briefing.
-        chunkIndex++;
-        speakNext(token);
-      };
-      window.speechSynthesis.speak(utterance);
-      this.audioOverviewPlaying = true;
-    };
-
-    const start = () => {
-      if (!window.speechSynthesis) {
-        alert('Speech synthesis is not supported on this device.');
-        return;
-      }
-      if (this.activeAudioStop && this.activeAudioStop !== stop) this.activeAudioStop();
-      this.activeAudioStop = stop;
-      window.speechSynthesis.cancel();
-      runToken++;
-      chunkIndex = 0;
-      state = 'playing';
-      this.audioOverviewPlaying = true;
+      if (this.activeAudioStop === stop) this.activeAudioStop = null;
       paint();
-      // Let the cancel settle before queueing the first sentence.
-      setTimeout(() => speakNext(runToken), 60);
     };
+
+    const ensureAudio = async () => {
+      if (audio) return audio;
+      loading = true;
+      paint();
+      try {
+        const dataUrl = await this.synthesizeAudioDataUrl(scriptText);
+        if (!dataUrl) throw new Error('Audio synthesis unavailable.');
+        audio = new Audio(dataUrl);
+        audio.playbackRate = currentRate;
+
+        audio.addEventListener('loadedmetadata', () => {
+          if (durationEl && Number.isFinite(audio.duration)) {
+            durationEl.textContent = this.formatTime(audio.duration);
+          }
+        });
+
+        audio.addEventListener('timeupdate', () => {
+          if (!audio) return;
+          if (currentEl) currentEl.textContent = this.formatTime(audio.currentTime);
+          if (durationEl && Number.isFinite(audio.duration) && audio.duration > 0) {
+            durationEl.textContent = this.formatTime(audio.duration);
+            if (scrubber && !scrubbing) {
+              scrubber.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
+            }
+          }
+        });
+
+        audio.addEventListener('play', () => {
+          this.audioOverviewPlaying = true;
+          paint();
+        });
+
+        audio.addEventListener('pause', () => {
+          this.audioOverviewPlaying = false;
+          paint();
+        });
+
+        audio.addEventListener('ended', () => {
+          this.audioOverviewPlaying = false;
+          if (scrubber) scrubber.value = '0';
+          if (currentEl) currentEl.textContent = '0:00';
+          audio.currentTime = 0;
+          if (this.activeAudioStop === stop) this.activeAudioStop = null;
+          paint();
+        });
+
+        return audio;
+      } finally {
+        loading = false;
+        paint();
+      }
+    };
+
+    playBtn?.addEventListener('click', async () => {
+      if (loading) return;
+      try {
+        if (this.activeAudioStop && this.activeAudioStop !== stop) {
+          this.activeAudioStop();
+        }
+        const player = await ensureAudio();
+        if (!player) return;
+        this.activeAudioStop = stop;
+        if (player.paused || player.ended) {
+          player.playbackRate = currentRate;
+          await player.play();
+        } else {
+          player.pause();
+        }
+      } catch (err) {
+        this.app?.showToast?.('Could not play audio overview.');
+      }
+    });
+
+    backBtn?.addEventListener('click', async () => {
+      const player = audio || await ensureAudio();
+      if (!player) return;
+      player.currentTime = Math.max(0, (player.currentTime || 0) - 10);
+    });
+
+    fwdBtn?.addEventListener('click', async () => {
+      const player = audio || await ensureAudio();
+      if (!player || !Number.isFinite(player.duration)) return;
+      player.currentTime = Math.min(player.duration, (player.currentTime || 0) + 10);
+    });
+
+    scrubber?.addEventListener('input', () => {
+      scrubbing = true;
+      if (audio && Number.isFinite(audio.duration) && audio.duration > 0) {
+        const target = (Number(scrubber.value) / 1000) * audio.duration;
+        if (currentEl) currentEl.textContent = this.formatTime(target);
+      }
+    });
+
+    scrubber?.addEventListener('change', async () => {
+      const player = audio || await ensureAudio();
+      if (player && Number.isFinite(player.duration) && player.duration > 0) {
+        player.currentTime = (Number(scrubber.value) / 1000) * player.duration;
+      }
+      scrubbing = false;
+    });
 
     speedButtons.forEach(btn => {
       btn.addEventListener('click', () => {
         speedButtons.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentRate = parseFloat(btn.getAttribute('data-speed')) || 1.0;
-        if (state === 'playing' || state === 'paused') start();
+        if (audio) audio.playbackRate = currentRate;
       });
     });
 
-    playBtn?.addEventListener('click', () => {
-      if (!window.speechSynthesis) {
-        alert('Speech synthesis is not supported on this device.');
-        return;
-      }
-      if (state === 'playing') {
-        window.speechSynthesis.pause();
-        state = 'paused';
-        this.audioOverviewPlaying = false;
-        paint();
-      } else if (state === 'paused') {
-        window.speechSynthesis.resume();
-        state = 'playing';
-        this.audioOverviewPlaying = true;
-        paint();
-      } else {
-        start();
+    quizBtn?.addEventListener('click', () => {
+      if (!this.app || this.app.isGenerating) return;
+      const topic = (titleText && titleText !== 'Audio Overview') ? titleText : '';
+      this.app.openQuizSetup(topic);
+    });
+
+    downloadBtn?.addEventListener('click', async () => {
+      if (loading) return;
+      const span = downloadBtn.querySelector('span');
+      if (span) span.textContent = 'Saving…';
+      try {
+        const dataUrl = await this.synthesizeAudioDataUrl(scriptText);
+        if (!dataUrl) throw new Error('Could not build audio file.');
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        const safeName = String(titleText || 'audio-overview')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '') || 'audio-overview';
+        a.download = `${safeName}.m4a`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        if (span) span.textContent = 'Saved';
+        setTimeout(() => { if (span) span.textContent = 'Save'; }, 1800);
+      } catch (_) {
+        if (span) span.textContent = 'Save';
+        this.app?.showToast?.('Could not save audio file.');
       }
     });
 
-    stopBtn?.addEventListener('click', stop);
     paint();
-  }
-
-  // --- Pomodoro Focus Timer ---
-  initTimerUI() {
-    this.timerPill = document.getElementById('pomodoro-timer-pill');
-    this.timerDisplay = document.getElementById('pomodoro-time-text');
-    this.timerBtnToggle = document.getElementById('btn-timer-toggle');
-    this.timerBtnReset = document.getElementById('btn-timer-reset');
-
-    this.timerBtnToggle?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleTimer();
-    });
-
-    this.timerBtnReset?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.resetTimer();
-    });
-
-    this.updateTimerDisplay();
-  }
-
-  toggleTimer() {
-    if (this.timerRunning) {
-      this.pauseTimer();
-    } else {
-      this.startTimer();
-    }
-  }
-
-  startTimer() {
-    if (this.timerRunning) return;
-    this.timerRunning = true;
-    this.timerPill?.classList.add('timer-active');
-    if (this.timerBtnToggle) {
-      this.timerBtnToggle.innerHTML = `
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
-        </svg>
-      `;
-      this.timerBtnToggle.title = 'Pause Focus Timer';
-    }
-
-    this.timerInterval = setInterval(() => {
-      if (this.timerSeconds > 0) {
-        this.timerSeconds--;
-        this.updateTimerDisplay();
-      } else {
-        this.handleTimerComplete();
-      }
-    }, 1000);
-  }
-
-  pauseTimer() {
-    this.timerRunning = false;
-    clearInterval(this.timerInterval);
-    this.timerPill?.classList.remove('timer-active');
-    if (this.timerBtnToggle) {
-      this.timerBtnToggle.innerHTML = `
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-          <polygon points="5 3 19 12 5 21 5 3"></polygon>
-        </svg>
-      `;
-      this.timerBtnToggle.title = 'Start Focus Timer';
-    }
-  }
-
-  resetTimer(mode = 'focus') {
-    this.pauseTimer();
-    this.timerMode = mode;
-    if (mode === 'focus') {
-      this.timerSeconds = 25 * 60;
-    } else if (mode === 'shortBreak') {
-      this.timerSeconds = 5 * 60;
-    } else if (mode === 'longBreak') {
-      this.timerSeconds = 15 * 60;
-    }
-    this.timerTotalSeconds = this.timerSeconds;
-    this.updateTimerDisplay();
-  }
-
-  updateTimerDisplay() {
-    const mins = Math.floor(this.timerSeconds / 60);
-    const secs = this.timerSeconds % 60;
-    const formatted = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-    if (this.timerDisplay) {
-      this.timerDisplay.textContent = formatted;
-    }
-  }
-
-  handleTimerComplete() {
-    this.pauseTimer();
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.3);
-      gain.gain.setValueAtTime(0.25, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.6);
-    } catch (e) {
-      // ignore
-    }
-
-    if (this.timerMode === 'focus') {
-      this.sessionsCompleted++;
-      const nextMode = (this.sessionsCompleted % 4 === 0) ? 'longBreak' : 'shortBreak';
-      const breakMins = nextMode === 'longBreak' ? 15 : 5;
-      
-      const proceed = confirm(`Focus session completed!\nTime for a ${breakMins}-minute break. Switch to break timer?`);
-      if (proceed) {
-        this.resetTimer(nextMode);
-        this.startTimer();
-      } else {
-        this.resetTimer('focus');
-      }
-    } else {
-      alert(`Break is over. Ready to return to studying?`);
-      this.resetTimer('focus');
-    }
   }
 
   escape(str) {

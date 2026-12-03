@@ -193,7 +193,7 @@
             </div>
           </div>
         </div>
-        <div class="composer-fineprint">Models from OpenAI</div>
+        <div class="composer-fineprint">Grauque can make mistakes. Check important info.</div>
       </footer>
     </main>
   </div>
@@ -203,7 +203,7 @@
     <div class="modal-dialog quiz-setup-dialog">
       <div class="modal-header">
         <h3 class="modal-title">New quiz</h3>
-        <button class="modal-close-btn" id="btn-cancel-quiz-setup">&times;</button>
+        <button class="modal-close-btn" id="btn-close-quiz-setup">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -274,139 +274,212 @@
 
   <!-- Settings Modal -->
   <div class="modal-overlay" id="settings-modal">
-    <div class="modal-dialog">
+    <div class="modal-dialog settings-dialog">
+      <div class="settings-layout">
+        <aside class="settings-nav" aria-label="Settings sections">
+          <div class="settings-nav-title">Settings</div>
+          <button type="button" class="settings-nav-item active" data-settings-tab="general">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.09A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>General</span>
+          </button>
+          <button type="button" class="settings-nav-item" data-settings-tab="tools">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z"></path>
+            </svg>
+            <span>Tools &amp; skills</span>
+          </button>
+          <button type="button" class="settings-nav-item" data-settings-tab="shortcuts">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+              <path d="M7 9h.01M11 9h.01M15 9h.01M7 13h.01M11 13h.01M15 13h.01M8 16h8"></path>
+            </svg>
+            <span>Shortcuts</span>
+          </button>
+          <div class="settings-nav-note">Local-first. Your key and chats stay on this Mac.</div>
+        </aside>
+
+        <section class="settings-main">
+          <header class="settings-header">
+            <div>
+              <h3 class="settings-title" id="settings-pane-title">General</h3>
+              <p class="settings-subtitle" id="settings-pane-subtitle">Your key, model, and how Grauque writes.</p>
+            </div>
+            <button class="modal-close-btn" id="btn-close-settings" aria-label="Close settings">&times;</button>
+          </header>
+
+          <div class="settings-content">
+            <div class="settings-pane active" data-settings-pane="general">
+              <section class="settings-section">
+                <div class="settings-section-head">Connection</div>
+                <div class="settings-label-row">
+                  <label class="settings-label" for="setting-api-key">Groq API key</label>
+                  <span id="api-test-badge" class="api-test-badge"></span>
+                </div>
+                <div class="input-with-action settings-key-row">
+                  <input type="password" class="form-input" id="setting-api-key" placeholder="gsk_…" autocomplete="off" spellcheck="false" />
+                  <button class="btn-secondary" id="btn-toggle-key-visibility">Show</button>
+                  <button class="btn-secondary" id="btn-test-groq-key">Test</button>
+                </div>
+                <div class="form-hint">
+                  Free at <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com/keys</a>. Stored only on this Mac.
+                </div>
+              </section>
+
+              <section class="settings-section">
+                <div class="settings-label-row">
+                  <label class="settings-label" for="setting-default-model">Default model</label>
+                  <button class="settings-link-btn" id="btn-fetch-models">Refresh list</button>
+                </div>
+                <select class="form-input" id="setting-default-model">
+                  <option value="openai/gpt-oss-120b" selected>Grauque Max — deep reasoning</option>
+                  <option value="openai/gpt-oss-20b">Grauque Medium — fast</option>
+                  <option value="allam-2-7b">Grauque Low — light</option>
+                </select>
+                <div class="form-hint">Max handles harder questions. Medium and Low answer faster.</div>
+              </section>
+
+              <details class="settings-advanced">
+                <summary>
+                  <span>Advanced</span>
+                  <span class="settings-advanced-hint">Creativity, length, instructions</span>
+                </summary>
+                <div class="settings-advanced-body">
+                  <div class="settings-slider-row">
+                    <div class="settings-slider-label">
+                      <span>Creativity</span>
+                      <span id="label-temp-val" class="value-tag">0.7</span>
+                    </div>
+                    <input type="range" id="setting-temperature" min="0" max="1.5" step="0.1" value="0.7" />
+                    <div class="form-hint">Lower is more precise. Higher is more varied.</div>
+                  </div>
+
+                  <div class="settings-slider-row">
+                    <div class="settings-slider-label">
+                      <span>Maximum length</span>
+                      <span id="label-tokens-val" class="value-tag">4096</span>
+                    </div>
+                    <input type="range" id="setting-max-tokens" min="512" max="8192" step="256" value="4096" />
+                    <div class="form-hint">The upper limit for a single reply.</div>
+                  </div>
+
+                  <div class="settings-slider-row">
+                    <label class="settings-label" for="setting-system-prompt">Custom instructions</label>
+                    <textarea class="form-input" id="setting-system-prompt" rows="4" placeholder="Tell Grauque how to write — tone, format, things to avoid."></textarea>
+                    <div class="form-hint">Applies to every conversation. Leave empty for the default.</div>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div class="settings-pane" data-settings-pane="tools" hidden>
+              <section class="settings-section">
+                <div class="settings-section-head">Built in</div>
+                <div class="settings-feature-row">
+                  <span class="settings-feature-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9"></circle>
+                      <path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z"></path>
+                    </svg>
+                  </span>
+                  <div class="settings-feature-text">
+                    <div class="settings-feature-title">Web search</div>
+                    <div class="form-hint">Runs on this Mac. Grauque searches automatically when a question needs current information, then cites its sources.</div>
+                  </div>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-enable-web-search" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="settings-feature-row">
+                  <span class="settings-feature-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                  </span>
+                  <div class="settings-feature-text">
+                    <div class="settings-feature-title">Attachments</div>
+                    <div class="form-hint">Drop a PDF or image into the composer. Grauque reads it and keeps the document in context for follow-up questions.</div>
+                  </div>
+                  <span class="settings-status-pill">Always on</span>
+                </div>
+              </section>
+
+              <section class="settings-section">
+                <div class="settings-section-head">Skills</div>
+                <div class="form-hint">Skills tell Grauque how to handle a kind of request. They are picked up automatically from what you type.</div>
+                <div class="skills-list" id="skills-list-container"></div>
+                <div class="form-hint">
+                  Drop <span class="mono-hint">.md</span> files into <span class="mono-hint">~/Library/Application Support/Grauque/skills/</span> to add your own. A template is already there.
+                </div>
+              </section>
+            </div>
+
+            <div class="settings-pane" data-settings-pane="shortcuts" hidden>
+              <section class="settings-section">
+                <div class="settings-section-head">Quick access</div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">Double-tap Option</div>
+                    <div class="form-hint">Tap ⌥ twice anywhere in macOS to summon the quick prompt.</div>
+                  </div>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-enable-double-opt" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">Global shortcut</div>
+                    <div class="form-hint">⌥Space opens the same prompt without extra permissions.</div>
+                  </div>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-enable-opt-space" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="settings-section">
+                <div class="settings-section-head">Permissions</div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">macOS accessibility</div>
+                    <div class="form-hint" id="ax-status-desc">Required for double-tap Option across apps.</div>
+                  </div>
+                  <button class="btn-secondary" id="btn-request-ax">Grant</button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <footer class="settings-footer">
+            <span class="settings-save-hint">Changes apply to new messages.</span>
+            <button class="btn-secondary" id="btn-cancel-settings">Cancel</button>
+            <button class="btn-primary" id="btn-save-settings">Save changes</button>
+          </footer>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete / destructive action confirmation -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal-dialog confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
       <div class="modal-header">
-        <h3 class="modal-title">Settings</h3>
-        <button class="modal-close-btn" id="btn-close-settings">&times;</button>
+        <h3 class="modal-title" id="confirm-modal-title">Delete chat?</h3>
+        <button class="modal-close-btn" id="btn-close-confirm" aria-label="Close">&times;</button>
       </div>
-
       <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label" for="setting-api-key">
-            <span>Groq API key</span>
-            <span id="api-test-badge" class="api-test-badge"></span>
-          </label>
-          <div class="input-with-action">
-            <input type="password" class="form-input" id="setting-api-key" placeholder="gsk_…" autocomplete="off" spellcheck="false" />
-            <button class="btn-secondary" id="btn-toggle-key-visibility">Show</button>
-            <button class="btn-secondary" id="btn-test-groq-key">Test</button>
-          </div>
-          <div class="form-hint">
-            Free at <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com/keys</a>. Stored only on this Mac.
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="setting-default-model">
-            <span>Default model</span>
-            <button class="btn-secondary" id="btn-fetch-models" style="font-size:11px; padding:3px 8px;">Fetch latest</button>
-          </label>
-          <select class="form-input" id="setting-default-model">
-            <option value="openai/gpt-oss-120b" selected>Grauque Max — deep reasoning</option>
-            <option value="openai/gpt-oss-20b">Grauque Medium — fast</option>
-            <option value="allam-2-7b">Grauque Low — light</option>
-          </select>
-        </div>
-
-        <div class="form-grid">
-          <div class="form-group">
-            <label class="form-label">
-              <span>Temperature</span>
-              <span id="label-temp-val" class="value-tag">0.7</span>
-            </label>
-            <input type="range" id="setting-temperature" min="0" max="1.5" step="0.1" value="0.7" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">
-              <span>Max tokens</span>
-              <span id="label-tokens-val" class="value-tag">4096</span>
-            </label>
-            <input type="range" id="setting-max-tokens" min="512" max="8192" step="256" value="4096" />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="setting-system-prompt">System prompt</label>
-          <textarea class="form-input" id="setting-system-prompt" rows="3" placeholder="Leave empty for Grauque's default behavior"></textarea>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Tools</label>
-          <div class="form-hint">Give Grauque extra abilities — reading your files, fetching web pages, or anything built for MCP. It uses them automatically while answering.</div>
-
-          <div class="mcp-presets" id="mcp-presets">
-            <button type="button" class="mcp-preset" data-preset="files">
-              <span class="mcp-preset-name">My files</span>
-              <span class="mcp-preset-desc">Read files from your Documents folder</span>
-            </button>
-            <button type="button" class="mcp-preset" data-preset="web">
-              <span class="mcp-preset-name">Web pages</span>
-              <span class="mcp-preset-desc">Search the live web and read pages</span>
-            </button>
-          </div>
-
-          <div class="mcp-server-list" id="mcp-server-list"></div>
-          <div class="form-hint" id="mcp-status-desc">No tools connected yet.</div>
-
-          <details class="mcp-add-details">
-            <summary>Add your own</summary>
-            <div class="mcp-add-form">
-              <input type="text" class="form-input" id="mcp-add-name" placeholder="Name — e.g. Weather" spellcheck="false" />
-              <div class="mcp-kind-row">
-                <button type="button" class="mcp-kind-btn selected" id="mcp-kind-local">An app on this Mac</button>
-                <button type="button" class="mcp-kind-btn" id="mcp-kind-web">A web address</button>
-              </div>
-              <input type="text" class="form-input" id="mcp-add-command" placeholder="Command — e.g. npx -y some-mcp-server" spellcheck="false" />
-              <input type="text" class="form-input" id="mcp-add-url" placeholder="https://example.com/mcp" spellcheck="false" style="display:none;" />
-              <button type="button" class="btn-secondary" id="mcp-add-confirm">Add tool</button>
-            </div>
-          </details>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">Skills</label>
-          <div class="skills-list" id="skills-list-container"></div>
-          <div class="form-hint">
-            Drop <span class="mono-hint">.md</span> files into <span class="mono-hint">~/Library/Application Support/Grauque/skills/</span> to add your own — a template is waiting there for you. Skills tell Grauque how to handle a kind of request, and they're picked up automatically from what you type.
-          </div>
-        </div>
-
-        <div class="form-group">
-          <div class="toggle-row">
-            <div>
-              <div class="toggle-title">Double-tap Option popup</div>
-              <div class="form-hint">Tap ⌥ twice, anywhere in macOS, to summon Grauque</div>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="setting-enable-double-opt" checked />
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-
-          <div class="toggle-row">
-            <div>
-              <div class="toggle-title">Global shortcut (⌥Space)</div>
-              <div class="form-hint">Fallback shortcut that works without extra permissions</div>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="setting-enable-opt-space" checked />
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-
-          <div class="ax-row">
-            <div>
-              <div class="toggle-title">macOS accessibility</div>
-              <div class="form-hint" id="ax-status-desc">Required for system-wide double-tap Option</div>
-            </div>
-            <button class="btn-secondary" id="btn-request-ax" style="font-size:12px;">Grant</button>
-          </div>
-        </div>
+        <p class="confirm-message" id="confirm-modal-message"></p>
       </div>
-
       <div class="modal-footer">
-        <button class="btn-secondary" id="btn-cancel-settings">Cancel</button>
-        <button class="btn-primary" id="btn-save-settings">Save</button>
+        <button class="btn-secondary" id="btn-cancel-confirm">Cancel</button>
+        <button class="btn-primary btn-danger" id="btn-confirm-action">Delete</button>
       </div>
     </div>
   </div>

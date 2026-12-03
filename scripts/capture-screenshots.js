@@ -22,7 +22,6 @@ ipcMain.handle('settings:get', () => ({
     'Prefers interactive recall quizzes with KaTeX formulas',
     'Study schedule: Final exam in 2 weeks'
   ],
-  mcpServers: [],
   theme: 'dark'
 }));
 

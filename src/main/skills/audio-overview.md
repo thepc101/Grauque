@@ -1,6 +1,6 @@
 ---
 name: Audio overview
-triggers: audio overview|audio briefing|audio recording|audio summary|audio version|deep dive|podcast|narrated|narrate|read (?:it|this|that) aloud|spoken (?:audio|overview|summary)|voice ?over
+triggers: audio overview|audio briefing|audio recording|audio summary|audio version|deep dive|podcast|narrated|narrate|read (?:it|this|that) aloud|spoken (?:audio|overview|summary)|voice ?over|make (?:it|that|this) playable|turn (?:it|that|this) into audio
 description: Write a spoken-style audio briefing of a topic that Grauque can read aloud.
 ---
 

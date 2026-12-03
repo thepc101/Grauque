@@ -11,17 +11,18 @@ class QuizManager {
 
     return `Create exactly ${count} ${difficulty.toLowerCase()} multiple-choice questions about "${topic}".
 ${groundingClause}
-Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusion, or text outside the block. Make every question self-contained, provide exactly four distinct options, use a zero-based answerIndex, and include a concise explanation. Ensure the JSON is valid and complete.
+Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusion, or text outside the block. Make every question self-contained, provide exactly four distinct options, use a zero-based answerIndex, include a concise explanation, and include a brief one-sentence hint that nudges without giving away the answer.
 
 \`\`\`quiz-json
 {
-  "title": "Knowledge Check",
+  "title": "${topic}",
   "difficulty": "${difficulty}",
   "questions": [
     {
       "question": "Question text?",
       "options": ["Option A", "Option B", "Option C", "Option D"],
       "answerIndex": 0,
+      "hint": "A subtle nudge toward the underlying concept.",
       "explanation": "Why the correct answer is right."
     }
   ]
@@ -30,31 +31,27 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
 `;
   }
 
-  // Sanitize and safely parse potentially malformed JSON (e.g. trailing commas, unescaped chars)
   cleanAndParseJson(str) {
     if (!str) return null;
     const trimmed = str.trim();
     try {
       return JSON.parse(trimmed);
-    } catch (e1) {
+    } catch (_) {
       try {
-        // Strip trailing commas before closing } or ]
-        let cleaned = trimmed
+        const cleaned = trimmed
           .replace(/,\s*([\]}])/g, '$1')
           .replace(/\/\/.*$/gm, '')
           .replace(/\/\*[\s\S]*?\*\//g, '');
         return JSON.parse(cleaned);
-      } catch (e2) {
+      } catch (_) {
         return null;
       }
     }
   }
 
-  // Extract quiz data from JSON code block OR fallback to markdown multiple-choice parsing
   extractQuizData(text) {
     if (!text) return null;
 
-    // 1. Try finding JSON code block (quiz-json, json, or raw json object)
     const codeBlockRegex = /```(?:quiz-json|json)?\s*([\s\S]*?)\s*```/gi;
     let match;
     while ((match = codeBlockRegex.exec(text)) !== null) {
@@ -68,7 +65,6 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       }
     }
 
-    // Check for raw un-fenced JSON object with "questions"
     const rawJsonMatch = text.match(/(\{\s*"title"[\s\S]*?"questions"\s*:\s*\[[\s\S]*?\]\s*\})/i);
     if (rawJsonMatch) {
       const parsed = this.cleanAndParseJson(rawJsonMatch[1]);
@@ -78,7 +74,6 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       }
     }
 
-    // 2. Fallback: Parse standard Markdown multiple-choice quizzes
     const markdownQuiz = this.parseMarkdownQuiz(text);
     if (markdownQuiz && markdownQuiz.questions.length >= 1) {
       return this.normalizeQuizData(markdownQuiz);
@@ -87,7 +82,6 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
     return null;
   }
 
-  // Parse markdown multiple-choice format (e.g. 1. Question? A) ... B) ... Answer: B)
   parseMarkdownQuiz(text) {
     if (!text) return null;
 
@@ -96,19 +90,16 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
     if (!hasOptions && !hasAnswer) return null;
 
     const questions = [];
-    // Split by question numbers: e.g. '1. ', '2. ', 'Q1.', '**1.**', '## Question 1'
     const blocks = text.split(/\n(?=(?:(?:\*\*|\b)?(?:Q\d+|\d+)[\.\)]|\#\#\s*Question\s*\d+))/i);
 
     for (const block of blocks) {
       const trimmed = block.trim();
       if (!trimmed) continue;
 
-      // Extract question text
       const qMatch = trimmed.match(/^(?:(?:\*\*|\b)?(?:Q\d+|\d+)[\.\)]|\#\#\s*Question\s*\d+[:\.]?)\s*([^\n]+)/i);
       if (!qMatch) continue;
       const questionText = qMatch[1].replace(/[*_~`#]/g, '').trim();
 
-      // Extract options: A) ..., B) ..., etc.
       const optRegex = /(?:^|\n)\s*[-*]?\s*[\(\[]?([A-Da-d])[\)\.\:]\s*([^\n]+)/g;
       const options = [];
       const letters = [];
@@ -120,7 +111,6 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
 
       if (options.length < 2) continue;
 
-      // Extract correct answer: Answer: B, **Answer:** B, Answer: (B)
       const ansMatch = trimmed.match(/(?:Answer|Correct Answer|Correct|Key)\s*[:\-]?\s*[\*\*_]*\s*[\(\[]?([A-Da-d])[\)\]]?/i);
       let answerIndex = -1;
       if (ansMatch) {
@@ -135,30 +125,28 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       }
       if (answerIndex < 0) continue;
 
-      // Extract explanation
       const expMatch = trimmed.match(/(?:Explanation|Rationale|Note|Why)\s*[:\-]?\s*[\*\*_]*\s*([^\n]+(?:\n(?!\n|\d+\.)[^\n]+)*)/i);
-      const explanation = expMatch ? expMatch[1].replace(/[*_~`]/g, '').trim() : 'Review the concept breakdown above for full context.';
+      const explanation = expMatch ? expMatch[1].replace(/[*_~`]/g, '').trim() : '';
 
       questions.push({
         question: questionText,
-        options: options,
-        answerIndex: answerIndex,
-        explanation: explanation
+        options,
+        answerIndex,
+        explanation
       });
     }
 
     if (questions.length >= 1) {
       return {
-        title: 'Interactive Knowledge Assessment',
-        difficulty: 'Comprehensive',
-        questions: questions
+        title: 'Quiz',
+        difficulty: 'Intermediate',
+        questions
       };
     }
 
     return null;
   }
 
-  // Ensure clean uniform question attributes
   normalizeQuizData(data) {
     const questions = (Array.isArray(data.questions) ? data.questions : [])
       .map((q, idx) => {
@@ -168,7 +156,9 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
           : (optionSource && typeof optionSource === 'object'
             ? Object.keys(optionSource).sort().map(key => optionSource[key])
             : []);
-        const options = rawOptions.map(option => String(option ?? '').trim()).filter(Boolean);
+        const options = rawOptions
+          .map(option => String(option ?? '').replace(/^[A-F][\).:]\s+/i, '').trim())
+          .filter(Boolean);
         const answer = q.answer ?? q.correctAnswer ?? q.correct_answer;
         let ansIdx = Number.parseInt(q.answerIndex, 10);
 
@@ -188,20 +178,20 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
           question: String(q.question || q.prompt || '').trim(),
           options,
           answerIndex: ansIdx,
-          explanation: String(q.explanation || q.rationale || 'Review the source material for more context.').trim()
+          hint: String(q.hint || '').trim(),
+          explanation: String(q.explanation || q.rationale || '').trim()
         };
       })
       .filter(q => q.question && q.options.length >= 2 &&
         Number.isInteger(q.answerIndex) && q.answerIndex >= 0 && q.answerIndex < q.options.length);
 
     return {
-      title: data.title || 'Knowledge Assessment',
+      title: String(data.title || 'Quiz').replace(/\s+Quiz$/i, '').trim() || 'Quiz',
       difficulty: data.difficulty || 'Intermediate',
-      questions: questions
+      questions
     };
   }
 
-  // Play subtle feedback chime using Web Audio API
   playAudioChime(type = 'correct') {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -212,168 +202,137 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
 
       if (type === 'correct') {
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
-        osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.15); // G5
-        gain.gain.setValueAtTime(0.18, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
+        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.14);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.008, ctx.currentTime + 0.28);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.35);
+        osc.stop(ctx.currentTime + 0.28);
       } else {
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(261.63, ctx.currentTime); // C4
-        osc.frequency.exponentialRampToValueAtTime(220.00, ctx.currentTime + 0.2); // A3
-        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+        osc.frequency.setValueAtTime(246.94, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(196.00, ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.11, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.008, ctx.currentTime + 0.25);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + 0.3);
+        osc.stop(ctx.currentTime + 0.25);
       }
-    } catch (e) {
+    } catch (_) {
       // Audio not permitted or available
     }
   }
 
-  // Render an interactive HTML widget for the quiz
   renderInteractiveQuiz(quizData, containerId) {
     const container = document.createElement('div');
     container.className = 'interactive-quiz-container';
     container.id = containerId || `quiz-${Date.now()}`;
+    container.tabIndex = 0;
 
-    let score = 0;
-    let answeredCount = 0;
     const totalQuestions = quizData.questions.length;
-    const missedQuestions = [];
+    const answers = new Array(totalQuestions).fill(null); // index -> selected optionIndex
+    const hintsShown = new Set();
+    let activeIndex = 0;
+    let viewAll = false;
 
-    const header = document.createElement('div');
-    header.className = 'quiz-header';
-    header.innerHTML = `
-      <div class="quiz-title-row">
-        <h3 class="quiz-main-title">${this.escapeHtml(quizData.title || 'Knowledge Assessment')}</h3>
-        <span class="quiz-difficulty">${this.escapeHtml(quizData.difficulty || '')}</span>
-      </div>
-      <div class="quiz-score-bar" id="${container.id}-score-bar">
-        <span><b id="${container.id}-answered">0</b> / ${totalQuestions} answered</span>
-        <span>Score: <b id="${container.id}-score">0</b></span>
-      </div>
-      <div class="quiz-progress-track">
-        <div class="quiz-progress-fill" id="${container.id}-progress-fill" style="width:0%;"></div>
-      </div>
-    `;
-    container.appendChild(header);
+    const optionLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-    const questionsList = document.createElement('div');
-    questionsList.className = 'quiz-questions-list';
+    const computeStats = () => {
+      let answeredCount = 0;
+      let score = 0;
+      const missed = [];
+      quizData.questions.forEach((q, idx) => {
+        const picked = answers[idx];
+        if (picked !== null) {
+          answeredCount++;
+          if (picked === q.answerIndex) {
+            score++;
+          } else {
+            missed.push({
+              index: idx,
+              question: q.question,
+              options: q.options,
+              answerIndex: q.answerIndex,
+              hint: q.hint,
+              correctAnswer: q.options[q.answerIndex] || '',
+              explanation: q.explanation
+            });
+          }
+        }
+      });
+      return { answeredCount, score, missed };
+    };
 
-    quizData.questions.forEach((q, qIndex) => {
+    const renderQuestionCard = (q, qIndex) => {
+      const picked = answers[qIndex];
+      const isAnswered = picked !== null;
+      const hintVisible = hintsShown.has(qIndex);
+
       const qCard = document.createElement('div');
       qCard.className = 'quiz-q-card';
-      qCard.id = `${container.id}-q-${qIndex}`;
+
+      const headerRow = document.createElement('div');
+      headerRow.className = 'quiz-q-meta';
+      headerRow.innerHTML = `
+        <span class="q-step-label">Question ${qIndex + 1} of ${totalQuestions}</span>
+        ${(!isAnswered && q.hint) ? `<button type="button" class="quiz-hint-btn">${hintVisible ? 'Hide hint' : 'Hint'}</button>` : ''}
+      `;
+      headerRow.querySelector('.quiz-hint-btn')?.addEventListener('click', () => {
+        if (hintsShown.has(qIndex)) hintsShown.delete(qIndex);
+        else hintsShown.add(qIndex);
+        paint();
+      });
+      qCard.appendChild(headerRow);
 
       const qTitle = document.createElement('div');
       qTitle.className = 'quiz-q-title';
-      qTitle.innerHTML = `
-        <span class="q-number-pill">Q${qIndex + 1}</span>
-        <span class="q-text-content">${this.escapeHtml(q.question)}</span>
-      `;
+      qTitle.innerHTML = `<div class="q-text-content">${this.escapeHtml(q.question)}</div>`;
       qCard.appendChild(qTitle);
+
+      if (hintVisible && q.hint && !isAnswered) {
+        const hintEl = document.createElement('div');
+        hintEl.className = 'quiz-hint-box';
+        hintEl.textContent = q.hint;
+        qCard.appendChild(hintEl);
+      }
 
       const optionsGrid = document.createElement('div');
       optionsGrid.className = 'quiz-options-grid';
 
-      const optionLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
-      let questionAnswered = false;
-
       q.options.forEach((optText, optIndex) => {
         const optBtn = document.createElement('button');
+        optBtn.type = 'button';
         optBtn.className = 'quiz-opt-btn';
+
+        let iconHtml = '';
+        if (isAnswered) {
+          optBtn.disabled = true;
+          if (optIndex === picked && picked === q.answerIndex) {
+            optBtn.classList.add('correct');
+            iconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+          } else if (optIndex === picked && picked !== q.answerIndex) {
+            optBtn.classList.add('incorrect');
+            iconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+          } else if (optIndex === q.answerIndex) {
+            optBtn.classList.add('correct-revealed');
+            iconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+          }
+        }
+
         optBtn.innerHTML = `
           <span class="opt-letter">${optionLetters[optIndex] || (optIndex + 1)}</span>
           <span class="opt-text">${this.escapeHtml(optText)}</span>
-          <span class="opt-result-icon"></span>
+          <span class="opt-result-icon">${iconHtml}</span>
         `;
 
         optBtn.addEventListener('click', () => {
-          if (questionAnswered) return;
-          questionAnswered = true;
-          answeredCount++;
-
-          const isCorrect = (optIndex === q.answerIndex);
-          if (isCorrect) {
-            score++;
-            optBtn.classList.add('correct');
-            const icon = optBtn.querySelector('.opt-result-icon');
-            if (icon) icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-            this.playAudioChime('correct');
-          } else {
-            optBtn.classList.add('incorrect');
-            const icon = optBtn.querySelector('.opt-result-icon');
-            if (icon) icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-            missedQuestions.push({
-              question: q.question,
-              correctAnswer: q.options[q.answerIndex] || 'Correct choice',
-              explanation: q.explanation
-            });
-            const buttons = optionsGrid.querySelectorAll('.quiz-opt-btn');
-            if (buttons[q.answerIndex]) {
-              buttons[q.answerIndex].classList.add('correct-revealed');
-              const revIcon = buttons[q.answerIndex].querySelector('.opt-result-icon');
-              if (revIcon) revIcon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-            }
-            this.playAudioChime('incorrect');
-          }
-
-          optionsGrid.querySelectorAll('.quiz-opt-btn').forEach(b => b.disabled = true);
-          explanationBox.style.display = 'block';
-
-          // Update header stats
-          const answeredEl = document.getElementById(`${container.id}-answered`);
-          const scoreEl = document.getElementById(`${container.id}-score`);
-          const fillEl = document.getElementById(`${container.id}-progress-fill`);
-          if (answeredEl) answeredEl.textContent = answeredCount;
-          if (scoreEl) scoreEl.textContent = score;
-          if (fillEl) fillEl.style.width = `${Math.round((answeredCount / totalQuestions) * 100)}%`;
-
-          // If all answered, show assessment report card
-          if (answeredCount === totalQuestions) {
-            summaryBox.style.display = 'block';
-            const pct = Math.round((score / totalQuestions) * 100);
-            
-            let grade = 'A+';
-            let feedback = 'Outstanding mastery of the subject matter. You have thoroughly internalized these concepts.';
-            let badgeClass = 'grade-a';
-
-            if (pct >= 90) {
-              grade = 'A';
-              badgeClass = 'grade-a';
-              feedback = 'Exceptional understanding! You are in great shape for exams on this topic.';
-            } else if (pct >= 80) {
-              grade = 'B';
-              badgeClass = 'grade-b';
-              feedback = 'Solid comprehension. Review the explanations for missed concepts above.';
-            } else if (pct >= 70) {
-              grade = 'C';
-              badgeClass = 'grade-c';
-              feedback = 'Good foundation. Focus on the core explanations and try retaking the test to reinforce memory.';
-            } else {
-              grade = 'Review Needed';
-              badgeClass = 'grade-needs-review';
-              feedback = 'These concepts need reinforcement. Review the explanations above or generate flashcards below.';
-            }
-
-            summaryScore.innerHTML = `
-              <span class="quiz-grade-badge ${badgeClass}">${grade}</span>
-              <span class="quiz-score-num">${score} / ${totalQuestions} (${pct}%)</span>
-            `;
-            summaryFeedback.textContent = feedback;
-
-            // Show Missed Questions button if any
-            if (missedQuestions.length > 0 && btnMakeFlashcardsFromMissed) {
-              btnMakeFlashcardsFromMissed.style.display = 'inline-flex';
-            }
-          }
+          if (answers[qIndex] !== null) return;
+          answers[qIndex] = optIndex;
+          this.playAudioChime(optIndex === q.answerIndex ? 'correct' : 'incorrect');
+          paint();
         });
 
         optionsGrid.appendChild(optBtn);
@@ -381,108 +340,252 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
 
       qCard.appendChild(optionsGrid);
 
-      const explanationBox = document.createElement('div');
-      explanationBox.className = 'quiz-explanation-box';
-      explanationBox.style.display = 'none';
-      explanationBox.innerHTML = `
-        <div class="exp-title">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:4px;">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="16" x2="12" y2="12"></line>
-            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-          </svg>
-          Concept Explanation & Grounding:
-        </div>
-        <div class="exp-text">${this.escapeHtml(q.explanation || 'Review source material for full context.')}</div>
-      `;
-      qCard.appendChild(explanationBox);
-
-      questionsList.appendChild(qCard);
-    });
-
-    container.appendChild(questionsList);
-
-    // Summary Assessment Box
-    const summaryBox = document.createElement('div');
-    summaryBox.className = 'quiz-summary-box';
-    summaryBox.style.display = 'none';
-    summaryBox.innerHTML = `
-      <div class="summary-congrats">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px; margin-right:6px; color:#10b981;">
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-          <polyline points="22 4 12 14.01 9 11.01"></polyline>
-        </svg>
-        Assessment Completed
-      </div>
-      <div class="summary-score-large" id="${container.id}-final-score"></div>
-      <div class="summary-feedback" id="${container.id}-feedback"></div>
-      <div class="quiz-summary-actions">
-        <button class="retake-quiz-btn" id="${container.id}-retake">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:5px;">
-            <polyline points="1 4 1 10 7 10"></polyline>
-            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-          </svg>
-          Retake Assessment
-        </button>
-        <button class="retake-quiz-btn" id="${container.id}-export" style="background:var(--bg-app); border-color:var(--border-color); color:var(--text-secondary);">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:5px;">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
-          </svg>
-          Export Questions (.md)
-        </button>
-        <button class="retake-quiz-btn" id="${container.id}-missed-flashcards" style="display:none; background:rgba(168, 85, 247, 0.12); border-color:rgba(168,85,247,0.3); color:var(--accent);">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:5px;">
-            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-          </svg>
-          Flashcards for Missed
-        </button>
-      </div>
-    `;
-    container.appendChild(summaryBox);
-
-    const summaryScore = summaryBox.querySelector(`#${container.id}-final-score`);
-    const summaryFeedback = summaryBox.querySelector(`#${container.id}-feedback`);
-    const retakeBtn = summaryBox.querySelector(`#${container.id}-retake`);
-    const exportBtn = summaryBox.querySelector(`#${container.id}-export`);
-    const btnMakeFlashcardsFromMissed = summaryBox.querySelector(`#${container.id}-missed-flashcards`);
-
-    retakeBtn.addEventListener('click', () => {
-      const newEl = this.renderInteractiveQuiz(quizData, containerId);
-      container.replaceWith(newEl);
-    });
-
-    exportBtn?.addEventListener('click', () => {
-      let md = `# ${quizData.title || 'Quiz'}\n\n`;
-      quizData.questions.forEach((q, idx) => {
-        md += `### ${idx + 1}. ${q.question}\n`;
-        q.options.forEach((opt, oIdx) => {
-          const letter = ['A', 'B', 'C', 'D', 'E', 'F'][oIdx] || (oIdx + 1);
-          const isCorrect = oIdx === q.answerIndex ? ' (Correct Answer)' : '';
-          md += `- **${letter}**: ${opt}${isCorrect}\n`;
+      if (isAnswered) {
+        const isCorrect = picked === q.answerIndex;
+        const explanationBox = document.createElement('div');
+        explanationBox.className = `quiz-explanation-box ${isCorrect ? 'is-correct' : 'is-incorrect'}`;
+        explanationBox.innerHTML = `
+          <div class="exp-header">
+            <span class="exp-title">${isCorrect ? 'Correct' : `Answer: ${optionLetters[q.answerIndex] || ''}`}</span>
+            <button type="button" class="quiz-ask-btn" title="Ask Grauque to explain this in chat">Ask in chat</button>
+          </div>
+          ${q.explanation ? `<div class="exp-text">${this.escapeHtml(q.explanation)}</div>` : ''}
+        `;
+        explanationBox.querySelector('.quiz-ask-btn')?.addEventListener('click', () => {
+          if (!this.app || this.app.isGenerating) return;
+          const correctText = q.options[q.answerIndex] || '';
+          this.app.chatInput.value = `Explain clearly why "${correctText}" is the answer to: "${q.question}"`;
+          this.app.handleSend();
         });
-        md += `\n**Explanation**: ${q.explanation}\n\n---\n\n`;
+        qCard.appendChild(explanationBox);
+      }
+
+      if (!viewAll) {
+        const navRow = document.createElement('div');
+        navRow.className = 'quiz-step-nav';
+        navRow.innerHTML = `
+          <button type="button" class="quiz-step-btn" id="${container.id}-prev" ${qIndex === 0 ? 'disabled' : ''}>Previous</button>
+          <span class="quiz-key-hint">${isAnswered ? 'Enter for next' : 'Press 1–4 to answer'}</span>
+          <button type="button" class="quiz-step-btn primary" id="${container.id}-next" ${qIndex >= totalQuestions - 1 ? 'disabled' : ''}>Next</button>
+        `;
+        navRow.querySelector(`#${container.id}-prev`)?.addEventListener('click', () => {
+          if (activeIndex > 0) {
+            activeIndex--;
+            paint();
+          }
+        });
+        navRow.querySelector(`#${container.id}-next`)?.addEventListener('click', () => {
+          if (activeIndex < totalQuestions - 1) {
+            activeIndex++;
+            paint();
+          }
+        });
+        qCard.appendChild(navRow);
+      }
+
+      return qCard;
+    };
+
+    const paint = () => {
+      const { answeredCount, score, missed } = computeStats();
+      const pct = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+      const hadFocus = document.activeElement === container || container.contains(document.activeElement);
+
+      container.replaceChildren();
+
+      // Top bar: difficulty, score, view toggle, pill navigator
+      const header = document.createElement('div');
+      header.className = 'quiz-header';
+      header.innerHTML = `
+        <div class="quiz-score-bar">
+          <span><b>${answeredCount}</b> of ${totalQuestions}</span>
+          <span>Score: <b>${score}</b>${answeredCount > 0 ? ` (${Math.round((score / answeredCount) * 100)}%)` : ''}</span>
+          <button type="button" class="quiz-view-toggle">${viewAll ? 'One by one' : 'All questions'}</button>
+        </div>
+        <div class="quiz-progress-track">
+          <div class="quiz-progress-fill" style="width:${Math.round((answeredCount / totalQuestions) * 100)}%;"></div>
+        </div>
+        <div class="quiz-pills-row"></div>
+      `;
+
+      header.querySelector('.quiz-view-toggle')?.addEventListener('click', () => {
+        viewAll = !viewAll;
+        paint();
       });
 
-      navigator.clipboard.writeText(md).then(() => {
-        exportBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:4px;"><polyline points="20 6 9 17 4 12"></polyline></svg>Copied Questions!`;
-        setTimeout(() => {
-          exportBtn.innerHTML = `Export Questions (.md)`;
-        }, 2000);
+      const pillsRow = header.querySelector('.quiz-pills-row');
+      quizData.questions.forEach((q, idx) => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'quiz-step-pill';
+        if (!viewAll && idx === activeIndex) pill.classList.add('active');
+        if (answers[idx] !== null) {
+          pill.classList.add(answers[idx] === q.answerIndex ? 'correct' : 'incorrect');
+        }
+        pill.textContent = String(idx + 1);
+        pill.addEventListener('click', () => {
+          activeIndex = idx;
+          if (viewAll) {
+            viewAll = false;
+          }
+          paint();
+        });
+        pillsRow.appendChild(pill);
       });
+
+      container.appendChild(header);
+
+      const questionsList = document.createElement('div');
+      questionsList.className = 'quiz-questions-list';
+
+      if (viewAll) {
+        quizData.questions.forEach((q, idx) => {
+          questionsList.appendChild(renderQuestionCard(q, idx));
+        });
+      } else {
+        const currentQ = quizData.questions[activeIndex];
+        if (currentQ) {
+          questionsList.appendChild(renderQuestionCard(currentQ, activeIndex));
+        }
+      }
+
+      container.appendChild(questionsList);
+
+      // Summary card once all questions are answered
+      if (answeredCount === totalQuestions) {
+        let grade = 'A';
+        let badgeClass = 'grade-a';
+        let feedback = 'Strong command of the material.';
+
+        if (pct === 100) {
+          grade = 'Perfect';
+          badgeClass = 'grade-a';
+          feedback = 'Every question right.';
+        } else if (pct >= 80) {
+          grade = `${pct}%`;
+          badgeClass = 'grade-a';
+          feedback = 'Solid grasp. Check any missed questions below.';
+        } else if (pct >= 65) {
+          grade = `${pct}%`;
+          badgeClass = 'grade-c';
+          feedback = 'Good progress — retry the ones you missed to lock them in.';
+        } else {
+          grade = `${pct}%`;
+          badgeClass = 'grade-needs-review';
+          feedback = 'Worth another pass — retry the missed questions or turn them into flashcards.';
+        }
+
+        const summaryBox = document.createElement('div');
+        summaryBox.className = 'quiz-summary-box';
+        summaryBox.innerHTML = `
+          <div class="summary-score-large">
+            <span class="quiz-grade-badge ${badgeClass}">${grade}</span>
+            <span class="quiz-score-num">${score} of ${totalQuestions} correct</span>
+          </div>
+          <div class="summary-feedback">${this.escapeHtml(feedback)}</div>
+          <div class="quiz-summary-actions">
+            ${missed.length > 0 ? `<button type="button" class="retake-quiz-btn primary" id="${container.id}-retry-missed">Retry ${missed.length} missed</button>` : ''}
+            <button type="button" class="retake-quiz-btn" id="${container.id}-retake">Retake all</button>
+            ${missed.length > 0 ? `<button type="button" class="retake-quiz-btn" id="${container.id}-missed-flashcards">Flashcards for missed</button>` : ''}
+            <button type="button" class="retake-quiz-btn" id="${container.id}-export">Copy Markdown</button>
+          </div>
+        `;
+
+        summaryBox.querySelector(`#${container.id}-retake`)?.addEventListener('click', () => {
+          const newEl = this.renderInteractiveQuiz(quizData, containerId);
+          container.replaceWith(newEl);
+          const panelTitle = document.querySelector('.quiz-panel-title');
+          if (panelTitle) panelTitle.textContent = quizData.title || 'Quiz';
+        });
+
+        summaryBox.querySelector(`#${container.id}-retry-missed`)?.addEventListener('click', () => {
+          const subset = {
+            title: `${quizData.title} (Missed)`,
+            difficulty: quizData.difficulty,
+            questions: missed.map(m => ({
+              question: m.question,
+              options: m.options,
+              answerIndex: m.answerIndex,
+              hint: m.hint,
+              explanation: m.explanation
+            }))
+          };
+          const newEl = this.renderInteractiveQuiz(subset, containerId);
+          container.replaceWith(newEl);
+          const panelTitle = document.querySelector('.quiz-panel-title');
+          if (panelTitle) panelTitle.textContent = subset.title;
+        });
+
+        summaryBox.querySelector(`#${container.id}-missed-flashcards`)?.addEventListener('click', () => {
+          if (missed.length === 0 || !this.app || this.app.isGenerating) return;
+          const prompt = `Make flashcards for these concepts I missed on the ${quizData.title} quiz:\n` +
+            missed.map((m, i) => `${i + 1}. ${m.question} — Answer: ${m.correctAnswer} (${m.explanation})`).join('\n');
+          this.app.chatInput.value = prompt;
+          this.app.handleSend();
+        });
+
+        const exportBtn = summaryBox.querySelector(`#${container.id}-export`);
+        exportBtn?.addEventListener('click', () => {
+          let md = `# ${quizData.title || 'Quiz'}\n\n`;
+          quizData.questions.forEach((q, idx) => {
+            md += `### ${idx + 1}. ${q.question}\n`;
+            q.options.forEach((opt, oIdx) => {
+              const letter = optionLetters[oIdx] || (oIdx + 1);
+              const isCorrect = oIdx === q.answerIndex ? ' ✓' : '';
+              md += `- **${letter}**: ${opt}${isCorrect}\n`;
+            });
+            if (q.explanation) md += `\n*${q.explanation}*\n`;
+            md += `\n`;
+          });
+          navigator.clipboard.writeText(md).then(() => {
+            exportBtn.textContent = 'Copied';
+            setTimeout(() => { exportBtn.textContent = 'Copy Markdown'; }, 1800);
+          });
+        });
+
+        container.appendChild(summaryBox);
+      }
+
+      // Replacing the DOM drops focus onto <body>, which silently disables
+      // the keyboard path. Keep it on the quiz while the panel is open.
+      if (hadFocus) {
+        requestAnimationFrame(() => {
+          if (container.isConnected) container.focus({ preventScroll: true });
+        });
+      }
+    };
+
+    // Keyboard shortcuts when the quiz container has focus
+    container.addEventListener('keydown', (e) => {
+      if (viewAll) return;
+      if (e.target !== container && e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ')) {
+        return;
+      }
+      const q = quizData.questions[activeIndex];
+      if (!q) return;
+
+      const key = e.key.toUpperCase();
+      let pickIndex = -1;
+      if (['1', '2', '3', '4'].includes(key)) pickIndex = Number(key) - 1;
+      else if (['A', 'B', 'C', 'D'].includes(key)) pickIndex = key.charCodeAt(0) - 65;
+
+      if (pickIndex >= 0 && pickIndex < q.options.length && answers[activeIndex] === null) {
+        e.preventDefault();
+        answers[activeIndex] = pickIndex;
+        this.playAudioChime(pickIndex === q.answerIndex ? 'correct' : 'incorrect');
+        paint();
+      } else if ((e.key === 'ArrowRight' || e.key === 'Enter') && activeIndex < totalQuestions - 1) {
+        e.preventDefault();
+        activeIndex++;
+        paint();
+      } else if (e.key === 'ArrowLeft' && activeIndex > 0) {
+        e.preventDefault();
+        activeIndex--;
+        paint();
+      }
     });
 
-    btnMakeFlashcardsFromMissed?.addEventListener('click', () => {
-      if (missedQuestions.length === 0 || !this.app) return;
-      const prompt = `Create an interactive flashcard study deck focusing specifically on these concepts I missed on the quiz:\n` +
-        missedQuestions.map((m, i) => `${i + 1}. Concept: ${m.question}\nCorrect Answer: ${m.correctAnswer}\nWhy: ${m.explanation}`).join('\n\n');
-      
-      this.app.chatInput.value = prompt;
-      this.app.handleSend();
-    });
-
+    paint();
     return container;
   }
 

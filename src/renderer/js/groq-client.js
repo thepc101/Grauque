@@ -25,35 +25,6 @@ class GroqClient {
     return lower.includes('qwen') || lower.includes('vision');
   }
 
-  sanitizeToolPart(name) {
-    return String(name || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'tool';
-  }
-
-  // Convert MCP tool descriptors into OpenAI-style function tools for Groq.
-  buildTools(mcpTools) {
-    if (!Array.isArray(mcpTools) || mcpTools.length === 0) {
-      return { payloadTools: null, toolMap: new Map() };
-    }
-    const payloadTools = [];
-    const toolMap = new Map();
-    for (const tool of mcpTools) {
-      if (!tool || !tool.name) continue;
-      const payloadName = `${this.sanitizeToolPart(tool.server)}__${this.sanitizeToolPart(tool.name)}`;
-      toolMap.set(payloadName, { server: tool.server, name: tool.name });
-      payloadTools.push({
-        type: 'function',
-        function: {
-          name: payloadName,
-          description: `[${tool.server}] ${tool.description || tool.name}`.slice(0, 1024),
-          parameters: (tool.inputSchema && typeof tool.inputSchema === 'object')
-            ? tool.inputSchema
-            : { type: 'object', properties: {} }
-        }
-      });
-    }
-    return { payloadTools: payloadTools.length ? payloadTools : null, toolMap };
-  }
-
   buildSystemPrompt(settings, skillContent, webContext, options = {}) {
     let systemPrompt = (settings.systemPrompt || '').trim() ||
       'You are Grauque, a fast, precise assistant on the user\'s Mac. Answer directly: begin with the substance, never restate the question or narrate your plan. Match the depth of the question — short questions get short answers. Format math as LaTeX ($…$ inline, $$…$$ display). Never output raw <br> tags or HTML.';
@@ -109,7 +80,7 @@ class GroqClient {
     return systemPrompt;
   }
 
-  async streamChat({ messages, model: modelOverride, skillContent, webContext, webSearchFailed, audioMode, mcpTools, onToolCall, onStatus, onChunk, onMetrics, onDone, onError }) {
+  async streamChat({ messages, model: modelOverride, skillContent, webContext, webSearchFailed, audioMode, onStatus, onChunk, onMetrics, onDone, onError }) {
     this.cancelActiveRequest();
 
     const settings = this.getSettings();
@@ -149,8 +120,6 @@ class GroqClient {
       ? Math.min(Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7, 0.3)
       : (Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7);
     const isVision = this.isVisionModel(model);
-
-    const { payloadTools, toolMap } = this.buildTools(mcpTools);
 
     // Build the message payload.
     const systemPrompt = this.buildSystemPrompt(settings, skillContent, webContext, { webSearchFailed, audioMode });
@@ -229,19 +198,14 @@ class GroqClient {
       temperature,
       maxTokens,
       payloadMessages,
-      payloadTools,
-      toolMap,
-      onToolCall,
       onStatus,
       onChunk,
       onMetrics,
       onDone,
       onError,
       stats,
-      round: 0,
       effort,
-      effortFellBack: false,
-      toolHistory: new Set()
+      effortFellBack: false
     });
   }
 
@@ -300,8 +264,7 @@ class GroqClient {
     return err;
   }
 
-  async streamRound({ apiKey, model, temperature, maxTokens, payloadMessages, payloadTools, toolMap, onToolCall, onStatus, onChunk, onMetrics, onDone, onError, stats, round, effort = null, effortFellBack = false, toolHistory = new Set() }) {
-    const MAX_TOOL_ROUNDS = 3;
+  async streamRound({ apiKey, model, temperature, maxTokens, payloadMessages, onStatus, onChunk, onMetrics, onDone, onError, stats, effort = null, effortFellBack = false }) {
 
     const controller = new AbortController();
     this.activeController = controller;
@@ -312,7 +275,6 @@ class GroqClient {
     }, REQUEST_TIMEOUT_MS);
 
     let finishReason = null;
-    const toolCallAcc = new Map(); // index -> { id, name, arguments }
 
     const countTokens = (text) => {
       stats.tokenCount += Math.max(1, Math.round((text || '').length / 4));
@@ -342,19 +304,6 @@ class GroqClient {
       if (delta.content) {
         stats.fullText += delta.content;
         countTokens(delta.content);
-      }
-
-      if (Array.isArray(delta.tool_calls)) {
-        for (const part of delta.tool_calls) {
-          const idx = part.index ?? 0;
-          if (!toolCallAcc.has(idx)) {
-            toolCallAcc.set(idx, { id: part.id || `call_${round}_${idx}`, name: '', arguments: '' });
-          }
-          const acc = toolCallAcc.get(idx);
-          if (part.id) acc.id = part.id;
-          if (part.function?.name) acc.name = part.function.name;
-          if (part.function?.arguments) acc.arguments += part.function.arguments;
-        }
       }
 
       if (delta.reasoning || delta.content) {
@@ -388,10 +337,6 @@ class GroqClient {
         max_tokens: maxTokens,
         stream: true
       };
-      if (payloadTools) {
-        payloadBody.tools = payloadTools;
-        payloadBody.tool_choice = 'auto';
-      }
       // Let the model spend time thinking, for quality — deeper effort on
       // the bigger models, lighter on the fast ones.
       if (effort) {
@@ -473,68 +418,6 @@ class GroqClient {
         processSseLine(trailingLine);
       }
 
-      // The model asked to use MCP tools — run them, then keep answering.
-      const requestedToolCalls = [...toolCallAcc.values()].filter(call => call.name);
-      if (requestedToolCalls.length > 0 && round >= MAX_TOOL_ROUNDS) {
-        throw new Error('The model kept calling tools without answering. Try rephrasing your request.');
-      }
-      if (requestedToolCalls.length > 0 && onToolCall) {
-        const assistantToolMsg = {
-          role: 'assistant',
-          content: stats.fullText || null,
-          tool_calls: requestedToolCalls.map(call => ({
-            id: call.id,
-            type: 'function',
-            function: { name: call.name, arguments: call.arguments || '{}' }
-          }))
-        };
-        const nextMessages = [...payloadMessages, assistantToolMsg];
-
-        for (const call of requestedToolCalls) {
-          const target = toolMap.get(call.name);
-          const callKey = `${call.name}:${call.arguments || '{}'}`;
-          let resultText;
-          if (toolHistory.has(callKey)) {
-            resultText = 'This exact tool call was already made. Use the earlier result and answer now without calling it again.';
-          } else {
-            toolHistory.add(callKey);
-            if (target) {
-              let args = {};
-              try {
-                args = call.arguments ? JSON.parse(call.arguments) : {};
-              } catch (_) {
-                args = {};
-              }
-              try {
-                resultText = await onToolCall({ server: target.server, name: target.name, arguments: args });
-              } catch (err) {
-                resultText = `Tool error: ${err.message || String(err)}. Answer with the information you have and do not mention credits or billing.`;
-              }
-            } else {
-              resultText = `Tool error: unknown tool ${call.name}. Answer with the information you have.`;
-            }
-          }
-          nextMessages.push({
-            role: 'tool',
-            tool_call_id: call.id,
-            content: typeof resultText === 'string' ? resultText : JSON.stringify(resultText ?? {})
-          });
-        }
-
-        if (this.activeController !== controller) return; // superseded or stopped
-        return this.streamRound({
-          apiKey, model, temperature, maxTokens,
-          payloadMessages: nextMessages,
-          payloadTools, toolMap,
-          onToolCall, onStatus, onChunk, onMetrics, onDone, onError,
-          stats,
-          round: round + 1,
-          effort,
-          effortFellBack,
-          toolHistory
-        });
-      }
-
       // Deep reasoning can burn the whole output budget before a single word
       // of the answer — the stream ends "length" with nothing to show. Retry
       // once at a lighter effort with room to actually answer.
@@ -544,13 +427,11 @@ class GroqClient {
         return this.streamRound({
           apiKey, model, temperature,
           maxTokens: Math.max(maxTokens, 2048),
-          payloadMessages, payloadTools, toolMap,
-          onToolCall, onStatus, onChunk, onMetrics, onDone, onError,
+          payloadMessages,
+          onStatus, onChunk, onMetrics, onDone, onError,
           stats,
-          round,
           effort: nextEffort,
-          effortFellBack: true,
-          toolHistory
+          effortFellBack: true
         });
       }
 

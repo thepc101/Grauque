@@ -32,10 +32,8 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   // Local web search
   webSearch: (query) => ipcRenderer.invoke('web:search', query),
 
-  // MCP
-  mcpListTools: () => ipcRenderer.invoke('mcp:list-tools'),
-  mcpCallTool: (tool) => ipcRenderer.invoke('mcp:call-tool', tool),
-  mcpStatus: () => ipcRenderer.invoke('mcp:status'),
+  // Native macOS speech synthesis (returns data URL for HTML5 <audio>)
+  synthesizeSpeech: (options) => ipcRenderer.invoke('tts:synthesize', options),
 
   // Window Controls
   minimizeWindow: () => ipcRenderer.send('window:minimize'),

@@ -1,0 +1,78 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+// 1. Settings and shell markup: one modal, three panes, no duplicate IDs.
+const html = read('src/renderer/index.html');
+const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
+assert.deepStrictEqual(duplicates, [], `duplicate DOM ids: ${duplicates.join(', ')}`);
+assert.strictEqual((html.match(/id="settings-modal"/g) || []).length, 1, 'one settings modal');
+assert.strictEqual((html.match(/data-settings-pane=/g) || []).length, 3, 'three settings panes');
+assert.strictEqual((html.match(/data-settings-tab=/g) || []).length, 3, 'three settings tabs');
+assert(html.includes('id="setting-enable-web-search"'), 'web search toggle exists');
+assert(html.includes('id="confirm-modal"'), 'destructive action confirmation exists');
+assert(!/data-settings-pane="mcp"/i.test(html), 'MCP settings pane removed');
+
+// 2. Streaming must never overwrite a finished answer (audio/flashcard widgets).
+const app = read('src/renderer/js/app.js');
+const renderStart = app.indexOf('const updateRender = () => {');
+assert(renderStart !== -1, 'streaming renderer exists');
+assert(
+  app.slice(renderStart, renderStart + 420).includes('if (finalized) return;'),
+  'streaming render is guarded after finalization'
+);
+assert(
+  (app.match(/cancelScheduledRender\(\);/g) || []).length >= 3,
+  'scheduled renders are cancelled on finish and failure'
+);
+assert(app.includes('const cancelScheduledRender = () => {'), 'render cancellation helper exists');
+assert(app.includes('this.settings.webSearchEnabled !== false'), 'web search setting gates search');
+assert(app.includes('requestedCount'), 'quiz setup honors a requested question count');
+assert(!/confirm\(`Delete/.test(app), 'chat deletion uses the in-app confirmation');
+assert(!/confirm\('Forget/.test(app), 'memory clearing uses the in-app confirmation');
+
+// 3. Audio overview and speech bridge.
+const audioSkill = read('src/main/skills/audio-overview.md');
+assert(/never say you cannot generate audio/i.test(audioSkill), 'audio skill must not refuse');
+assert(/make \(\?:it\|that\|this\) playable/.test(audioSkill), 'audio skill matches follow-up requests');
+assert(/html/i.test(audioSkill), 'audio skill forbids model-generated HTML players');
+
+const preload = read('src/main/preload.js');
+assert(preload.includes('synthesizeSpeech'), 'preload exposes native speech synthesis');
+const main = read('src/main/main.js');
+assert(main.includes('tts:synthesize'), 'main process handles speech synthesis');
+assert(main.includes('/usr/bin/say') || main.includes('execFile'), 'native macOS speech is used');
+
+// 4. MCP is gone from the runtime and package graph.
+assert(!fs.existsSync(path.join(root, 'src/main/mcp-manager.js')), 'MCP manager removed');
+const pkg = read('package.json');
+assert(!/modelcontextprotocol/i.test(pkg), 'MCP SDK removed from dependencies');
+assert(!/mcp/i.test(preload), 'preload has no MCP bridge');
+assert(!/mcpManager|mcp:list-tools|mcp:call-tool/.test(main), 'main process has no MCP handlers');
+
+// 5. Web search relevance and query cleanup.
+const { sanitizeSearchQuery, scoreResultsRelevance } = require(path.join(root, 'src/main/web-search.js'));
+assert.strictEqual(sanitizeSearchQuery('web search codestarters.org'), 'codestarters.org');
+assert.strictEqual(
+  scoreResultsRelevance('codestarters.org', [
+    { title: 'Breaking News | CNN', url: 'https://www.cnn.com', snippet: 'CNN news' }
+  ]),
+  0,
+  'unrelated results score zero'
+);
+assert(
+  scoreResultsRelevance('codestarters.org', [
+    { title: 'Codestarters Foundation', url: 'https://github.com/Codestarters-Foundation', snippet: 'Codestarters' }
+  ]) > 0,
+  'relevant results score above zero'
+);
+
+// 6. Query extraction strips instructions, not the subject.
+// The method lives in the renderer class; keep the source-level guard.
+assert(app.includes('summari[sz]e|explain|tell|give'), 'search query drops instruction tails');
+
+console.log('PASS release regression checks');

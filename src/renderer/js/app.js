@@ -10,6 +10,9 @@ class GrauqueApp {
     this.currentAttachedImage = null; // base64 data url
     this.searchFilterQuery = '';
     this.activeSpeakingIndex = null;
+    this.speechAudio = null;
+    this.speechRequestId = 0;
+    this.historyMenuEl = null;
 
     // Voice dictation state
     this.mediaRecorder = null;
@@ -69,6 +72,7 @@ class GrauqueApp {
     this.quizCountMinus = document.getElementById('quiz-count-minus');
     this.quizCountPlus = document.getElementById('quiz-count-plus');
     this.btnCancelQuizSetup = document.getElementById('btn-cancel-quiz-setup');
+    this.btnCloseQuizSetup = document.getElementById('btn-close-quiz-setup');
     this.btnStartQuiz = document.getElementById('btn-start-quiz');
     this.quizPanel = document.getElementById('quiz-panel');
     this.quizPanelTitle = document.getElementById('quiz-panel-title');
@@ -115,23 +119,26 @@ class GrauqueApp {
     this.settingSystemPrompt = document.getElementById('setting-system-prompt');
     this.settingEnableDoubleOpt = document.getElementById('setting-enable-double-opt');
     this.settingEnableOptSpace = document.getElementById('setting-enable-opt-space');
+    this.settingEnableWebSearch = document.getElementById('setting-enable-web-search');
     this.btnRequestAx = document.getElementById('btn-request-ax');
     this.axStatusDesc = document.getElementById('ax-status-desc');
-    this.mcpPresets = document.getElementById('mcp-presets');
-    this.mcpServerList = document.getElementById('mcp-server-list');
-    this.mcpStatusDesc = document.getElementById('mcp-status-desc');
-    this.mcpAddName = document.getElementById('mcp-add-name');
-    this.mcpAddCommand = document.getElementById('mcp-add-command');
-    this.mcpAddUrl = document.getElementById('mcp-add-url');
-    this.mcpKindLocal = document.getElementById('mcp-kind-local');
-    this.mcpKindWeb = document.getElementById('mcp-kind-web');
-    this.mcpAddConfirm = document.getElementById('mcp-add-confirm');
     this.skillsListContainer = document.getElementById('skills-list-container');
+    this.settingsTabs = Array.from(document.querySelectorAll('[data-settings-tab]'));
+    this.settingsPanes = Array.from(document.querySelectorAll('[data-settings-pane]'));
+    this.settingsPaneTitle = document.getElementById('settings-pane-title');
+    this.settingsPaneSubtitle = document.getElementById('settings-pane-subtitle');
 
     // Memory modal
     this.memoryManager = new MemoryManager(this);
     this.btnOpenMemory = document.getElementById('btn-open-memory');
     this.memoryModal = document.getElementById('memory-modal');
+    this.confirmModal = document.getElementById('confirm-modal');
+    this.confirmTitle = document.getElementById('confirm-modal-title');
+    this.confirmMessage = document.getElementById('confirm-modal-message');
+    this.btnCloseConfirm = document.getElementById('btn-close-confirm');
+    this.btnCancelConfirm = document.getElementById('btn-cancel-confirm');
+    this.btnConfirmAction = document.getElementById('btn-confirm-action');
+    this.confirmCallback = null;
     this.btnCloseMemory = document.getElementById('btn-close-memory');
     this.btnDoneMemory = document.getElementById('btn-done-memory');
     this.settingEnableMemory = document.getElementById('setting-enable-memory');
@@ -512,35 +519,23 @@ class GrauqueApp {
     // Export chat
     this.btnExportChat?.addEventListener('click', () => this.exportCurrentChat());
 
-    // Tools (MCP) — one-click presets, a simple add form, easy removal
-    this.mcpPresets?.addEventListener('click', (e) => {
-      const preset = e.target.closest('.mcp-preset');
-      if (!preset) return;
-      const kind = preset.getAttribute('data-preset');
-      const home = (window.grauqueApi && window.grauqueApi.homeDir) || '';
-      const entry = kind === 'files'
-        ? { name: 'My files', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', home ? `${home}/Documents` : '~/Documents'] }
-        : { name: 'Web pages', builtin: 'web' };
-      this.addMcpServer(entry);
-    });
-
-    this.mcpKindLocal?.addEventListener('click', () => this.setMcpKind('local'));
-    this.mcpKindWeb?.addEventListener('click', () => this.setMcpKind('web'));
-    this.mcpAddConfirm?.addEventListener('click', () => this.addOwnMcpServer());
-
-    this.mcpServerList?.addEventListener('click', (e) => {
-      const removeBtn = e.target.closest('.mcp-remove-btn');
-      if (!removeBtn) return;
-      this.removeMcpServer(removeBtn.getAttribute('data-name'));
+    // Settings sections — one pane at a time keeps the page readable.
+    this.settingsTabs.forEach(tab => {
+      tab.addEventListener('click', () => this.setSettingsTab(tab.getAttribute('data-settings-tab')));
     });
 
     // Quiz setup popup — questions and difficulty before it runs
     this.quizCountMinus?.addEventListener('click', () => this.stepQuizCount(-1));
     this.quizCountPlus?.addEventListener('click', () => this.stepQuizCount(1));
     this.btnCancelQuizSetup?.addEventListener('click', () => this.closeQuizSetup());
+    this.btnCloseQuizSetup?.addEventListener('click', () => this.closeQuizSetup());
     this.btnStartQuiz?.addEventListener('click', () => this.startQuizFromSetup());
     this.quizSetupModal?.addEventListener('click', (e) => {
       if (e.target === this.quizSetupModal) this.closeQuizSetup();
+    });
+
+    this.settingsModal?.addEventListener('click', (e) => {
+      if (e.target === this.settingsModal) this.closeSettings();
     });
 
     // Difficulty segmented control
@@ -557,6 +552,18 @@ class GrauqueApp {
     this.quizRestoreTab?.addEventListener('click', () => this.restoreQuizPanel());
 
     // Memory modal
+    // Destructive actions ask once, in the app's own voice.
+    this.btnCloseConfirm?.addEventListener('click', () => this.closeConfirm());
+    this.btnCancelConfirm?.addEventListener('click', () => this.closeConfirm());
+    this.btnConfirmAction?.addEventListener('click', () => {
+      const callback = this.confirmCallback;
+      this.closeConfirm();
+      callback?.();
+    });
+    this.confirmModal?.addEventListener('click', (e) => {
+      if (e.target === this.confirmModal) this.closeConfirm();
+    });
+
     this.btnOpenMemory?.addEventListener('click', () => this.openMemoryModal());
     this.btnCloseMemory?.addEventListener('click', () => this.closeMemoryModal());
     this.btnDoneMemory?.addEventListener('click', () => this.closeMemoryModal());
@@ -573,11 +580,16 @@ class GrauqueApp {
       this.memoryManager.setMemoryEnabled(e.target.checked);
     });
 
-    this.btnClearMemories?.addEventListener('click', async () => {
-      if (confirm('Forget everything Grauque remembers about you?')) {
-        await this.memoryManager.clearAllMemories();
-        this.memoryManager.renderMemoryList(this.memoryItemsContainer);
-      }
+    this.btnClearMemories?.addEventListener('click', () => {
+      this.confirmAction({
+        title: 'Clear all memories?',
+        message: 'Grauque will forget everything it has saved about you. This can’t be undone.',
+        confirmLabel: 'Clear',
+        onConfirm: async () => {
+          await this.memoryManager.clearAllMemories();
+          this.memoryManager.renderMemoryList(this.memoryItemsContainer);
+        }
+      });
     });
 
     // Global keyboard shortcuts
@@ -591,6 +603,14 @@ class GrauqueApp {
       } else if ((e.metaKey || e.ctrlKey) && e.key === ',') {
         e.preventDefault();
         this.openSettings();
+      } else if (e.key === 'Escape') {
+        if (this.settingsModal?.classList.contains('open')) {
+          this.closeSettings();
+        } else if (this.quizSetupModal?.classList.contains('open')) {
+          this.closeQuizSetup();
+        } else if (this.confirmModal?.classList.contains('open')) {
+          this.closeConfirm();
+        }
       }
     });
   }
@@ -936,6 +956,7 @@ class GrauqueApp {
 
   renderHistoryList() {
     if (!this.chatHistoryList) return;
+    this.closeHistoryMenu();
 
     let filtered = this.conversations;
     if (this.searchFilterQuery && this.searchFilterQuery.trim()) {
@@ -947,7 +968,6 @@ class GrauqueApp {
       });
     }
 
-    // Sort: pinned first, then by updatedAt/createdAt
     const sorted = [...filtered].sort((a, b) => {
       if (Boolean(a.pinned) !== Boolean(b.pinned)) {
         return a.pinned ? -1 : 1;
@@ -955,73 +975,148 @@ class GrauqueApp {
       return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
     });
 
-    this.chatHistoryList.innerHTML = `<div class="history-section-title">${this.searchFilterQuery ? 'Matching Conversations' : 'Conversations'}</div>`;
+    this.chatHistoryList.replaceChildren();
 
     if (sorted.length === 0) {
       const emptyEl = document.createElement('div');
-      emptyEl.style.cssText = 'padding:14px; font-size:12px; color:var(--text-muted); text-align:center;';
-      emptyEl.textContent = this.searchFilterQuery ? 'No matching conversations' : 'No conversations yet';
+      emptyEl.className = 'history-empty';
+      emptyEl.textContent = this.searchFilterQuery ? 'No matching chats' : 'No chats yet';
       this.chatHistoryList.appendChild(emptyEl);
       return;
     }
 
-    sorted.forEach(chat => {
-      const item = document.createElement('div');
-      item.className = 'history-item' + (chat.id === this.activeConversationId ? ' active' : '') + (chat.pinned ? ' pinned' : '');
-      item.innerHTML = `
-        <span class="history-title" id="title-${chat.id}" title="${this.escapeHtml(chat.title)}">${this.escapeHtml(chat.title)}</span>
-        <div class="history-actions">
-          <button class="history-action-btn pin-btn" title="${chat.pinned ? 'Unpin' : 'Pin to top'}">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="${chat.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="12" y1="17" x2="12" y2="22"></line>
-              <path d="M5 17h14v-2l-3-4V4h1V2H7v2h1v7l-3 4v2z"></path>
-            </svg>
-          </button>
-          <button class="history-action-btn rename-btn" title="Rename conversation">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 20h9"></path>
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-            </svg>
-          </button>
-          <button class="history-action-btn delete-btn" title="Delete conversation">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
-          </button>
-        </div>
-      `;
+    if (this.searchFilterQuery && this.searchFilterQuery.trim()) {
+      this.appendHistoryGroup('Results', sorted, false);
+      return;
+    }
 
-      item.addEventListener('click', (e) => {
-        if (e.target.closest('.history-action-btn') || e.target.closest('.history-rename-input')) return;
-        this.setActiveConversation(chat.id);
-      });
+    const pinned = sorted.filter(chat => chat.pinned);
+    const rest = sorted.filter(chat => !chat.pinned);
+    if (pinned.length) this.appendHistoryGroup('Pinned', pinned, true);
+    this.appendHistoryGroup('Chats', rest, false);
+  }
 
-      const pinBtn = item.querySelector('.pin-btn');
-      pinBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
+  appendHistoryGroup(title, chats, isPinned) {
+    if (!chats.length) return;
+    const heading = document.createElement('div');
+    heading.className = 'history-section-title';
+    heading.innerHTML = isPinned
+      ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 17h14v-2l-3-4V4h1V2H7v2h1v7l-3 4v2z"></path></svg><span>${title}</span>`
+      : `<span>${title}</span>`;
+    this.chatHistoryList.appendChild(heading);
+    chats.forEach(chat => this.chatHistoryList.appendChild(this.createHistoryItem(chat)));
+  }
+
+  createHistoryItem(chat) {
+    const item = document.createElement('div');
+    item.className = 'history-item' + (chat.id === this.activeConversationId ? ' active' : '') + (chat.pinned ? ' pinned' : '');
+    item.innerHTML = `
+      <span class="history-title" id="title-${chat.id}" title="${this.escapeHtml(chat.title)}">${this.escapeHtml(chat.title)}</span>
+      ${chat.pinned ? `<svg class="history-pin-mark" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-label="Pinned"><path d="M5 17h14v-2l-3-4V4h1V2H7v2h1v7l-3 4v2z"></path></svg>` : ''}
+      <button class="history-menu-btn" type="button" aria-haspopup="menu" aria-label="Chat options">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle>
+        </svg>
+      </button>
+    `;
+
+    item.addEventListener('click', (e) => {
+      if (e.target.closest('.history-menu-btn') || e.target.closest('.history-rename-input')) return;
+      this.setActiveConversation(chat.id);
+    });
+
+    const titleSpan = item.querySelector(`#title-${chat.id}`);
+    titleSpan?.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      this.startInlineRename(chat, titleSpan);
+    });
+
+    item.querySelector('.history-menu-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openHistoryMenu(chat, e.currentTarget, item);
+    });
+
+    return item;
+  }
+
+  openHistoryMenu(chat, anchor, item) {
+    this.closeHistoryMenu();
+    const menu = document.createElement('div');
+    menu.className = 'history-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = `
+      <button type="button" role="menuitem" data-action="pin">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="${chat.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 17h14v-2l-3-4V4h1V2H7v2h1v7l-3 4v2z"></path>
+        </svg>
+        <span>${chat.pinned ? 'Unpin' : 'Pin'}</span>
+      </button>
+      <button type="button" role="menuitem" data-action="rename">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+        </svg>
+        <span>Rename</span>
+      </button>
+      <div class="history-menu-sep"></div>
+      <button type="button" role="menuitem" data-action="delete" class="danger">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        <span>Delete</span>
+      </button>
+    `;
+
+    document.body.appendChild(menu);
+    const rect = anchor.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const left = Math.max(10, Math.min(rect.left, window.innerWidth - menuRect.width - 10));
+    const top = Math.max(10, Math.min(rect.bottom + 6, window.innerHeight - menuRect.height - 10));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    requestAnimationFrame(() => menu.classList.add('visible'));
+
+    menu.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      this.closeHistoryMenu();
+      if (action === 'pin') {
         chat.pinned = !chat.pinned;
         this.saveConversations();
         this.renderHistoryList();
-      });
-
-      const renameBtn = item.querySelector('.rename-btn');
-      const titleSpan = item.querySelector(`#title-${chat.id}`);
-      renameBtn?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.startInlineRename(chat, titleSpan);
-      });
-
-      titleSpan?.addEventListener('dblclick', (e) => {
-        e.stopPropagation();
-        this.startInlineRename(chat, titleSpan);
-      });
-
-      const delBtn = item.querySelector('.delete-btn');
-      delBtn?.addEventListener('click', (e) => this.deleteConversation(chat.id, e));
-
-      this.chatHistoryList.appendChild(item);
+      } else if (action === 'rename') {
+        this.startInlineRename(chat, item.querySelector(`#title-${chat.id}`));
+      } else if (action === 'delete') {
+        this.confirmAction({
+          title: 'Delete chat?',
+          message: `“${chat.title || 'This chat'}” will be removed from this Mac. This can’t be undone.`,
+          confirmLabel: 'Delete',
+          onConfirm: () => this.deleteConversation(chat.id)
+        });
+      }
     });
+
+    const closeOnOutside = (e) => {
+      if (!menu.contains(e.target)) this.closeHistoryMenu();
+    };
+    const closeOnEscape = (e) => {
+      if (e.key === 'Escape') this.closeHistoryMenu();
+    };
+    setTimeout(() => document.addEventListener('mousedown', closeOnOutside), 0);
+    document.addEventListener('keydown', closeOnEscape);
+    this._historyMenuCleanup = () => {
+      document.removeEventListener('mousedown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+    this.historyMenuEl = menu;
+  }
+
+  closeHistoryMenu() {
+    if (!this.historyMenuEl) return;
+    this._historyMenuCleanup?.();
+    this._historyMenuCleanup = null;
+    this.historyMenuEl.remove();
+    this.historyMenuEl = null;
   }
 
   startInlineRename(chat, titleSpan) {
@@ -1061,6 +1156,7 @@ class GrauqueApp {
 
   renderMessages(messages) {
     this.studentStudio?.stopAudioOverview?.();
+    this.stopSpeaking();
     this.messagesContainer.innerHTML = '';
     const isEmpty = !messages || messages.length === 0;
     document.body.classList.toggle('state-welcome', isEmpty);
@@ -1156,7 +1252,7 @@ class GrauqueApp {
         `;
       }
 
-      const formattedContent = this.mdRenderer.render(msg.content);
+      const formattedContent = this.mdRenderer.render(this.stripStructuredBlocks(msg.content));
 
       row.innerHTML = `
         <div class="assistant-container">
@@ -1180,6 +1276,7 @@ class GrauqueApp {
       `;
 
       this.wireAssistantActionButtons(row, idx, msg);
+      this.renderSourcesUI(row, msg, idx);
 
       // A quiz lives in the side panel; chat keeps a quiet launcher for it.
       const quizData = this.quizManager.extractQuizData(msg.content);
@@ -1197,19 +1294,140 @@ class GrauqueApp {
       }
 
       // An audio overview is requested in chat, so the player belongs here.
-      const isAudioOverview = this.wantsAudioOverview(precedingUserText) || this.looksLikeAudioOverview(msg.content);
-      if (isAudioOverview) {
+      const isAudioOverview = Boolean(msg.isAudioOverview) ||
+        this.wantsAudioOverview(precedingUserText) ||
+        this.looksLikeAudioOverview(msg.content);
+      if (isAudioOverview && !quizData && !flashcardData) {
         const bodyEl = row.querySelector(`#body-${idx}`);
         const audioWidget = this.studentStudio.createAudioOverviewWidget(
-          this.audioOverviewTitle(precedingUserText),
+          msg.audioTitle || this.audioOverviewTitle(precedingUserText),
           msg.content,
           `audio-widget-${idx}`
         );
-        if (audioWidget && bodyEl) bodyEl.prepend(audioWidget);
+        if (audioWidget && bodyEl) bodyEl.replaceChildren(audioWidget);
       }
+
+      const bodyEl = row.querySelector(`#body-${idx}`);
+      if (bodyEl && !isAudioOverview) this.decorateCitations(bodyEl, msg.sources);
     }
 
     this.messagesContainer.appendChild(row);
+  }
+
+  stripStructuredBlocks(text) {
+    return String(text || '')
+      .replace(/```(?:quiz-json|flashcard-json)\s*[\s\S]*?```/gi, '')
+      .replace(/```json\s*[\s\S]*?```/gi, (block) => (
+        /"(?:questions|cards)"\s*:/.test(block) ? '' : block
+      ))
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  sourceDomain(url) {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch (_) {
+      return String(url || '').replace(/^https?:\/\//i, '').split('/')[0] || 'Source';
+    }
+  }
+
+  renderSourcesUI(row, msg, idx) {
+    if (!row || !Array.isArray(msg.sources) || msg.sources.length === 0) return;
+    if (row.querySelector(`#sources-panel-${idx}`)) return;
+    const actions = row.querySelector(`#actions-${idx}`);
+    const wrapper = row.querySelector('.assistant-content-wrapper');
+    if (!actions || !wrapper) return;
+
+    const sources = msg.sources.filter(source => source && source.url);
+    if (!sources.length) return;
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'msg-action-btn sources-toggle-btn';
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.innerHTML = `
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z"></path>
+      </svg>
+      <span>Sources</span>
+      <span class="sources-count">${sources.length}</span>
+    `;
+
+    const panel = document.createElement('div');
+    panel.className = 'sources-panel';
+    panel.id = `sources-panel-${idx}`;
+    panel.hidden = true;
+    panel.innerHTML = `
+      <div class="sources-panel-head">
+        <span>Sources</span>
+        <span class="sources-panel-query">${this.escapeHtml(msg.webQuery || '')}</span>
+      </div>
+      <div class="sources-list">
+        ${sources.map((source, i) => `
+          <a class="source-row" href="${this.escapeHtml(source.url)}" title="${this.escapeHtml(source.title || source.url)}">
+            <span class="source-index">${i + 1}</span>
+            <span class="source-copy">
+              <span class="source-title">${this.escapeHtml(source.title || this.sourceDomain(source.url))}</span>
+              <span class="source-domain">${this.escapeHtml(this.sourceDomain(source.url))}</span>
+            </span>
+            <svg class="source-open-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </a>
+        `).join('')}
+      </div>
+    `;
+
+    toggle.addEventListener('click', () => {
+      const open = panel.hidden;
+      panel.hidden = !open;
+      toggle.classList.toggle('active', open);
+      toggle.setAttribute('aria-expanded', String(open));
+    });
+
+    wrapper.insertBefore(toggle, actions);
+    wrapper.insertBefore(panel, actions);
+  }
+
+  decorateCitations(container, sources) {
+    if (!container || !Array.isArray(sources) || sources.length === 0) return;
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => {
+        if (!/\[\d+\]/.test(node.nodeValue || '')) return NodeFilter.FILTER_REJECT;
+        const parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        if (parent.closest('a, code, pre, button, .katex, .sources-panel, .hidden-structured-data')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+
+    const textNodes = [];
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+
+    textNodes.forEach(node => {
+      const fragment = document.createDocumentFragment();
+      const parts = String(node.nodeValue).split(/(\[\d+\])/g);
+      parts.forEach(part => {
+        const match = part.match(/^\[(\d+)\]$/);
+        const index = match ? Number(match[1]) : 0;
+        if (index >= 1 && index <= sources.length && sources[index - 1]?.url) {
+          const link = document.createElement('a');
+          link.className = 'cite-pill';
+          link.href = sources[index - 1].url;
+          link.title = sources[index - 1].title || sources[index - 1].url;
+          link.setAttribute('aria-label', `Source ${index}: ${sources[index - 1].title || sources[index - 1].url}`);
+          link.textContent = String(index);
+          fragment.appendChild(link);
+        } else {
+          fragment.appendChild(document.createTextNode(part));
+        }
+      });
+      node.replaceWith(fragment);
+    });
   }
 
   wireAssistantActionButtons(row, idx, msg) {
@@ -1278,57 +1496,81 @@ class GrauqueApp {
     }
   }
 
-  toggleSpeakMessage(text, idx, btn) {
-    if (!window.speechSynthesis) {
-      alert('Speech synthesis is not supported on this device.');
+  async toggleSpeakMessage(text, idx, btn) {
+    const wasPlaying = this.activeSpeakingIndex === idx && this.speechAudio && !this.speechAudio.paused;
+    this.stopSpeaking();
+    if (wasPlaying) return;
+
+    if (!window.grauqueApi?.synthesizeSpeech) {
+      this.showToast('Read aloud is available in the desktop app.');
       return;
     }
 
-    if (window.speechSynthesis.speaking && this.activeSpeakingIndex === idx) {
-      window.speechSynthesis.cancel();
-      this.activeSpeakingIndex = null;
-      btn.classList.remove('speaking');
-      btn.querySelector('span').textContent = 'Read';
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-    document.querySelectorAll('.btn-speak-response').forEach(b => {
-      b.classList.remove('speaking');
-      const s = b.querySelector('span');
-      if (s) s.textContent = 'Read';
-    });
-
-    const clean = text
-      .replace(/```[\s\S]*?```/g, ' [code block omitted] ')
-      .replace(/\$\$[\s\S]*?\$\$/g, ' [math formula] ')
-      .replace(/\$[^\$]+\$/g, ' [formula] ')
-      .replace(/[#*_~`>-]/g, ' ')
-      .trim();
-
-    const utterance = new SpeechSynthesisUtterance(clean);
-    utterance.rate = 1.05;
-
-    const voices = window.speechSynthesis.getVoices();
-    const englishVoice = voices.find(v => v.lang.startsWith('en') && (v.name.includes('Daniel') || v.name.includes('Samantha') || v.name.includes('Alex')));
-    if (englishVoice) utterance.voice = englishVoice;
-
+    const requestId = ++this.speechRequestId;
+    const label = btn.querySelector('span');
     btn.classList.add('speaking');
-    btn.querySelector('span').textContent = 'Stop';
-    this.activeSpeakingIndex = idx;
+    btn.disabled = true;
+    if (label) label.textContent = 'Preparing…';
 
-    utterance.onend = () => {
-      btn.classList.remove('speaking');
-      btn.querySelector('span').textContent = 'Read';
-      this.activeSpeakingIndex = null;
-    };
-    utterance.onerror = () => {
-      btn.classList.remove('speaking');
-      btn.querySelector('span').textContent = 'Read';
-      this.activeSpeakingIndex = null;
-    };
+    try {
+      const result = await window.grauqueApi.synthesizeSpeech({ text });
+      if (requestId !== this.speechRequestId) return;
+      if (!result?.success || !result.dataUrl) {
+        throw new Error(result?.error || 'Could not prepare audio.');
+      }
 
-    window.speechSynthesis.speak(utterance);
+      const audio = new Audio(result.dataUrl);
+      this.speechAudio = audio;
+      this.activeSpeakingIndex = idx;
+
+      const reset = () => {
+        if (this.speechAudio === audio) {
+          this.speechAudio = null;
+          this.activeSpeakingIndex = null;
+        }
+        btn.classList.remove('speaking');
+        btn.disabled = false;
+        if (label) label.textContent = 'Read';
+      };
+
+      audio.onended = reset;
+      audio.onerror = reset;
+      audio.onplay = () => {
+        btn.classList.add('speaking');
+        btn.disabled = false;
+        if (label) label.textContent = 'Stop';
+      };
+      this._speechReset = reset;
+
+      await audio.play();
+    } catch (err) {
+      if (requestId !== this.speechRequestId) return;
+      btn.classList.remove('speaking');
+      btn.disabled = false;
+      if (label) label.textContent = 'Read';
+      this.showToast('Could not read this aloud.');
+    }
+  }
+
+  stopSpeaking() {
+    this.speechRequestId++;
+    if (this.speechAudio) {
+      try {
+        this.speechAudio.pause();
+        this.speechAudio.src = '';
+      } catch (_) {
+        // The audio element may already be gone.
+      }
+      this.speechAudio = null;
+    }
+    this.activeSpeakingIndex = null;
+    this._speechReset = null;
+    document.querySelectorAll('.btn-speak-response').forEach(button => {
+      button.classList.remove('speaking');
+      button.disabled = false;
+      const label = button.querySelector('span');
+      if (label) label.textContent = 'Read';
+    });
   }
 
   async handleRetryResponse(assistantIndex) {
@@ -1433,7 +1675,7 @@ class GrauqueApp {
 
     // A quiz request opens the setup popup — questions and difficulty first.
     if (!this.quizPromptComposed && text && !attachedImage && !attachedPdf && this.isQuizRequest(text)) {
-      this.openQuizSetup(this.extractQuizTopic(text));
+      this.openQuizSetup(this.extractQuizTopic(text), text);
       return;
     }
     this.quizPromptComposed = false;
@@ -1564,6 +1806,7 @@ class GrauqueApp {
     const watchdog = setTimeout(() => {
       if (finalized) return;
       finalized = true;
+      cancelScheduledRender();
       this.groqClient.cancelActiveRequest();
       try { statusOrb?.destroy?.(); } catch (_) { /* already gone */ }
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
@@ -1578,13 +1821,31 @@ class GrauqueApp {
 
     // High-performance streaming render scheduler to eliminate DOM thrashing and lag
     let renderPending = false;
+    let renderFrame = null;
+    let renderTimer = null;
     let pendingText = '';
     let pendingReasoning = '';
     let lastRenderTime = 0;
     const RENDER_THROTTLE_MS = 32;
 
-    const updateRender = () => {
+    const cancelScheduledRender = () => {
       renderPending = false;
+      if (renderTimer) {
+        clearTimeout(renderTimer);
+        renderTimer = null;
+      }
+      if (renderFrame) {
+        cancelAnimationFrame(renderFrame);
+        renderFrame = null;
+      }
+    };
+
+    const updateRender = () => {
+      renderFrame = null;
+      renderPending = false;
+      // A frame queued before the answer landed must never overwrite the
+      // finished message (audio players, flashcards, citations live there).
+      if (finalized) return;
       lastRenderTime = performance.now();
 
       if (pendingReasoning && reasoningWrapEl) {
@@ -1597,7 +1858,7 @@ class GrauqueApp {
       }
 
       if (pendingText) {
-        bodyEl.innerHTML = this.mdRenderer.render(pendingText) + '<span class="typing-cursor"></span>';
+        bodyEl.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(pendingText)) + '<span class="typing-cursor"></span>';
       } else {
         bodyEl.innerHTML = '<span class="typing-cursor"></span>';
       }
@@ -1605,15 +1866,16 @@ class GrauqueApp {
     };
 
     const scheduleRender = () => {
-      if (renderPending) return;
+      if (renderPending || finalized) return;
       const now = performance.now();
       const elapsed = now - lastRenderTime;
       renderPending = true;
       if (elapsed >= RENDER_THROTTLE_MS) {
-        requestAnimationFrame(updateRender);
+        renderFrame = requestAnimationFrame(updateRender);
       } else {
-        setTimeout(() => {
-          requestAnimationFrame(updateRender);
+        renderTimer = setTimeout(() => {
+          renderTimer = null;
+          renderFrame = requestAnimationFrame(updateRender);
         }, RENDER_THROTTLE_MS - elapsed);
       }
     };
@@ -1631,10 +1893,14 @@ class GrauqueApp {
 
     // Skills — the user's own or the built-ins; whichever matches this request.
     let skillContent = null;
+    let matchedSkill = null;
     try {
       if (userText && window.grauqueApi?.getMatchedSkill) {
         const skill = await withTimeout(window.grauqueApi.getMatchedSkill(userText), 5000, 'Skill lookup timed out');
-        if (skill && skill.content) skillContent = skill.content;
+        if (skill && skill.content) {
+          skillContent = skill.content;
+          matchedSkill = skill;
+        }
       }
     } catch (_) {
       // Skills are optional; carry on without one.
@@ -1643,7 +1909,7 @@ class GrauqueApp {
     // Local web search — only when the user actually asks for it.
     let webContext = null;
     let webSearchFailed = false;
-    if (this.wantsWebSearch(userText) && window.grauqueApi?.webSearch) {
+    if (this.settings.webSearchEnabled !== false && this.wantsWebSearch(userText) && window.grauqueApi?.webSearch) {
       setStatus('Searching the web', 'searching');
       try {
         const query = this.extractSearchQuery(userText);
@@ -1661,29 +1927,22 @@ class GrauqueApp {
       }
     }
 
-    // MCP tools from any configured servers.
-    let mcpTools = [];
-    try {
-      if (window.grauqueApi?.mcpListTools) {
-        mcpTools = (await withTimeout(window.grauqueApi.mcpListTools(), 5000, 'Tool list timed out')) || [];
-      }
-    } catch (_) {
-      // MCP is optional.
-    }
-
-    // Search results are already in the prompt. Offering the web tools again
-    // invites a duplicate search, which doubles the token load and often hits
-    // Groq's per-minute ceiling.
-    if (webContext || webSearchFailed) {
-      mcpTools = mcpTools.filter(tool => tool.server !== 'Web pages');
-    }
-
-    const audioMode = this.wantsAudioOverview(userText);
+    // The matched skill can carry the audio intent even when the follow-up
+    // wording ("make that playable") no longer matches the prompt regex.
+    const skillIsAudio = /audio|podcast|narrat|deep dive|voice/i.test(matchedSkill?.name || '');
+    const previousAssistant = [...chat.messages]
+      .slice(0, -1)
+      .reverse()
+      .find(message => message.role === 'assistant');
+    const followUpAudio = Boolean(previousAssistant?.isAudioOverview) &&
+      /\b(?:play|playable|audio|voice|hear|listen|narrat|script|speak)\b/i.test(userText || '');
+    const audioMode = this.wantsAudioOverview(userText) || skillIsAudio || followUpAudio;
 
     const failGeneration = (err) => {
       if (finalized) return;
       finalized = true;
       clearTimeout(watchdog);
+      cancelScheduledRender();
       try { statusOrb?.destroy?.(); } catch (_) {}
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
       const message = String(err?.message || err);
@@ -1710,18 +1969,7 @@ class GrauqueApp {
       webContext,
       webSearchFailed,
       audioMode,
-      mcpTools,
       onStatus: (label) => setStatus(label, 'working'),
-      onToolCall: async (tool) => {
-        setStatus(`Using ${tool.name}`, 'working');
-        try {
-          return await withTimeout(window.grauqueApi.mcpCallTool(tool), 20000, 'That tool took too long to respond');
-        } catch (err) {
-          return `The free local tool "${tool.name}" failed or timed out (${err.message || String(err)}). Answer with the information you already have. Never mention credits, billing, paid APIs, or quotas.`;
-        } finally {
-          setStatus('Thinking', 'reasoning');
-        }
-      },
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
         if (fullText && statusEl && statusEl.textContent !== 'Responding') {
           setStatus('Responding', 'working');
@@ -1745,7 +1993,7 @@ class GrauqueApp {
           if (finalized) return;
           finalized = true;
           clearTimeout(watchdog);
-          renderPending = false;
+          cancelScheduledRender();
           assistantMsg.content = fullText;
           assistantMsg.reasoning = fullReasoning;
           assistantMsg.metrics = finalMetrics;
@@ -1779,6 +2027,16 @@ class GrauqueApp {
               originalMsg.reasoning = `${originalMsg.reasoning || ''}${fullReasoning}`;
               originalMsg.metrics = finalMetrics;
               originalMsg.truncated = Boolean(finalMetrics.truncated);
+              originalMsg.isAudioOverview = audioMode || this.looksLikeAudioOverview(originalMsg.content);
+              originalMsg.audioTitle = this.audioOverviewTitle(userText);
+              if (webContext?.results?.length) {
+                originalMsg.sources = webContext.results.map(result => ({
+                  title: result.title || this.sourceDomain(result.url),
+                  url: result.url,
+                  snippet: result.snippet || ''
+                })).filter(source => source.url);
+                originalMsg.webQuery = webContext.query;
+              }
               // The continuation is merged into the original answer so structured
               // quiz JSON can be parsed and rendered as one complete response.
               chat.messages.splice(assistantIndex - 1, 2);
@@ -1802,7 +2060,20 @@ class GrauqueApp {
             `;
           }
 
-          bodyEl.innerHTML = this.mdRenderer.render(fullText);
+          assistantMsg.isAudioOverview = audioMode || this.looksLikeAudioOverview(fullText);
+          if (assistantMsg.isAudioOverview) {
+            assistantMsg.audioTitle = this.audioOverviewTitle(userText);
+          }
+          if (webContext?.results?.length) {
+            assistantMsg.sources = webContext.results.map(result => ({
+              title: result.title || this.sourceDomain(result.url),
+              url: result.url,
+              snippet: result.snippet || ''
+            })).filter(source => source.url);
+            assistantMsg.webQuery = webContext.query;
+          }
+
+          bodyEl.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(fullText));
 
           const quizData = this.quizManager.extractQuizData(fullText);
           if (quizData) {
@@ -1816,17 +2087,18 @@ class GrauqueApp {
             if (flashcardWidget) bodyEl.appendChild(flashcardWidget);
           }
 
-          const isAudioOverview = this.wantsAudioOverview(userText) || this.looksLikeAudioOverview(fullText) || /\/audio\b/i.test(userText);
-          if (isAudioOverview && !quizData && !flashcardData) {
+          if (assistantMsg.isAudioOverview && !quizData && !flashcardData) {
             const audioWidget = this.studentStudio.createAudioOverviewWidget(
-              this.audioOverviewTitle(userText),
+              assistantMsg.audioTitle,
               fullText,
               `audio-widget-${assistantIndex}`
             );
-            if (audioWidget) bodyEl.prepend(audioWidget);
+            if (audioWidget) bodyEl.replaceChildren(audioWidget);
           }
 
           this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
+          this.renderSourcesUI(row, assistantMsg, assistantIndex);
+          if (!assistantMsg.isAudioOverview) this.decorateCitations(bodyEl, assistantMsg.sources);
 
           this.setGenerating(false);
           this.saveConversations();
@@ -1882,7 +2154,7 @@ class GrauqueApp {
   }
 
   wantsAudioOverview(text) {
-    return /\b(?:audio\s+(?:overview|briefing|summary|recording|version|file)|deep\s+dive|podcast|narrat(?:e|ed)|read\s+(?:it|this|that)\s+aloud|spoken\s+(?:audio|overview|summary)|voice\s?over)\b/i.test(String(text || ''));
+    return /\b(?:audio\s+(?:overview|briefing|summary|recording|version|file)|deep\s+dive|podcast|narrat(?:e|ed)|read\s+(?:it|this|that)\s+aloud|spoken\s+(?:audio|overview|summary)|voice\s?over|make\s+(?:it|that|this)\s+(?:playable|audio)|turn\s+(?:it|that|this)\s+into\s+(?:an?\s+)?audio|listen\s+to\s+(?:it|this|that))\b/i.test(String(text || ''));
   }
 
   audioOverviewTitle(text) {
@@ -1899,7 +2171,12 @@ class GrauqueApp {
     query = query.replace(/^(?:web\s+)?(?:research|researching)\s+(?:the\s+|into\s+|about\s+)?/i, '');
     query = query.replace(/^(?:web\s+)?(?:search|searching|google|look\s?up|browse)\s+(?:the\s+web\s+for\s+|the\s+web\s+|the\s+internet\s+for\s+|online\s+for\s+|for\s+|up\s+)?/i, '');
     query = query.replace(/[.?!]+$/, '');
-    return query.trim() || text.trim();
+    // A request often carries instructions after the search phrase. Keep the
+    // query itself and drop the summarizing/formatting tail.
+    query = query.replace(/\s+(?:and|then|also)\s+(?:summari[sz]e|explain|tell|give|list|show|compare|include|write|make|keep|use|cite|answer|format|respond)\b[\s\S]*$/i, '');
+    query = query.replace(/\s+(?:in|as)\s+(?:\d+\s+)?(?:bullet|sentence|paragraph|word)s?\b[\s\S]*$/i, '');
+    query = query.replace(/[\s,;:–—-]+$/, '').trim();
+    return query || text.trim();
   }
 
   handleStop() {
@@ -2060,6 +2337,7 @@ class GrauqueApp {
     let topic = String(text || '').trim();
     topic = topic.replace(/^(?:please\s+)?(?:can\s+you\s+|could\s+you\s+)?(?:quiz|test)\s+me\s+(?:on\s+|about\s+|for\s+)?/i, '');
     topic = topic.replace(/^(?:make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?quiz\s+(?:on\s+|about\s+|for\s+)?/i, '');
+    topic = topic.replace(/[,;]?\s*\b\d{1,2}\s*(?:questions?|qs?)\b[\s\S]*$/i, '').trim();
     topic = topic.replace(/[.!?]+$/, '').trim();
     if (topic.length >= 3) return topic;
 
@@ -2069,10 +2347,13 @@ class GrauqueApp {
     return '';
   }
 
-  openQuizSetup(topic) {
+  openQuizSetup(topic, requestText = '') {
     if (!this.quizSetupModal) return;
     if (this.quizTopicInput) this.quizTopicInput.value = topic || '';
-    this.quizQuestionCount = 10;
+    const requestedCount = String(requestText || '').match(/\b(\d{1,2})\s*(?:questions?|qs?)\b/i);
+    this.quizQuestionCount = requestedCount
+      ? Math.max(3, Math.min(20, Number(requestedCount[1])))
+      : 10;
     this.updateQuizCountValue();
     const standard = document.querySelector('.difficulty-segment button[data-value="Intermediate"]');
     document.querySelectorAll('.difficulty-segment button').forEach(b => b.classList.remove('selected'));
@@ -2086,7 +2367,7 @@ class GrauqueApp {
   }
 
   stepQuizCount(delta) {
-    this.quizQuestionCount = Math.max(5, Math.min(20, this.quizQuestionCount + delta));
+    this.quizQuestionCount = Math.max(3, Math.min(20, this.quizQuestionCount + delta));
     this.updateQuizCountValue();
   }
 
@@ -2125,6 +2406,9 @@ class GrauqueApp {
     this.quizPanel.classList.remove('minimized');
     this.quizPanel.setAttribute('aria-hidden', 'false');
     if (this.quizRestoreTab) this.quizRestoreTab.hidden = true;
+    requestAnimationFrame(() => {
+      this.quizPanelBody?.querySelector('.interactive-quiz-container')?.focus({ preventScroll: true });
+    });
   }
 
   minimizeQuizPanel() {
@@ -2171,6 +2455,25 @@ class GrauqueApp {
     }
   }
 
+  // Shared confirmation dialog for destructive actions.
+  confirmAction({ title = 'Are you sure?', message = '', confirmLabel = 'Delete', onConfirm = null } = {}) {
+    if (!this.confirmModal) {
+      if (confirm(message)) onConfirm?.();
+      return;
+    }
+    if (this.confirmTitle) this.confirmTitle.textContent = title;
+    if (this.confirmMessage) this.confirmMessage.textContent = message;
+    if (this.btnConfirmAction) this.btnConfirmAction.textContent = confirmLabel;
+    this.confirmCallback = onConfirm;
+    this.confirmModal.classList.add('open');
+    requestAnimationFrame(() => this.btnCancelConfirm?.focus());
+  }
+
+  closeConfirm() {
+    this.confirmCallback = null;
+    this.confirmModal?.classList.remove('open');
+  }
+
   // Settings Modal Handlers
   openSettings() {
     this.settingApiKey.value = this.settings.apiKey || '';
@@ -2183,17 +2486,45 @@ class GrauqueApp {
     this.settingSystemPrompt.value = this.settings.systemPrompt || '';
     this.settingEnableDoubleOpt.checked = this.settings.enableDoubleOption !== false;
     this.settingEnableOptSpace.checked = this.settings.enableOptionSpace !== false;
-
-    if (!Array.isArray(this.settings.mcpServers)) {
-      this.settings.mcpServers = [];
-    }
+    if (this.settingEnableWebSearch) this.settingEnableWebSearch.checked = this.settings.webSearchEnabled !== false;
 
     this.apiTestBadge.textContent = '';
+    this.setSettingsTab('general');
     this.refreshAccessibilityStatus();
-    this.renderMcpServerList();
-    this.refreshMcpStatus();
     this.refreshSkillsList();
     this.settingsModal.classList.add('open');
+  }
+
+  setSettingsTab(tab) {
+    const meta = {
+      general: {
+        title: 'General',
+        subtitle: 'Your key, model, and how Grauque writes.'
+      },
+      tools: {
+        title: 'Tools & skills',
+        subtitle: 'What Grauque can use, and how it handles special requests.'
+      },
+      shortcuts: {
+        title: 'Shortcuts',
+        subtitle: 'Summon Grauque without leaving what you are doing.'
+      }
+    };
+    const selected = meta[tab] ? tab : 'general';
+
+    this.settingsTabs.forEach(button => {
+      const active = button.getAttribute('data-settings-tab') === selected;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    this.settingsPanes.forEach(pane => {
+      const active = pane.getAttribute('data-settings-pane') === selected;
+      pane.classList.toggle('active', active);
+      pane.hidden = !active;
+    });
+
+    if (this.settingsPaneTitle) this.settingsPaneTitle.textContent = meta[selected].title;
+    if (this.settingsPaneSubtitle) this.settingsPaneSubtitle.textContent = meta[selected].subtitle;
   }
 
   closeSettings() {
@@ -2225,7 +2556,7 @@ class GrauqueApp {
     } catch (e) {
       this.apiTestBadge.innerHTML = `<span style="color:#ef4444;">Error: ${this.escapeHtml(e.message)}</span>`;
     } finally {
-      this.btnTestGroqKey.textContent = 'Test Key';
+      this.btnTestGroqKey.textContent = 'Test';
       this.btnTestGroqKey.disabled = false;
     }
   }
@@ -2252,7 +2583,7 @@ class GrauqueApp {
     } catch (e) {
       alert('Error fetching models: ' + e.message);
     } finally {
-      this.btnFetchModels.textContent = 'Fetch Latest Models';
+      this.btnFetchModels.textContent = 'Refresh list';
       this.btnFetchModels.disabled = false;
     }
   }
@@ -2290,11 +2621,8 @@ class GrauqueApp {
     this.settings.systemPrompt = this.settingSystemPrompt.value.trim();
     this.settings.enableDoubleOption = this.settingEnableDoubleOpt.checked;
     this.settings.enableOptionSpace = this.settingEnableOptSpace.checked;
+    if (this.settingEnableWebSearch) this.settings.webSearchEnabled = this.settingEnableWebSearch.checked;
     this.settings.theme = 'dark';
-
-    if (!Array.isArray(this.settings.mcpServers)) {
-      this.settings.mcpServers = [];
-    }
 
     if (window.grauqueApi) {
       await window.grauqueApi.saveSettings(this.settings);
@@ -2302,122 +2630,7 @@ class GrauqueApp {
 
     this.applySettingsToUI();
     this.closeSettings();
-    this.refreshMcpStatus();
-  }
-
-  // --- Tools (MCP) — kept simple ------------------------------------------
-
-  setMcpKind(kind) {
-    const localSelected = kind === 'local';
-    this.mcpKindLocal?.classList.toggle('selected', localSelected);
-    this.mcpKindWeb?.classList.toggle('selected', !localSelected);
-    if (this.mcpAddCommand) this.mcpAddCommand.style.display = localSelected ? '' : 'none';
-    if (this.mcpAddUrl) this.mcpAddUrl.style.display = localSelected ? 'none' : '';
-  }
-
-  renderMcpServerList() {
-    if (!this.mcpServerList) return;
-    const servers = Array.isArray(this.settings.mcpServers) ? this.settings.mcpServers : [];
-    this.mcpServerList.replaceChildren();
-
-    if (servers.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'form-hint';
-      empty.textContent = 'No tools added yet. Tap a preset above to start.';
-      this.mcpServerList.appendChild(empty);
-      return;
-    }
-
-    servers.forEach(server => {
-      const row = document.createElement('div');
-      row.className = 'mcp-server-row';
-      const kind = server.builtin ? 'Built in' : server.url ? 'Online' : 'On this Mac';
-      row.innerHTML = `
-        <span class="mcp-server-name">${this.escapeHtml(server.name || 'Untitled tool')}</span>
-        <span class="mcp-server-kind">${kind}</span>
-        <button class="mcp-remove-btn" data-name="${this.escapeHtml(server.name || '')}" title="Remove">&times;</button>
-      `;
-      this.mcpServerList.appendChild(row);
-    });
-  }
-
-  async addMcpServer(entry) {
-    if (!entry || !entry.name) return;
-    if (!Array.isArray(this.settings.mcpServers)) {
-      this.settings.mcpServers = [];
-    }
-    if (this.settings.mcpServers.some(s => s.name === entry.name)) {
-      this.showToast(`"${entry.name}" is already connected.`);
-      return;
-    }
-    this.settings.mcpServers.push(entry);
-    this.saveMcpLive();
-    this.renderMcpServerList();
-    this.refreshMcpStatus();
-    this.showToast(`Added ${entry.name}`);
-  }
-
-  async addOwnMcpServer() {
-    const name = (this.mcpAddName?.value || '').trim();
-    if (!name) {
-      this.mcpAddName?.focus();
-      return;
-    }
-    const isWeb = this.mcpKindWeb?.classList.contains('selected');
-    const entry = { name };
-    if (isWeb) {
-      const url = (this.mcpAddUrl?.value || '').trim();
-      if (!/^https?:\/\//i.test(url)) {
-        this.showToast('Enter the full web address (starting with https://).');
-        return;
-      }
-      entry.url = url;
-    } else {
-      const raw = (this.mcpAddCommand?.value || '').trim();
-      if (!raw) {
-        this.mcpAddCommand?.focus();
-        return;
-      }
-      const parts = raw.split(/\s+/);
-      entry.command = parts[0];
-      entry.args = parts.slice(1);
-    }
-    await this.addMcpServer(entry);
-    if (this.mcpAddName) this.mcpAddName.value = '';
-    if (this.mcpAddCommand) this.mcpAddCommand.value = '';
-    if (this.mcpAddUrl) this.mcpAddUrl.value = '';
-  }
-
-  async removeMcpServer(name) {
-    if (!Array.isArray(this.settings.mcpServers)) return;
-    this.settings.mcpServers = this.settings.mcpServers.filter(s => s.name !== name);
-    this.saveMcpLive();
-    this.renderMcpServerList();
-    this.refreshMcpStatus();
-  }
-
-  async saveMcpLive() {
-    if (window.grauqueApi) {
-      await window.grauqueApi.saveSettings(this.settings);
-    }
-  }
-
-  async refreshMcpStatus() {
-    if (!this.mcpStatusDesc) return;
-    try {
-      if (window.grauqueApi?.mcpStatus) {
-        const status = await window.grauqueApi.mcpStatus();
-        if (status.servers > 0) {
-          this.mcpStatusDesc.textContent = `${status.servers} server${status.servers === 1 ? '' : 's'} · ${status.tools} tools connected`;
-        } else if (this.settings.mcpServers?.length > 0) {
-          this.mcpStatusDesc.textContent = 'Connecting to configured servers…';
-        } else {
-          this.mcpStatusDesc.textContent = 'No servers configured.';
-        }
-      }
-    } catch (_) {
-      this.mcpStatusDesc.textContent = 'MCP is available — no servers configured.';
-    }
+    this.showToast('Settings saved');
   }
 
   async refreshSkillsList() {

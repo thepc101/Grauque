@@ -6,7 +6,7 @@
 
 **The assistant your Mac deserves.**
 
-Ask anything. Skills, MCP tools, local web search, and study tools that just work —
+Ask anything. Skills, local web search, and study tools that just work —
 no menus, no setup, no nonsense.
 
 `macOS 11+` · `Apple Silicon & Intel` · `Built with Groq`
@@ -25,8 +25,7 @@ Grauque reads what you type and does the right thing — automatically.
 | | |
 |---|---|
 | **Skills** | Quiz, flashcards, study guides, audio briefings, tutoring, plain-language explains. Every behavior is a markdown file you can edit or extend. Say *"quiz me on the French Revolution"* — a popup asks how many questions and how hard, then the quiz opens in a panel beside your chat, minimizable with one click. |
-| **MCP** | Connect any Model Context Protocol server — local command or remote URL. Grauque discovers its tools and uses them mid-answer through Groq tool-calling. |
-| **Local web search** | Ask Grauque to search and it queries the web straight from your Mac. No search API key, no middleman. Top pages get read, answers arrive with citations. |
+| **Local web search** | Ask Grauque to search and it queries the web straight from your Mac. No search API key, no middleman. Top pages get read, answers arrive with inline citations and a Sources panel. |
 | **Documents & images** | Drop a PDF in, get answers grounded in it — the context sticks around for follow-up questions. Attach a photo and it switches to the vision model by itself. |
 | **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
 | **Memory** | Grauque quietly remembers your courses and preferences across every chat. |
@@ -92,22 +91,9 @@ A near-black canvas, hairline strokes, glass panels that pick up what's behind t
 | **Grauque Medium** | `openai/gpt-oss-20b` | Fast answers and code |
 | **Grauque Low** | `allam-2-7b` | Lightweight lookups |
 
-Voice runs on Groq's `whisper-large-v3-turbo`.
+Voice runs on Groq's `whisper-large-v3-turbo`. Audio Overviews are spoken locally with macOS `say` and play in a real player with scrubbing, speed, and download.
 
 ---
-
-## MCP config
-
-Settings → **MCP servers** takes a JSON array:
-
-```json
-[
-  { "name": "filesystem", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"] },
-  { "name": "fetch", "url": "https://your-server.example/mcp" }
-]
-```
-
-Grauque connects on launch, lists each server's tools, and can call them while answering.
 
 ## Write your own skills
 
@@ -156,6 +142,6 @@ Requires macOS with Xcode Command Line Tools and Node 18+.
 ## Credits
 
 Inference by [Groq](https://groq.com) · math by [KaTeX](https://katex.org) · markdown by [markdown-it](https://github.com/markdown-it/markdown-it) ·
-status animations by [Thinking Orbs](https://thinkingorbs.com) © [Yogesh](https://yogesharc.com), MIT · tools by [Model Context Protocol](https://modelcontextprotocol.io)
+status animations by [Thinking Orbs](https://thinkingorbs.com) © [Yogesh](https://yogesharc.com), MIT
 
 MIT — see [LICENSE](LICENSE).

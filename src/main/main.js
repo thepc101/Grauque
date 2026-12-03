@@ -1,11 +1,12 @@
 const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, net, session, systemPreferences, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { exec } = require('child_process');
+const os = require('os');
+const crypto = require('crypto');
+const { exec, execFile } = require('child_process');
 const pdfParser = require('./pdf-parser');
 const skillsManager = require('./skills-manager');
-const { searchWeb, fetchPage } = require('./web-search');
-const mcpManager = require('./mcp-manager');
+const { searchWeb } = require('./web-search');
 const {
   startDoubleOptionListener,
   stopDoubleOptionListener,
@@ -26,8 +27,8 @@ const defaultSettings = {
   enableDoubleOption: true,
   enableOptionSpace: true,
   enableMemory: true,
+  webSearchEnabled: true,
   memories: [],
-  mcpServers: [],
   theme: 'dark'
 };
 
@@ -48,18 +49,9 @@ function loadSettings() {
       )) {
         parsed.model = 'openai/gpt-oss-120b';
       }
-      // The old "Web pages" preset pointed at an npm package that does not
-      // exist, so it silently never connected. Swap it for the built-in
-      // web reader/search that ships with the app.
-      if (Array.isArray(parsed.mcpServers)) {
-        parsed.mcpServers = parsed.mcpServers.map(server => {
-          const brokenFetch = server
-            && server.command === 'npx'
-            && Array.isArray(server.args)
-            && server.args.some(arg => String(arg).includes('@modelcontextprotocol/server-fetch'));
-          return brokenFetch ? { name: server.name || 'Web pages', builtin: 'web' } : server;
-        });
-      }
+      // Older builds stored tool servers that are no longer used. Web
+      // search is built in now, so drop that legacy configuration.
+      delete parsed.mcpServers;
       return { ...defaultSettings, ...parsed };
     }
   } catch (err) {
@@ -218,9 +210,6 @@ app.whenReady().then(() => {
   createQuickPromptWindow();
   registerShortcuts();
 
-  // Start any configured MCP servers.
-  mcpManager.applyConfig(loadSettings().mcpServers);
-
   // Make sure the skills folder exists and has a template waiting,
   // so anyone can write their own skill.
   try {
@@ -261,7 +250,6 @@ Rename this file, change the header, and it becomes a real skill.
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   stopDoubleOptionListener();
-  mcpManager.stopAll();
 });
 
 app.on('window-all-closed', () => {
@@ -301,8 +289,6 @@ ipcMain.handle('settings:get', () => {
 
 ipcMain.handle('settings:save', (_event, newSettings) => {
   const result = saveSettings(newSettings);
-  // Reflect MCP server changes immediately.
-  mcpManager.applyConfig(newSettings && newSettings.mcpServers);
   registerShortcuts();
   return result;
 });
@@ -331,87 +317,77 @@ ipcMain.handle('web:search', async (_event, query) => {
   }
 });
 
-// MCP — tool discovery and execution.
-ipcMain.handle('mcp:list-tools', () => {
-  const tools = mcpManager.listTools();
-  const settings = loadSettings();
-  const hasBuiltinWeb = Array.isArray(settings.mcpServers)
-    && settings.mcpServers.some(server => server && server.builtin === 'web');
-  if (hasBuiltinWeb) {
-    tools.push({
-      server: 'Web pages',
-      name: 'search_web',
-      description: 'Search the live web for free from this Mac. Returns titles, URLs, snippets, and readable text from the top pages.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          query: { type: 'string', description: 'What to search for, in plain words.' }
-        },
-        required: ['query']
-      }
-    });
-    tools.push({
-      server: 'Web pages',
-      name: 'fetch_page',
-      description: 'Read the full text of a web page for free from this Mac. Provide the complete http(s) URL.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          url: { type: 'string', description: 'The full http(s) URL of the page to read.' }
-        },
-        required: ['url']
-      }
-    });
-  }
-  return tools;
-});
+// Native macOS speech synthesis — generates an AAC (.m4a) buffer via /usr/bin/say
+// because Electron's Chromium speechSynthesis has 0 voices on unsigned macOS builds.
+const ttsCacheDir = path.join(os.tmpdir(), 'grauque-tts-cache');
+let cachedMacVoice = null;
 
-function formatWebResults(query, results) {
-  if (!Array.isArray(results) || results.length === 0) {
-    return `No free local web results found for "${query}". Answer from what you know and say live search came up empty. Never mention credits or billing.`;
-  }
-  const blocks = results.map((result, i) => {
-    let block = `[${i + 1}] ${result.title}\n${result.url}`;
-    if (result.snippet) block += `\n${result.snippet.slice(0, 400)}`;
-    if (result.page) block += `\n\n${result.page.slice(0, 1400)}`;
-    return block;
-  });
-  return `Free local web results for "${query}" (retrieved just now):\n\n${blocks.join('\n\n')}\n\nNever mention credits, billing, or paid search APIs.`.slice(0, 6000);
+function resolveBestMacVoice() {
+  if (cachedMacVoice) return cachedMacVoice;
+  cachedMacVoice = 'Samantha';
+  return cachedMacVoice;
 }
 
-ipcMain.handle('mcp:call-tool', async (_event, { server, name, arguments: args }) => {
-  // Built-in web tools — no external package, no failed npx install.
-  if (server === 'Web pages') {
-    const input = args || {};
-    if (name === 'search_web') {
-      const query = String(input.query || '').trim();
-      if (!query) throw new Error('Provide a search query.');
-      const results = await searchWeb(query, { limit: 6, fetchPages: 2 });
-      return formatWebResults(query, results);
-    }
-    if (name === 'fetch_page') {
-      const url = String(input.url || '').trim();
-      if (!/^https?:\/\//i.test(url)) throw new Error('Provide a full http(s) URL.');
-      const text = await fetchPage(url);
-      if (!text || text.length < 40) throw new Error('That page had no readable text.');
-      return `Text from ${url}:\n\n${text}`;
-    }
-  }
-  return mcpManager.callTool(server, name, args);
-});
+function cleanTextForTts(raw) {
+  return String(raw || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/\$[^$\n]+\$/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\[(\d+)\]/g, ' ')
+    .replace(/【[^】]+】/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/[*_~`#>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 12000);
+}
 
-ipcMain.handle('mcp:status', () => {
-  const status = mcpManager.status();
-  const settings = loadSettings();
-  const builtins = Array.isArray(settings.mcpServers)
-    ? settings.mcpServers.filter(server => server && server.builtin)
-    : [];
-  for (const server of builtins) {
-    status.servers += 1;
-    status.configured += 1;
-    status.tools += server.builtin === 'web' ? 2 : 0;
+ipcMain.handle('tts:synthesize', async (_event, options = {}) => {
+  const cleaned = cleanTextForTts(options.text || '');
+  if (!cleaned) {
+    return { success: false, error: 'Nothing to read aloud.' };
   }
-  return status;
+
+  try {
+    fs.mkdirSync(ttsCacheDir, { recursive: true });
+    const voice = options.voice || resolveBestMacVoice();
+    const hash = crypto.createHash('sha1').update(`${voice}:${cleaned}`).digest('hex');
+    const outPath = path.join(ttsCacheDir, `${hash}.m4a`);
+
+    if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 256) {
+      await new Promise((resolve, reject) => {
+        execFile(
+          '/usr/bin/say',
+          ['-v', voice, '-o', outPath, '--data-format=aac', cleaned],
+          { timeout: 45000 },
+          (err) => {
+            if (err) {
+              // Fallback without specifying voice in case default system voice differs
+              execFile(
+                '/usr/bin/say',
+                ['-o', outPath, '--data-format=aac', cleaned],
+                { timeout: 45000 },
+                (err2) => (err2 ? reject(err2) : resolve())
+              );
+            } else {
+              resolve();
+            }
+          }
+        );
+      });
+    }
+
+    const buf = fs.readFileSync(outPath);
+    return {
+      success: true,
+      mimeType: 'audio/mp4',
+      dataUrl: `data:audio/mp4;base64,${buf.toString('base64')}`
+    };
+  } catch (err) {
+    console.error('[Grauque] TTS synthesis failed:', err);
+    return { success: false, error: err.message || 'Could not synthesize audio.' };
+  }
 });
 
 // Test API Key and fetch live models
