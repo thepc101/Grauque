@@ -37,6 +37,15 @@ assert(!/confirm\('Forget/.test(app), 'memory clearing uses the in-app confirmat
 assert(app.includes('if (this.isPdfParsing)'), 'send waits for PDF extraction');
 assert(app.includes('getFilePath'), 'file paths come from the Electron bridge');
 
+const mainProc = read('src/main/main.js');
+assert(mainProc.includes('initUpdater(mainWindow)'), 'updater service starts with the window');
+const preloadSrc = read('src/main/preload.js');
+assert(preloadSrc.includes('checkUpdate') && preloadSrc.includes('installUpdate') && preloadSrc.includes('onUpdateState'), 'updater bridges exposed');
+const updater = read('src/main/updater.js');
+assert(updater.includes('releases/latest'), 'checks the GitHub releases API');
+assert(updater.includes('update:state'), 'pushes state to the renderer');
+assert(!/\balert\(|\bconfirm\(/.test(updater), 'update flow stays inside the app');
+
 const groqClient = read('src/renderer/js/groq-client.js');
 assert(groqClient.includes('selectDocumentContext'), 'long PDFs use page-aware context');
 assert(/let systemPrompt =/.test(groqClient), 'system prompt can accept document rules');

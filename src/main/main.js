@@ -1,4 +1,5 @@
 const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, net, session, systemPreferences, dialog } = require('electron');
+const { initUpdater } = require('./updater');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -99,6 +100,8 @@ function createMainWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, '../renderer/index.html'));
+
+  initUpdater(mainWindow);
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();

@@ -24,6 +24,12 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   // PDF Extraction IPC
   parsePdf: (options) => ipcRenderer.invoke('pdf:parse', options),
   pickPdfFile: () => ipcRenderer.invoke('pdf:pick-file'),
+  // In-app updater
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateState: (callback) => {
+    ipcRenderer.on('update:state', (_event, data) => callback(data));
+  },
   // Electron 32+ removed File.path; this is the supported replacement.
   getFilePath: (file) => {
     try { return webUtils.getPathForFile(file) || ''; } catch (_) { return ''; }
