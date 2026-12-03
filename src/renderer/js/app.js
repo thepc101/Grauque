@@ -165,6 +165,120 @@ class GrauqueApp {
     }
 
     this.refreshAccessibilityStatus();
+    this.initUpdateUi();
+  }
+
+  // ---- In-app updater: quiet pill, live progress, in-app restart prompt ----
+  async initUpdateUi() {
+    this.updatePillEl = document.getElementById('update-pill');
+    this.updateBtn = document.getElementById('update-btn');
+    this.updateLabel = document.getElementById('update-label');
+    this.updateRestartModal = document.getElementById('update-restart-modal');
+    this.updateReadyToInstall = false;
+    this.updateModalShown = false;
+    this.updateLatest = '';
+
+    this.updateBtn?.addEventListener('click', async () => {
+      if (this.updateBtn.disabled) return;
+      if (this.updateReadyToInstall) {
+        this.showUpdateRestartModal();
+        return;
+      }
+      this.renderUpdatePill({ state: 'downloading', pct: 0 });
+      const result = await window.grauqueApi.installUpdate();
+      if (result && result.ready) {
+        this.updateReadyToInstall = true;
+        this.showUpdateRestartModal();
+      } else if (result && !result.success && result.error) {
+        this.showToast(result.error);
+      }
+    });
+
+    document.getElementById('btn-update-restart')?.addEventListener('click', async () => {
+      this.hideUpdateRestartModal();
+      await window.grauqueApi.installUpdate();
+    });
+    document.getElementById('btn-update-later')?.addEventListener('click', () => {
+      this.hideUpdateRestartModal();
+    });
+    document.getElementById('btn-update-restart-close')?.addEventListener('click', () => {
+      this.hideUpdateRestartModal();
+    });
+
+    window.grauqueApi?.onUpdateState?.((payload) => this.handleUpdateState(payload));
+
+    if (window.grauqueApi && window.grauqueApi.checkUpdate) {
+      const info = await window.grauqueApi.checkUpdate();
+      this.updateCurrentVersion = info.current || '';
+      this.renderUpdatePill({ state: info.state, latest: info.latest, dev: info.dev });
+    }
+  }
+
+  handleUpdateState(payload) {
+    if (!payload || !payload.state) return;
+    if (payload.state === 'ready') {
+      this.updateReadyToInstall = true;
+      this.updateLatest = payload.latest || this.updateLatest;
+      if (!this.updateModalShown) this.showUpdateRestartModal();
+    }
+    this.renderUpdatePill(payload);
+  }
+
+  renderUpdatePill(payload = {}) {
+    if (!this.updatePillEl || !this.updateBtn || !this.updateLabel) return;
+    const { state = 'latest', latest = '', pct, dev } = payload;
+    this.updatePillEl.classList.remove('is-latest', 'is-available', 'is-downloading', 'is-ready');
+
+    if (state === 'available') {
+      this.updateLatest = latest || this.updateLatest;
+      this.updateReadyToInstall = false;
+      this.updatePillEl.classList.add('is-available');
+      this.updateBtn.disabled = false;
+      this.updateLabel.textContent = `Update to ${latest}`;
+      this.updateBtn.title = `Grauque ${latest} is available`;
+      return;
+    }
+    if (state === 'downloading') {
+      this.updatePillEl.classList.add('is-downloading');
+      this.updateBtn.disabled = true;
+      this.updateLabel.textContent = typeof pct === 'number' ? `Downloading ${pct}%` : 'Preparing…';
+      this.updateBtn.title = 'Downloading the update';
+      return;
+    }
+    if (state === 'ready') {
+      this.updatePillEl.classList.add('is-ready');
+      this.updateBtn.disabled = false;
+      this.updateLabel.textContent = 'Restart to update';
+      this.updateBtn.title = 'The update is downloaded — restart to install';
+      return;
+    }
+    if (state === 'failed') {
+      this.updatePillEl.classList.add('is-available');
+      this.updateBtn.disabled = false;
+      this.updateLabel.textContent = `Update to ${this.updateLatest || 'the latest version'}`;
+      this.updateBtn.title = 'The last attempt failed — try again';
+      return;
+    }
+    this.updatePillEl.classList.add('is-latest');
+    this.updateBtn.disabled = true;
+    this.updateLabel.textContent = 'Up to date';
+    this.updateBtn.title = dev
+      ? 'Dev build — updates apply to the installed app'
+      : `You're on the latest version — Grauque ${this.updateCurrentVersion || ''}`.trim();
+  }
+
+  showUpdateRestartModal() {
+    if (!this.updateRestartModal) return;
+    this.updateModalShown = true;
+    const text = document.getElementById('update-restart-text');
+    if (text && this.updateLatest) {
+      text.textContent = `Grauque ${this.updateLatest} is downloaded. Restart now to finish installing — your chats, memory, and settings stay exactly as they are.`;
+    }
+    this.updateRestartModal.classList.add('open');
+  }
+
+  hideUpdateRestartModal() {
+    this.updateRestartModal?.classList.remove('open');
   }
 
   async loadSettings() {

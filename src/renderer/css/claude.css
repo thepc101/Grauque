@@ -4452,3 +4452,104 @@ input:checked + .toggle-slider::before {
   background: #f05256;
   border-color: #f05256;
 }
+
+/* ==========================================================================
+   Update pill — quiet glass pill, top-right of the main column
+   ========================================================================== */
+
+.update-pill {
+  position: absolute;
+  top: 9px;
+  right: 16px;
+  z-index: 60;
+  -webkit-app-region: no-drag;
+}
+
+.update-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline);
+  background: var(--glass);
+  color: var(--text-3);
+  font-family: var(--font);
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: default;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+  flex-shrink: 0;
+}
+
+.update-pill.is-latest .update-btn {
+  opacity: 0.55;
+}
+
+.update-pill.is-available .update-btn,
+.update-pill.is-ready .update-btn {
+  cursor: pointer;
+  opacity: 1;
+  color: var(--text);
+  background: var(--glass-strong);
+  border-color: var(--hairline-strong);
+}
+
+.update-pill.is-available .update-dot,
+.update-pill.is-ready .update-dot {
+  background: var(--text);
+}
+
+.update-pill.is-ready .update-dot {
+  animation: update-dot-pulse 2s ease-in-out infinite;
+}
+
+.update-pill.is-downloading .update-btn {
+  opacity: 0.75;
+}
+
+@keyframes update-dot-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.update-restart-dialog {
+  max-width: 380px;
+}
+
+.update-restart-text {
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+  margin-bottom: 18px;
+}
+
+.update-restart-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.update-later-btn {
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.update-later-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}

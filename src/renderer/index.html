@@ -94,6 +94,14 @@
     <main class="main-content">
       <div class="titlebar-spacer"></div>
 
+      <!-- Update pill — dimmed when current, alive when a release is waiting -->
+      <div class="update-pill is-latest" id="update-pill">
+        <button class="update-btn" id="update-btn" disabled title="You're on the latest version">
+          <span class="update-dot" id="update-dot" aria-hidden="true"></span>
+          <span class="update-label" id="update-label">Up to date</span>
+        </button>
+      </div>
+
       <!-- Message Feed -->
       <section class="messages-container" id="messages-container">
         <!-- Empty State / Welcome -->
@@ -196,6 +204,23 @@
         <div class="composer-fineprint">Grauque can make mistakes. Check important info.</div>
       </footer>
     </main>
+  </div>
+
+  <!-- Update restart prompt -->
+  <div class="modal-overlay" id="update-restart-modal">
+    <div class="modal-dialog update-restart-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Update ready</h3>
+        <button class="modal-close-btn" id="btn-update-restart-close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="update-restart-text" id="update-restart-text">The new version is downloaded. Restart now to finish installing — your chats, memory, and settings stay exactly as they are.</p>
+        <div class="update-restart-actions">
+          <button class="update-later-btn" id="btn-update-later">Later</button>
+          <button class="btn-primary" id="btn-update-restart">Restart now</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Quiz setup popup — asks questions & difficulty before generating -->
