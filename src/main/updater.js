@@ -22,6 +22,17 @@ let win = null;
 let state = 'latest'; // latest | available | downloading | ready | failed
 let pending = null;   // { latest, dmgUrl, size }
 let stagedScriptPath = null;
+let ipcRegistered = false;
+let timersArmed = false;
+
+function registerIpcHandlers() {
+  // macOS recreates the window on Dock-activate; handlers must be registered
+  // exactly once or the second registration throws and kills the new window.
+  if (ipcRegistered) return;
+  ipcRegistered = true;
+  ipcMain.handle('update:check', () => check());
+  ipcMain.handle('update:install', () => install());
+}
 
 function pushState(payload) {
   try {
@@ -162,12 +173,14 @@ function initUpdater(browserWindow) {
   // Clear any leftover from a previous self-update.
   try { fs.rmSync(OLD_PATH, { force: true, recursive: true }); } catch (_) { }
 
-  ipcMain.handle('update:check', () => check());
-  ipcMain.handle('update:install', () => install());
+  registerIpcHandlers();
 
-  const runCheck = () => { check().catch(() => { }); };
-  setTimeout(runCheck, CHECK_DELAY_MS);
-  setInterval(runCheck, CHECK_INTERVAL_MS).unref();
+  if (!timersArmed) {
+    timersArmed = true;
+    const runCheck = () => { check().catch(() => { }); };
+    setTimeout(runCheck, CHECK_DELAY_MS);
+    setInterval(runCheck, CHECK_INTERVAL_MS).unref();
+  }
 }
 
 module.exports = { initUpdater };

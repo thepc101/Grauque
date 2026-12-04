@@ -48,4 +48,14 @@ assert.strictEqual(doomed.loadDeckState('x'), null);
 assert.strictEqual(doomed.loadDraft('x'), '');
 assert.strictEqual(doomed.getLastChat(), null);
 
+// Quiz resume is fingerprint-checked: only the quiz that saved the state
+// may consume it, never a second quiz in the same chat.
+const quiz = { title: 'Basic Chemistry', questions: new Array(3).fill({}) };
+assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 3, answers: [0, null, null], finished: false }, quiz), true, 'same quiz resumes');
+assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 3, answers: [0, null, null], finished: true }, quiz), false, 'finished never resumes');
+assert.strictEqual(store.quizMatches({ title: 'Cell Cycle', questionCount: 3, answers: [0, null, null], finished: false }, quiz), false, 'different title never resumes');
+assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 2, answers: [0, null], finished: false }, quiz), false, 'subset retry (different count) never resumes onto the full quiz');
+assert.strictEqual(store.quizMatches(null, quiz), false, 'no saved state');
+assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 3, answers: 'x', finished: false }, quiz), false, 'corrupt answers never resume');
+
 console.log('PASS state store');

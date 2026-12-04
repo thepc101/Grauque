@@ -51,6 +51,10 @@ assert(read('src/renderer/js/student-studio.js').includes('saveDeckState'), 'fla
 assert(app.includes('saveDraft') && app.includes('setLastChat'), 'drafts and last chat persist');
 const updater = read('src/main/updater.js');
 assert(updater.includes('releases/latest'), 'checks the GitHub releases API');
+assert(updater.includes('registerIpcHandlers') && updater.includes('if (ipcRegistered) return;'), 'IPC handlers registered once, safe on window recreation');
+assert(read('src/main/updater-core.js').includes('!asset.name.endsWith(\'-arm64.dmg\')'), 'x64 Macs never get the arm64 build');
+assert(read('src/renderer/js/quiz-manager.js').includes('quizMatches'), 'quiz resume is fingerprint-checked');
+assert(app.includes('quizMatches(savedQuiz, quizData)'), 'boot restore matches the quiz fingerprint');
 assert(updater.includes('update:state'), 'pushes state to the renderer');
 assert(!/\balert\(|\bconfirm\(/.test(updater), 'update flow stays inside the app');
 

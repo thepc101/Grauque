@@ -238,10 +238,12 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
     const resume = Boolean(opts.resume);
 
     // A finished quiz reopens fresh — "retake" clears its saved progress.
+    // Resume only if the fingerprint matches: a second quiz in this chat (or
+    // a retry-missed subset) starts clean instead of inheriting answers.
     let saved = null;
     if (store && chatId && resume) {
       const loaded = store.loadQuizState(chatId);
-      if (loaded && !loaded.finished && Array.isArray(loaded.answers)) {
+      if (loaded && store.quizMatches && store.quizMatches(loaded, quizData)) {
         saved = loaded;
       }
     } else if (store && chatId) {
@@ -267,6 +269,8 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
         if (picked !== null && picked === quizData.questions[idx].answerIndex) score++;
       });
       store.saveQuizState(chatId, {
+        title: quizData.title || '',
+        questionCount: totalQuestions,
         questionIndex: activeIndex,
         score,
         answers: [...answers],

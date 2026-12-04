@@ -162,16 +162,20 @@ class GrauqueApp {
     this.memoryManager.updateMemoryBadge();
 
     // Reopen where the user left off: their last chat, and an unfinished quiz
-    // picked back up at the exact question it was left on.
+    // picked back up at the exact question it was left on. The saved state
+    // carries a fingerprint, so only the quiz that wrote it may consume it.
     if (savedLastChat && this.conversations.some((c) => c.id === savedLastChat)) {
       this.setActiveConversation(savedLastChat);
       const chat = this.conversations.find((c) => c.id === savedLastChat);
-      const quizMessage = (chat.messages || []).find((m) => (m.content || '').includes('quiz-json'));
       const savedQuiz = this.stateStore.loadQuizState(savedLastChat);
-      if (quizMessage && savedQuiz && !savedQuiz.finished && !this.isGenerating) {
-        const quizData = this.quizManager.extractQuizData(quizMessage.content);
-        if (quizData && quizData.questions && quizData.questions.length) {
-          this.openQuizPanel(quizData);
+      if (savedQuiz && !savedQuiz.finished && !this.isGenerating) {
+        const quizMessages = (chat.messages || []).filter((m) => (m.content || '').includes('quiz-json'));
+        for (let i = quizMessages.length - 1; i >= 0; i--) {
+          const quizData = this.quizManager.extractQuizData(quizMessages[i].content);
+          if (quizData && this.stateStore.quizMatches(savedQuiz, quizData)) {
+            this.openQuizPanel(quizData);
+            break;
+          }
         }
       }
     }

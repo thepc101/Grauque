@@ -74,6 +74,22 @@ class StateStore {
     const value = safeGet(this.storage, KEYS.lastChat);
     return typeof value === 'string' ? value : null;
   }
+
+  // Only the quiz that saved this state may consume it: a second quiz in the
+  // same chat, or a retry-missed subset, must start fresh rather than inherit
+  // answers that belong to different questions.
+  quizMatches(saved, quizData) {
+    const count = quizData && Array.isArray(quizData.questions) ? quizData.questions.length : -1;
+    return Boolean(
+      saved &&
+        quizData &&
+        saved.title === (quizData.title || '') &&
+        saved.questionCount === count &&
+        Array.isArray(saved.answers) &&
+        saved.answers.length === count &&
+        !saved.finished
+    );
+  }
 }
 
 if (typeof module !== 'undefined' && module.exports) {

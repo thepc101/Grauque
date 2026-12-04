@@ -23,16 +23,29 @@ function isNewerVersion(latest, current) {
 }
 
 // electron-builder names: x64 -> "Grauque-<ver>.dmg", arm64 -> "Grauque-<ver>-arm64.dmg".
-// A wrong-arch DMG would install an app that cannot launch, so a miss is null.
+// A wrong-arch DMG would install an app that cannot launch, so the x64 branch
+// must exclude the arm64 name explicitly — "-arm64.dmg" also ends in ".dmg".
 function pickAssetDmg(assets, arch) {
   if (!Array.isArray(assets)) return null;
-  const suffix = arch === 'arm64' ? '-arm64.dmg' : '.dmg';
+  if (arch === 'arm64') {
+    return (
+      assets.find(
+        (asset) =>
+          asset &&
+          typeof asset.name === 'string' &&
+          asset.name.endsWith('-arm64.dmg') &&
+          !asset.name.endsWith('.dmg.blockmap') &&
+          asset.browser_download_url
+      ) || null
+    );
+  }
   return (
     assets.find(
       (asset) =>
         asset &&
         typeof asset.name === 'string' &&
-        asset.name.endsWith(suffix) &&
+        asset.name.endsWith('.dmg') &&
+        !asset.name.endsWith('-arm64.dmg') &&
         !asset.name.endsWith('.dmg.blockmap') &&
         asset.browser_download_url
     ) || null

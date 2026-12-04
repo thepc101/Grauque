@@ -17,16 +17,19 @@ assert.strictEqual(isNewerVersion('2.0.9', '2.0.10'), false, 'older is not newer
 assert.strictEqual(isNewerVersion('3.0.0', '2.9.9'), true, 'major bumps count');
 assert.strictEqual(isNewerVersion('2.9', '2.10'), false, 'missing parts compare numerically');
 
-// Each Mac gets its own build.
-const assets = [
-  { name: 'Grauque-2.0.10.dmg', browser_download_url: 'https://x/Grauque-2.0.10.dmg', size: 104 },
-  { name: 'Grauque-2.0.10-arm64.dmg', browser_download_url: 'https://x/Grauque-2.0.10-arm64.dmg', size: 99 },
+// Each Mac gets its own build. GitHub lists assets in upload order, and the
+// arm64 asset is usually first — so the x64 branch must exclude it by name,
+// not just look for ".dmg" (the arm64 name ends with ".dmg" too).
+const realFeedOrder = [
+  { name: 'Grauque-2.0.10-arm64.dmg', browser_download_url: 'https://x/arm64', size: 99 },
+  { name: 'Grauque-2.0.10.dmg', browser_download_url: 'https://x/x64', size: 104 },
   { name: 'Grauque-2.0.10.dmg.blockmap', browser_download_url: 'https://x/ignored', size: 1 }
 ];
-assert.strictEqual(pickAssetDmg(assets, 'x64').name, 'Grauque-2.0.10.dmg');
-assert.strictEqual(pickAssetDmg(assets, 'arm64').name, 'Grauque-2.0.10-arm64.dmg');
+assert.strictEqual(pickAssetDmg(realFeedOrder, 'x64').name, 'Grauque-2.0.10.dmg', 'x64 never gets the arm64 build');
+assert.strictEqual(pickAssetDmg(realFeedOrder, 'arm64').name, 'Grauque-2.0.10-arm64.dmg');
 assert.strictEqual(pickAssetDmg([{ name: 'nope.txt' }], 'arm64'), null, 'no match -> null');
-assert.strictEqual(pickAssetDmg([{ name: 'Grauque-2.0.10-arm64.dmg' }], 'x64'), null, 'arm64 asset never serves x64');
+assert.strictEqual(pickAssetDmg([{ name: 'Grauque-2.0.10-arm64.dmg', browser_download_url: 'https://x/a' }], 'x64'), null, 'arm64 asset never serves x64');
+assert.strictEqual(pickAssetDmg([{ name: 'Grauque-2.0.10.dmg', browser_download_url: 'https://x/b' }], 'arm64'), null, 'x64 asset never serves arm64');
 
 // The install script waits for the app to die, swaps with renames, rolls back.
 const script = buildInstallScript({
