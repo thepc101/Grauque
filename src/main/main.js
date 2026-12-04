@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, net, session, systemPreferences, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, net, session, systemPreferences, dialog, clipboard, Tray } = require('electron');
 const { initUpdater } = require('./updater');
 const path = require('path');
 const fs = require('fs');
@@ -165,8 +165,27 @@ function showQuickPrompt() {
   quickPromptWindow.webContents.send('quick-prompt:focus');
 }
 
-function registerShortcuts() {
-  globalShortcut.unregisterAll();
+let menuBarTray = null;
+
+// The Grauque logo lives in the macOS menu bar; one click opens the quick
+// prompt, exactly like the Option+Space fallback.
+function createMenuBarItem() {
+  if (process.platform !== 'darwin') return;
+  try {
+    const iconPath = app.isPackaged
+      ? path.join(process.resourcesPath, 'build', 'tray-icon.png')
+      : path.join(__dirname, '../../build', 'tray-icon.png');
+    if (!fs.existsSync(iconPath)) return;
+    if (menuBarTray) return;
+    menuBarTray = new Tray(iconPath);
+    menuBarTray.setToolTip('Grauque — click to chat');
+    menuBarTray.on('click', () => showQuickPrompt());
+  } catch (err) {
+    console.warn('[Grauque] Menu bar item unavailable:', err.message);
+  }
+}
+
+function registerShortcuts() {  globalShortcut.unregisterAll();
   const currentSettings = loadSettings();
 
   if (currentSettings.enableOptionSpace !== false) {
@@ -200,6 +219,8 @@ app.whenReady().then(() => {
       app.dock.setIcon(iconPath);
     }
   }
+
+  createMenuBarItem();
 
   // Allow microphone access for voice transcription
   if (session && session.defaultSession) {
@@ -444,6 +465,13 @@ ipcMain.handle('system:open-accessibility-settings', () => {
   shell.openExternal(url).catch(() => {
     exec('open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"');
   });
+  return true;
+});
+
+ipcMain.handle('clipboard:write-text', (_event, text) => {
+  // The web async clipboard API is permission-gated and fails on file://
+  // pages ("Document is not focused"); the main process always works.
+  clipboard.writeText(String(text ?? ''));
   return true;
 });
 

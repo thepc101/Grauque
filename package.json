@@ -1,7 +1,7 @@
 {
   "name": "grauque",
   "productName": "Grauque",
-  "version": "2.0.9",
+  "version": "2.0.10",
   "description": "A pristine Groq-powered assistant for macOS: skills, local web search, and instant study tools.",
   "main": "src/main/main.js",
   "scripts": {
@@ -49,6 +49,10 @@
         {
           "from": "bin/pdf-extract",
           "to": "bin/pdf-extract"
+        },
+        {
+          "from": "build/tray-icon.png",
+          "to": "build/tray-icon.png"
         }
       ],
       "identity": null

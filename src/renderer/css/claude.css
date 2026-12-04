@@ -4506,9 +4506,9 @@ input:checked + .toggle-slider::before {
 }
 
 .update-pill.is-downloading .update-btn {
-  background: rgba(255, 255, 255, 0.22);
+  background: #ffffff;
   color: #1d1d1f;
-  opacity: 0.9;
+  opacity: 0.85;
 }
 
 .update-pill.is-ready .update-btn {

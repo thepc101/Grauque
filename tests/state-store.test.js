@@ -58,4 +58,18 @@ assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 
 assert.strictEqual(store.quizMatches(null, quiz), false, 'no saved state');
 assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 3, answers: 'x', finished: false }, quiz), false, 'corrupt answers never resume');
 
+// Deleting a chat clears every trace of its saved state — quiz, decks
+// (composite keys included), drafts — and leaves other chats alone.
+store.saveQuizState('chat_z', { finished: false });
+store.saveDeckState('chat_z::deck1', { currentIndex: 1 });
+store.saveDeckState('chat_z::deck2', { currentIndex: 2 });
+store.saveDraft('chat_z', 'note');
+store.saveDeckState('chat_y::keep', { currentIndex: 0 });
+store.clearAllForChat('chat_z');
+assert.strictEqual(store.loadQuizState('chat_z'), null, 'quiz state cleared');
+assert.strictEqual(store.loadDeckState('chat_z::deck1'), null, 'deck 1 cleared');
+assert.strictEqual(store.loadDeckState('chat_z::deck2'), null, 'deck 2 cleared');
+assert.strictEqual(store.loadDraft('chat_z'), '', 'draft cleared');
+assert.deepStrictEqual(store.loadDeckState('chat_y::keep'), { currentIndex: 0 }, 'other chats untouched');
+
 console.log('PASS state store');

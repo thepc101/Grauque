@@ -141,7 +141,12 @@ class MarkdownRenderer {
     if (!codeEl) return;
 
     const text = codeEl.innerText || codeEl.textContent;
-    navigator.clipboard.writeText(text).then(() => {
+    // The web clipboard API fails on file:// pages in Electron; the bridge
+    // writes through the main process, which always succeeds.
+    const write = window.grauqueApi && window.grauqueApi.copyToClipboard
+      ? window.grauqueApi.copyToClipboard(text)
+      : Promise.reject(new Error('Clipboard bridge unavailable'));
+    write.then(() => {
       const orig = btn.textContent;
       btn.textContent = 'Copied!';
       btn.classList.add('copied');

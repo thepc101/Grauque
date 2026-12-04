@@ -66,9 +66,14 @@ async function check() {
       state = 'latest';
       return { current, state: 'latest' };
     }
-    pending = { latest, dmgUrl: asset.browser_download_url, size: asset.size || 0 };
-    state = 'available';
-    pushState({ state: 'available', latest });
+    // A periodic check never disturbs an update already in flight: it must
+    // not flip "Restart" back to "Update" or restart a download mid-stream.
+    const canTransition = state === 'latest' || state === 'failed';
+    if (canTransition) {
+      pending = { latest, dmgUrl: asset.browser_download_url, size: asset.size || 0 };
+      state = 'available';
+      pushState({ state: 'available', latest });
+    }
     return { current, latest, state: 'available', dmgUrl: pending.dmgUrl, size: pending.size };
   } catch (_) {
     // Offline, rate-limited, or GitHub down: stay quiet.
@@ -128,22 +133,23 @@ async function install() {
   const stagingDir = path.join(tmpDir, 'grauque-update-staging');
   const stagedAppPath = path.join(stagingDir, 'Grauque.app');
 
+  let mounted = false;
   try {
     state = 'downloading';
     pushState({ state: 'downloading', latest: pending.latest });
     await downloadTo(dmgPath, (pct) => pushState({ state: 'downloading', latest: pending.latest, pct }));
 
-    fs.rmSync(mountPoint, { force: true, recursive: true });
+    try { fs.rmSync(mountPoint, { force: true, recursive: true }); } catch (_) { /* live mount from a failed attempt */ }
     fs.mkdirSync(mountPoint, { recursive: true });
     const mount = spawnSync('hdiutil', ['attach', dmgPath, '-nobrowse', '-readonly', '-mountpoint', mountPoint], { encoding: 'utf8' });
     if (mount.status !== 0 || !fs.existsSync(path.join(mountPoint, 'Grauque.app'))) {
       throw new Error('The downloaded update could not be opened.');
     }
+    mounted = true;
 
     fs.rmSync(stagingDir, { force: true, recursive: true });
     const stage = spawnSync('ditto', [path.join(mountPoint, 'Grauque.app'), stagedAppPath], { encoding: 'utf8' });
     if (stage.status !== 0) throw new Error('The update could not be prepared.');
-    spawnSync('hdiutil', ['detach', mountPoint, '-quiet'], { encoding: 'utf8' });
 
     const stagedVersion = readStagedVersion(stagedAppPath);
     if (stagedVersion !== pending.latest) {
@@ -164,6 +170,12 @@ async function install() {
     state = 'available';
     pushState({ state: 'failed', error: err.message, latest: pending.latest });
     return { success: false, error: err.message };
+  } finally {
+    // A mounted DMG left behind would wedge every retry against a read-only
+    // mount — always detach, success or failure.
+    if (mounted) {
+      spawnSync('hdiutil', ['detach', mountPoint, '-quiet'], { encoding: 'utf8' });
+    }
   }
 }
 

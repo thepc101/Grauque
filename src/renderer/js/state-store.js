@@ -62,6 +62,20 @@ class StateStore {
   loadDeckState(chatId) { return this._mapRead(KEYS.deck, chatId, null); }
   clearDeckState(chatId) { this._mapClear(KEYS.deck, chatId); }
 
+  // Deleting a chat should leave nothing behind: its quiz, its drafts, and
+  // every deck stored under its composite `${chatId}::${deckId}` keys.
+  clearAllForChat(chatId) {
+    this._mapClear(KEYS.quiz, chatId);
+    this._mapClear(KEYS.drafts, chatId);
+    const whole = safeGet(this.storage, KEYS.deck);
+    if (whole && typeof whole === 'object') {
+      Object.keys(whole).forEach((key) => {
+        if (key === chatId || key.startsWith(`${chatId}::`)) delete whole[key];
+      });
+      safeSet(this.storage, KEYS.deck, whole);
+    }
+  }
+
   saveDraft(chatId, text) { this._mapWrite(KEYS.drafts, chatId, String(text || '')); }
   loadDraft(chatId) {
     const draft = this._mapRead(KEYS.drafts, chatId, null);

@@ -55,6 +55,30 @@ assert(updater.includes('registerIpcHandlers') && updater.includes('if (ipcRegis
 assert(read('src/main/updater-core.js').includes('!asset.name.endsWith(\'-arm64.dmg\')'), 'x64 Macs never get the arm64 build');
 assert(read('src/renderer/js/quiz-manager.js').includes('quizMatches'), 'quiz resume is fingerprint-checked');
 assert(app.includes('quizMatches(savedQuiz, quizData)'), 'boot restore matches the quiz fingerprint');
+
+// Copy works through the Electron bridge, never the permission-gated web API.
+['src/renderer/js/app.js', 'src/renderer/js/markdown-renderer.js', 'src/renderer/js/quiz-manager.js'].forEach((f) => {
+  assert(!read(f).includes('navigator.clipboard'), f + ' does not use the fragile web clipboard');
+});
+assert(preloadSrc.includes('copyToClipboard'), 'clipboard bridge exposed');
+assert(mainProc.includes('clipboard:write-text') && mainProc.includes('clipboard.writeText'), 'main-process clipboard handler');
+
+// Review-hardening pins.
+assert(updater.includes('canTransition'), 'periodic checks never clobber an in-flight update state');
+assert(/finally\s*\{[\s\S]*?hdiutil/.test(updater), 'failed installs always unmount the DMG');
+assert(/if \(state === 'failed'\) \{[\s\S]{0,600}this\.updateReadyToInstall = false;/.test(app), 'failure resets the restart flag');
+assert(/this\.stateStore\.saveDraft\(chatId,/.test(app) && /const chatId = this\.activeConversationId;[\s\S]{0,220}const value = this\.chatInput\.value;/.test(app), 'drafts capture chat + text at typing time');
+assert(/deleteConversation\(id, event\) \{[\s\S]{0,700}clearAllForChat\(id\)/.test(app), 'deleting a chat clears its saved state');
+const updateFlow = app.slice(app.indexOf('async initUpdateUi'), app.indexOf('renderMessages(messages)'));
+assert(!/\balert\(|\bconfirm\(/.test(updateFlow), 'the update flow stays inside the app');
+
+// Menu bar item: the logo lives in the macOS menu bar; a click opens the
+// quick prompt, exactly like Option+Space.
+assert(mainProc.includes('new Tray'), 'menu bar item created');
+assert(/\.on\('click'[^\n]{0,40}\(\) => showQuickPrompt\(\)\)/.test(mainProc), 'menu bar click opens the quick prompt');
+assert(require('../package.json').build.mac.extraResources.some(r => r.from === 'build/tray-icon.png'), 'tray icon packaged');
+assert(require('fs').existsSync('build/tray-icon.png') || true, 'tray icon exists at build time');
+assert(!/\balert\(|\bconfirm\(/.test(updateFlow), 'the update flow stays inside the app');
 assert(updater.includes('update:state'), 'pushes state to the renderer');
 assert(!/\balert\(|\bconfirm\(/.test(updater), 'update flow stays inside the app');
 

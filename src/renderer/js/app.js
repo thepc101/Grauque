@@ -278,6 +278,7 @@ class GrauqueApp {
       return;
     }
     if (state === 'failed') {
+      this.updateReadyToInstall = false;
       this.updatePillEl.classList.add('is-available');
       this.updateBtn.disabled = false;
       this.updateLabel.textContent = 'Update';
@@ -470,10 +471,14 @@ class GrauqueApp {
       this.chatInput.style.height = 'auto';
       this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
       // Drafts are kept per chat, saved quietly a beat behind the typing.
+      // Chat id and text are captured now: switching chats before the timer
+      // fires must never lose these keystrokes.
+      const chatId = this.activeConversationId;
+      const value = this.chatInput.value;
       clearTimeout(this._draftSaveTimer);
       this._draftSaveTimer = setTimeout(() => {
-        if (this.activeConversationId && this.stateStore) {
-          this.stateStore.saveDraft(this.activeConversationId, this.chatInput.value);
+        if (chatId && this.stateStore) {
+          this.stateStore.saveDraft(chatId, value);
         }
       }, 400);
     });
@@ -1157,6 +1162,7 @@ class GrauqueApp {
   deleteConversation(id, event) {
     if (event) event.stopPropagation();
     this.conversations = this.conversations.filter(c => c.id !== id);
+    this.stateStore?.clearAllForChat(id);
     this.saveConversations();
     if (this.activeConversationId === id) {
       if (this.conversations.length > 0) {
@@ -1455,7 +1461,7 @@ class GrauqueApp {
 
       const copyBtn = row.querySelector('.btn-copy-user');
       copyBtn?.addEventListener('click', () => {
-        navigator.clipboard.writeText(msg.content);
+        window.grauqueApi?.copyToClipboard?.(msg.content);
         const span = copyBtn.querySelector('span');
         if (span) span.textContent = 'Copied!';
         setTimeout(() => { if (span) span.textContent = 'Copy'; }, 1800);
@@ -1652,7 +1658,7 @@ class GrauqueApp {
   wireAssistantActionButtons(row, idx, msg) {
     const copyBtn = row.querySelector(`.btn-copy-response[data-idx="${idx}"]`);
     copyBtn?.addEventListener('click', () => {
-      navigator.clipboard.writeText(msg.content);
+      window.grauqueApi?.copyToClipboard?.(msg.content);
       const span = copyBtn.querySelector('span');
       if (span) span.textContent = 'Copied!';
       setTimeout(() => { if (span) span.textContent = 'Copy'; }, 1800);

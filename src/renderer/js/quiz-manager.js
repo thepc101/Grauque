@@ -578,7 +578,10 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
             if (q.explanation) md += `\n*${q.explanation}*\n`;
             md += `\n`;
           });
-          navigator.clipboard.writeText(md).then(() => {
+          const write = window.grauqueApi && window.grauqueApi.copyToClipboard
+            ? window.grauqueApi.copyToClipboard(md)
+            : Promise.reject(new Error('Clipboard bridge unavailable'));
+          write.then(() => {
             exportBtn.textContent = 'Copied';
             setTimeout(() => { exportBtn.textContent = 'Copy Markdown'; }, 1800);
           });
