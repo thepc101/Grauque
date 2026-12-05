@@ -207,11 +207,91 @@ function renderIcon(size) {
   return rgba;
 }
 
+/* ---------- Menu bar mark ---------- */
+
+// The menu bar wants the orb by itself: no squircle, no dark plate, just the
+// dots on transparency. Rendered black so macOS can treat it as a template
+// image and recolor it for light and dark menu bars.
+function renderTrayIcon(size) {
+  const S = 8;
+  const W = size * S;
+  const rgba = Buffer.alloc(W * W * 4);
+
+  const half = W / 2;
+  const tilt = (-20 * Math.PI) / 180;
+  const dotCount = size >= 32 ? 28 : 24;
+  const points = orbPoints(dotCount);
+
+  const R = 0.34 * W;
+  const spacing = Math.sqrt((4 * Math.PI * R * R) / dotCount);
+  const dotBase = spacing * 0.40;
+
+  const cosT = Math.cos(tilt);
+  const sinT = Math.sin(tilt);
+
+  const dots = points.map((p) => {
+    const [x, y, z] = p;
+    const yv = y * cosT - z * sinT;
+    const zv = y * sinT + z * cosT;
+    const depth = (zv + 1) / 2;
+    return {
+      x: half + x * R,
+      y: half - yv * R,
+      depth,
+      radius: dotBase * (0.62 + 0.38 * depth),
+      alpha: 0.28 + 0.72 * Math.pow(depth, 1.2)
+    };
+  });
+
+  for (let py = 0; py < W; py++) {
+    for (let px = 0; px < W; px++) {
+      const idx = (py * W + px) * 4;
+      let dotA = 0;
+      for (const dot of dots) {
+        const ddx = px + 0.5 - dot.x;
+        const ddy = py + 0.5 - dot.y;
+        const dist = Math.hypot(ddx, ddy);
+        if (dist < dot.radius) {
+          const a = clamp01(1 - dist / dot.radius);
+          const combined = dot.alpha * (0.35 + 0.65 * a);
+          if (combined > dotA) dotA = combined;
+        }
+      }
+      if (dotA <= 0) continue;
+      rgba[idx] = 0;
+      rgba[idx + 1] = 0;
+      rgba[idx + 2] = 0;
+      rgba[idx + 3] = Math.round(dotA * 255);
+    }
+  }
+
+  if (S > 1) {
+    const out = Buffer.alloc(size * size * 4);
+    const area = S * S;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let a = 0;
+        for (let sy = 0; sy < S; sy++) {
+          for (let sx = 0; sx < S; sx++) {
+            a += rgba[((y * S + sy) * W + (x * S + sx)) * 4 + 3] / 255;
+          }
+        }
+        const o = (y * size + x) * 4;
+        out[o + 3] = Math.round((a / area) * 255);
+      }
+    }
+    return out;
+  }
+  return rgba;
+}
+
 /* ---------- Build every size ---------- */
 
 const root = path.join(__dirname, '..');
 const iconsetDir = path.join(root, 'build', 'icon.iconset');
 fs.mkdirSync(iconsetDir, { recursive: true });
+
+const trayOnly = process.argv.includes('--tray-only');
 
 const targets = [
   ['icon_16x16.png', 16],
@@ -226,12 +306,20 @@ const targets = [
   ['icon_512x512@2x.png', 1024]
 ];
 
-for (const [name, size] of targets) {
-  writePNG(path.join(iconsetDir, name), size, size, renderIcon(size));
-  console.log(`rendered ${name} (${size}x${size})`);
+if (!trayOnly) {
+  for (const [name, size] of targets) {
+    writePNG(path.join(iconsetDir, name), size, size, renderIcon(size));
+    console.log(`rendered ${name} (${size}x${size})`);
+  }
+
+  // Master copies used by the repo and renderer.
+  writePNG(path.join(root, 'build', 'icon.png'), 1024, 1024, renderIcon(1024));
+  writePNG(path.join(root, 'src', 'renderer', 'assets', 'icon.png'), 512, 512, renderIcon(512));
+  console.log('rendered build/icon.png and src/renderer/assets/icon.png');
 }
 
-// Master copies used by the repo and renderer.
-writePNG(path.join(root, 'build', 'icon.png'), 1024, 1024, renderIcon(1024));
-writePNG(path.join(root, 'src', 'renderer', 'assets', 'icon.png'), 512, 512, renderIcon(512));
-console.log('rendered build/icon.png and src/renderer/assets/icon.png');
+// Menu bar: 18pt with a 36px retina companion, transparent background.
+for (const [name, size] of [['tray-icon.png', 18], ['tray-icon@2x.png', 36]]) {
+  writePNG(path.join(root, 'build', name), size, size, renderTrayIcon(size));
+  console.log(`rendered ${name} (${size}x${size})`);
+}

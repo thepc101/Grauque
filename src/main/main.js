@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, net, session, systemPreferences, dialog, clipboard, Tray } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut, screen, shell, net, session, systemPreferences, dialog, clipboard, Tray, nativeImage } = require('electron');
 const { initUpdater } = require('./updater');
 const path = require('path');
 const fs = require('fs');
@@ -177,7 +177,11 @@ function createMenuBarItem() {
       : path.join(__dirname, '../../build', 'tray-icon.png');
     if (!fs.existsSync(iconPath)) return;
     if (menuBarTray) return;
-    menuBarTray = new Tray(iconPath);
+    // Template images let macOS tint the mark correctly in light and dark
+    // menu bars instead of showing a fixed-color plate.
+    const icon = nativeImage.createFromPath(iconPath);
+    icon.setTemplateImage(true);
+    menuBarTray = new Tray(icon);
     menuBarTray.setToolTip('Grauque — click to chat');
     menuBarTray.on('click', () => showQuickPrompt());
   } catch (err) {

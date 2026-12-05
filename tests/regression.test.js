@@ -77,7 +77,9 @@ assert(!/\balert\(|\bconfirm\(/.test(updateFlow), 'the update flow stays inside 
 assert(mainProc.includes('new Tray'), 'menu bar item created');
 assert(/\.on\('click'[^\n]{0,40}\(\) => showQuickPrompt\(\)\)/.test(mainProc), 'menu bar click opens the quick prompt');
 assert(require('../package.json').build.mac.extraResources.some(r => r.from === 'build/tray-icon.png'), 'tray icon packaged');
-assert(require('fs').existsSync('build/tray-icon.png') || true, 'tray icon exists at build time');
+assert(require('../package.json').build.mac.extraResources.some(r => r.from === 'build/tray-icon@2x.png'), 'retina tray icon packaged');
+assert(require('fs').existsSync('build/tray-icon.png') && require('fs').existsSync('build/tray-icon@2x.png'), 'tray icons exist at build time');
+assert(/nativeImage\.createFromPath\(iconPath\)[\s\S]{0,160}setTemplateImage\(true\)/.test(mainProc), 'menu bar icon is a template image');
 assert(!/\balert\(|\bconfirm\(/.test(updateFlow), 'the update flow stays inside the app');
 assert(updater.includes('update:state'), 'pushes state to the renderer');
 assert(!/\balert\(|\bconfirm\(/.test(updater), 'update flow stays inside the app');

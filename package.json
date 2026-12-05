@@ -53,6 +53,10 @@
         {
           "from": "build/tray-icon.png",
           "to": "build/tray-icon.png"
+        },
+        {
+          "from": "build/tray-icon@2x.png",
+          "to": "build/tray-icon@2x.png"
         }
       ],
       "identity": null
