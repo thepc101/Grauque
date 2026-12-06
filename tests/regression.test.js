@@ -128,4 +128,13 @@ assert(
 // The method lives in the renderer class; keep the source-level guard.
 assert(app.includes('summari[sz]e|explain|tell|give'), 'search query drops instruction tails');
 
+// Agent bridge: main owns the workspace and exposes no shell.
+assert(mainProc.includes("agent:plan-write"), 'write planning IPC exists');
+assert(mainProc.includes("agent:apply-plan"), 'apply plan IPC exists');
+assert(preloadSrc.includes('agentPlanWrite') && preloadSrc.includes('agentApplyPlan'), 'agent write bridges exposed');
+assert(preloadSrc.includes('agentPickWorkspace') && preloadSrc.includes('agentDetectBrowsers'), 'workspace and browser bridges exposed');
+assert(mainProc.includes('agentWorkspace') && mainProc.includes('agentBrowser'), 'agent settings defaults exist');
+assert(mainProc.includes('loadSettings().agentWorkspace'), 'file IPC reads the saved workspace');
+assert(!mainProc.includes('agent:shell'), 'no shell IPC');
+
 console.log('PASS release regression checks');

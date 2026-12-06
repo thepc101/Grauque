@@ -8,6 +8,8 @@ const { exec, execFile } = require('child_process');
 const pdfParser = require('./pdf-parser');
 const skillsManager = require('./skills-manager');
 const { searchWeb } = require('./web-search');
+const agentTools = require('./agent-tools');
+const { readUrl } = require('./agent-web');
 const {
   startDoubleOptionListener,
   stopDoubleOptionListener,
@@ -29,6 +31,8 @@ const defaultSettings = {
   enableOptionSpace: true,
   enableMemory: true,
   webSearchEnabled: true,
+  agentWorkspace: '',
+  agentBrowser: 'default',
   memories: [],
   theme: 'dark'
 };
@@ -69,6 +73,72 @@ function saveSettings(settings) {
     console.error('[Grauque] Error saving settings:', err);
     return false;
   }
+}
+
+function agentFailure(error) {
+  return {
+    ok: false,
+    error: {
+      code: error && error.code ? error.code : 'AGENT_ERROR',
+      message: error && error.message ? error.message : String(error)
+    }
+  };
+}
+
+function agentResult(fn) {
+  try {
+    return { ok: true, value: fn() };
+  } catch (error) {
+    return agentFailure(error);
+  }
+}
+
+async function agentResultAsync(fn) {
+  try {
+    return { ok: true, value: await fn() };
+  } catch (error) {
+    return agentFailure(error);
+  }
+}
+
+function getAgentWorkspace() {
+  const workspace = loadSettings().agentWorkspace;
+  if (!workspace) {
+    throw new agentTools.AgentToolError('NO_WORKSPACE', 'Choose a workspace folder first.');
+  }
+  return workspace;
+}
+
+function selectedBrowser() {
+  const settings = loadSettings();
+  const selected = settings.agentBrowser || 'default';
+  if (selected === 'default') return null;
+  const browser = agentTools.detectBrowsers().find((entry) => entry.id === selected);
+  if (!browser) {
+    settings.agentBrowser = 'default';
+    saveSettings(settings);
+    return null;
+  }
+  return browser;
+}
+
+function openInBrowser(target, { file = false } = {}) {
+  const browser = selectedBrowser();
+  if (browser) {
+    return new Promise((resolve, reject) => {
+      execFile('/usr/bin/open', ['-a', browser.path, target], (error) => {
+        if (error) reject(error);
+        else resolve(true);
+      });
+    });
+  }
+  if (file) {
+    return shell.openPath(target).then((error) => {
+      if (error) throw new Error(error);
+      return true;
+    });
+  }
+  return shell.openExternal(target).then(() => true);
 }
 
 function createMainWindow() {
@@ -343,6 +413,99 @@ ipcMain.handle('web:search', async (_event, query) => {
     console.warn('[Grauque] Web search failed:', err.message);
     return [];
   }
+});
+
+// Agent tools — the main process owns the workspace and network access.
+ipcMain.handle('agent:pick-workspace', async () => {
+  if (!mainWindow) return { ok: true, value: null };
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Choose a workspace folder',
+    buttonLabel: 'Choose',
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+    return { ok: true, value: null };
+  }
+  return { ok: true, value: result.filePaths[0] };
+});
+
+ipcMain.handle('agent:detect-browsers', () => {
+  return agentResult(() => agentTools.detectBrowsers());
+});
+
+ipcMain.handle('agent:read-url', (_event, url) => {
+  return agentResultAsync(async () => readUrl(String(url || ''), { maxChars: 5000 }));
+});
+
+ipcMain.handle('agent:open-url', (_event, url) => {
+  return agentResultAsync(async () => {
+    if (!agentTools.isSafeHttpUrl(url)) {
+      throw new agentTools.AgentToolError('UNSAFE_URL', 'That link is not allowed.');
+    }
+    await openInBrowser(String(url));
+    return true;
+  });
+});
+
+ipcMain.handle('agent:list-files', (_event, relativePath) => {
+  return agentResult(() => agentTools.listFiles(getAgentWorkspace(), relativePath || ''));
+});
+
+ipcMain.handle('agent:read-file', (_event, relativePath) => {
+  return agentResult(() => agentTools.readFile(getAgentWorkspace(), String(relativePath || '')));
+});
+
+ipcMain.handle('agent:plan-write', (_event, plan = {}) => {
+  return agentResult(() => agentTools.planWrite({
+    root: getAgentWorkspace(),
+    relativePath: plan.path,
+    content: plan.content,
+    summary: plan.summary || ''
+  }));
+});
+
+ipcMain.handle('agent:plan-edit', (_event, plan = {}) => {
+  return agentResult(() => agentTools.planEdit({
+    root: getAgentWorkspace(),
+    relativePath: plan.path,
+    oldText: plan.oldText,
+    newText: plan.newText,
+    summary: plan.summary || ''
+  }));
+});
+
+ipcMain.handle('agent:apply-plan', (_event, payload = {}) => {
+  return agentResult(() => agentTools.applyPlan(typeof payload === 'string' ? payload : payload.id));
+});
+
+ipcMain.handle('agent:discard-plan', (_event, payload = {}) => {
+  return agentResult(() => agentTools.discardPlan(typeof payload === 'string' ? payload : payload.id));
+});
+
+ipcMain.handle('agent:open-file', (_event, payload = {}) => {
+  return agentResultAsync(async () => {
+    const relative = typeof payload === 'string' ? payload : payload.path;
+    const target = agentTools.resolveInside(getAgentWorkspace(), String(relative || ''));
+    const extension = path.extname(target).toLowerCase();
+    if (extension !== '.html' && extension !== '.htm') {
+      throw new agentTools.AgentToolError('NOT_A_FILE', 'Only HTML files can be opened in the browser.');
+    }
+    await openInBrowser(target, { file: true });
+    return true;
+  });
+});
+
+ipcMain.handle('agent:reveal', (_event, payload = {}) => {
+  return agentResult(() => {
+    const workspace = getAgentWorkspace();
+    const relative = typeof payload === 'string' ? payload : payload.path;
+    if (relative) {
+      shell.showItemInFolder(agentTools.resolveInside(workspace, String(relative)));
+    } else {
+      shell.showItemInFolder(workspace);
+    }
+    return true;
+  });
 });
 
 // Native macOS speech synthesis — generates an AAC (.m4a) buffer via /usr/bin/say

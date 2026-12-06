@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
+const os = require('os');
 const path = require('path');
 const { createPatch } = require('diff');
 
@@ -453,6 +454,36 @@ function __resetPlansForTests() {
   plans.clear();
 }
 
+const KNOWN_BROWSERS = [
+  { id: 'safari', name: 'Safari', bundle: 'Safari.app' },
+  { id: 'chrome', name: 'Google Chrome', bundle: 'Google Chrome.app' },
+  { id: 'arc', name: 'Arc', bundle: 'Arc.app' },
+  { id: 'firefox', name: 'Firefox', bundle: 'Firefox.app' },
+  { id: 'edge', name: 'Microsoft Edge', bundle: 'Microsoft Edge.app' },
+  { id: 'brave', name: 'Brave', bundle: 'Brave Browser.app' }
+];
+
+function detectBrowsers({ homeDir = os.homedir(), appDirs } = {}) {
+  const dirs = Array.isArray(appDirs) && appDirs.length > 0
+    ? appDirs
+    : ['/Applications', path.join(homeDir, 'Applications')];
+  const found = [];
+  for (const browser of KNOWN_BROWSERS) {
+    for (const dir of dirs) {
+      const candidate = path.join(dir, browser.bundle);
+      try {
+        if (fs.statSync(candidate).isDirectory()) {
+          found.push({ id: browser.id, name: browser.name, path: candidate });
+          break;
+        }
+      } catch {
+        // Not installed in this location.
+      }
+    }
+  }
+  return found;
+}
+
 module.exports = {
   AgentToolError,
   resolveInside,
@@ -466,6 +497,7 @@ module.exports = {
   __resetPlansForTests,
   isPrivateIp,
   isSafeHttpUrl,
+  detectBrowsers,
   MAX_READ_BYTES,
   MAX_READ_CHARS,
   MAX_LIST_ENTRIES,

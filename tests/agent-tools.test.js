@@ -4,7 +4,8 @@ const os = require('os');
 const path = require('path');
 const {
   AgentToolError, resolveInside, listFiles, readFile, MAX_READ_CHARS,
-  planWrite, planEdit, applyPlan, discardPlan, makeDiff, __resetPlansForTests
+  planWrite, planEdit, applyPlan, discardPlan, makeDiff, __resetPlansForTests,
+  detectBrowsers
 } = require('../src/main/agent-tools');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-agent-read-'));
@@ -85,6 +86,18 @@ try {
   assert.strictEqual(diff.deletions, 1);
   assert(diff.text.includes('-b') && diff.text.includes('+c'));
   console.log('agent-tools writes: ok');
+
+  const apps = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-browsers-'));
+  try {
+    fs.mkdirSync(path.join(apps, 'Safari.app'));
+    fs.mkdirSync(path.join(apps, 'Google Chrome.app'));
+    const browsers = detectBrowsers({ appDirs: [apps], homeDir: apps });
+    assert.deepStrictEqual(browsers.map((browser) => browser.id), ['safari', 'chrome']);
+    assert.strictEqual(browsers[1].path, path.join(apps, 'Google Chrome.app'));
+    console.log('agent-tools browsers: ok');
+  } finally {
+    fs.rmSync(apps, { recursive: true, force: true });
+  }
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
   fs.rmSync(outside, { recursive: true, force: true });

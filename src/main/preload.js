@@ -44,6 +44,20 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   // Local web search
   webSearch: (query) => ipcRenderer.invoke('web:search', query),
 
+  // Agent tools
+  agentPickWorkspace: () => ipcRenderer.invoke('agent:pick-workspace'),
+  agentDetectBrowsers: () => ipcRenderer.invoke('agent:detect-browsers'),
+  agentReadUrl: (url) => ipcRenderer.invoke('agent:read-url', url),
+  agentOpenUrl: (url) => ipcRenderer.invoke('agent:open-url', url),
+  agentListFiles: (relativePath) => ipcRenderer.invoke('agent:list-files', relativePath),
+  agentReadFile: (relativePath) => ipcRenderer.invoke('agent:read-file', relativePath),
+  agentPlanWrite: (plan) => ipcRenderer.invoke('agent:plan-write', plan),
+  agentPlanEdit: (plan) => ipcRenderer.invoke('agent:plan-edit', plan),
+  agentApplyPlan: (plan) => ipcRenderer.invoke('agent:apply-plan', plan),
+  agentDiscardPlan: (plan) => ipcRenderer.invoke('agent:discard-plan', plan),
+  agentOpenFile: (relativePath) => ipcRenderer.invoke('agent:open-file', relativePath),
+  agentReveal: (relativePath) => ipcRenderer.invoke('agent:reveal', relativePath),
+
   // Native macOS speech synthesis (returns data URL for HTML5 <audio>)
   synthesizeSpeech: (options) => ipcRenderer.invoke('tts:synthesize', options),
 
