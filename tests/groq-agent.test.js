@@ -29,6 +29,30 @@ assert.throws(() => GroqClient.parseToolCallArguments({ function: { arguments: '
 assert.deepStrictEqual(GroqClient.parseToolCallArguments({ function: { arguments: '' } }), {});
 console.log('groq-agent helpers: ok');
 
+const memorySettings = {
+  memories: [
+    { text: 'Uses a 13-inch MacBook', category: 'context', createdAt: 1 },
+    { text: 'Prefers code first', category: 'preference', createdAt: 2 },
+    { text: 'Name is Alex', category: 'identity', createdAt: 3 }
+  ]
+};
+const memoryPrompt = new GroqClient(() => memorySettings).buildSystemPrompt(memorySettings);
+assert(memoryPrompt.includes('[User profile & persistent memory]'));
+assert(memoryPrompt.indexOf('Name is Alex') < memoryPrompt.indexOf('Prefers code first'));
+assert(memoryPrompt.indexOf('Prefers code first') < memoryPrompt.indexOf('Uses a 13-inch MacBook'));
+
+const manyMemories = {
+  memories: Array.from({ length: 40 }, (_, i) => ({
+    text: `Memory fact ${i}`,
+    category: 'context',
+    createdAt: i
+  }))
+};
+const cappedPrompt = new GroqClient(() => manyMemories).buildSystemPrompt(manyMemories);
+assert.strictEqual((cappedPrompt.match(/Memory fact /g) || []).length, 30, 'injection caps at 30 items');
+assert(cappedPrompt.length < 4000, 'injection stays compact');
+console.log('memory injection: ok');
+
 function sse(events) {
   const body = events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('') + 'data: [DONE]\n\n';
   return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });

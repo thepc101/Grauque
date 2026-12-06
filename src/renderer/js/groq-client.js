@@ -1,7 +1,7 @@
 const WEB_CONTEXT_PAGE_CHARS = 1200;
 const WEB_CONTEXT_MAX_CHARS = 5000;
-const MEMORY_MAX_ITEMS = 20;
-const MEMORY_MAX_CHARS = 2000;
+const MEMORY_MAX_ITEMS = 30;
+const MEMORY_MAX_CHARS = 2500;
 const REQUEST_TIMEOUT_MS = 120000;
 const RATE_LIMIT_MAX_RETRIES = 1;
 const RATE_LIMIT_MAX_WAIT_MS = 20000;
@@ -249,6 +249,8 @@ class GroqClient {
     }
 
     if (settings.enableMemory !== false && Array.isArray(settings.memories)) {
+      // Identity first so a name or core fact always survives the budget.
+      const priorities = { identity: 0, preference: 1, goal: 2, context: 3, general: 4 };
       const seen = new Set();
       const memories = [];
       for (const item of settings.memories) {
@@ -258,11 +260,16 @@ class GroqClient {
         const key = text.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
-        memories.push(text);
-        if (memories.length >= MEMORY_MAX_ITEMS) break;
+        memories.push({
+          text,
+          priority: Object.prototype.hasOwnProperty.call(priorities, item.category) ? priorities[item.category] : priorities.general,
+          createdAt: Number(item.createdAt) || 0
+        });
       }
-      if (memories.length > 0) {
-        let memoryText = memories.map(text => `- ${text}`).join('\n');
+      memories.sort((a, b) => a.priority - b.priority || b.createdAt - a.createdAt);
+      const selected = memories.slice(0, MEMORY_MAX_ITEMS);
+      if (selected.length > 0) {
+        let memoryText = selected.map(item => `- ${item.text}`).join('\n');
         if (memoryText.length > MEMORY_MAX_CHARS) {
           memoryText = `${memoryText.slice(0, MEMORY_MAX_CHARS).trim()}\n- [more memories omitted]`;
         }
