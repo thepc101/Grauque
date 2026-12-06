@@ -3,7 +3,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {
-  AgentToolError, resolveInside, listFiles, readFile, MAX_READ_CHARS
+  AgentToolError, resolveInside, listFiles, readFile, MAX_READ_CHARS,
+  planWrite, planEdit, applyPlan, discardPlan, makeDiff, __resetPlansForTests
 } = require('../src/main/agent-tools');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-agent-read-'));
@@ -38,6 +39,52 @@ try {
   assert.strictEqual(long.truncated, true);
   assert.throws(() => listFiles(path.join(root, 'nope')), (e) => e.code === 'WORKSPACE_MISSING');
   console.log('agent-tools reads: ok');
+
+  __resetPlansForTests();
+
+  const readmePath = path.join(root, 'README.md');
+  fs.writeFileSync(readmePath, '# Demo\n\nOld setup\n');
+  const writePlan = planWrite({ root, relativePath: 'site/index.html', content: '<h1>Hello</h1>\n', summary: 'Landing page' });
+  assert.strictEqual(writePlan.isNew, true);
+  assert.strictEqual(fs.existsSync(path.join(root, 'site/index.html')), false, 'planning never writes');
+  assert(writePlan.diff.text.includes('+<h1>Hello</h1>'));
+  assert.strictEqual(writePlan.additions, 1);
+  const applied = applyPlan(writePlan.id);
+  assert.strictEqual(applied.isNew, true);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'site/index.html'), 'utf8'), '<h1>Hello</h1>\n');
+  assert.throws(() => applyPlan(writePlan.id), (e) => e.code === 'PLAN_MISSING', 'plan applies once');
+
+  const editPlan = planEdit({ root, relativePath: 'README.md', oldText: 'Old setup', newText: '## Setup\n\nRun it.' });
+  assert(editPlan.diff.text.includes('-Old setup'));
+  assert(editPlan.diff.text.includes('+## Setup'));
+  assert.strictEqual(fs.readFileSync(readmePath, 'utf8'), '# Demo\n\nOld setup\n', 'edit is staged');
+  const editApplied = applyPlan(editPlan.id);
+  assert.strictEqual(editApplied.additions, 3);
+  assert.strictEqual(fs.readFileSync(readmePath, 'utf8'), '# Demo\n\n## Setup\n\nRun it.\n');
+
+  fs.writeFileSync(path.join(root, 'twice.txt'), 'same same');
+  assert.throws(
+    () => planEdit({ root, relativePath: 'twice.txt', oldText: 'same', newText: 'once' }),
+    (e) => e.code === 'NOT_UNIQUE'
+  );
+
+  const conflictPlan = planEdit({ root, relativePath: 'README.md', oldText: 'Run it.', newText: 'Run this.' });
+  fs.writeFileSync(readmePath, '# Changed underneath\n');
+  assert.throws(() => applyPlan(conflictPlan.id), (e) => e.code === 'CONFLICT');
+  assert.strictEqual(fs.readFileSync(readmePath, 'utf8'), '# Changed underneath\n');
+
+  const expiring = planWrite({ root, relativePath: 'later.txt', content: 'later', now: Date.now() - 31 * 60 * 1000 });
+  assert.throws(() => applyPlan(expiring.id), (e) => e.code === 'PLAN_EXPIRED');
+
+  const discarded = planWrite({ root, relativePath: 'discard.txt', content: 'no' });
+  assert.strictEqual(discardPlan(discarded.id), true);
+  assert.strictEqual(discardPlan(discarded.id), false);
+
+  const diff = makeDiff('a\nb\n', 'a\nc\n');
+  assert.strictEqual(diff.additions, 1);
+  assert.strictEqual(diff.deletions, 1);
+  assert(diff.text.includes('-b') && diff.text.includes('+c'));
+  console.log('agent-tools writes: ok');
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
   fs.rmSync(outside, { recursive: true, force: true });

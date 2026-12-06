@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@yogesharc/thinking-orbs": "^0.1.2",
+    "diff": "^5.2.0",
     "katex": "^0.19.1",
     "markdown-it": "^14.1.0",
     "prismjs": "^1.29.0"

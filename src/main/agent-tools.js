@@ -1,11 +1,18 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { createPatch } = require('diff');
 
 const MAX_READ_BYTES = 1024 * 1024;
 const MAX_READ_CHARS = 10000;
 const MAX_LIST_ENTRIES = 100;
+const MAX_WRITE_BYTES = 512 * 1024;
+const MAX_DIFF_LINES = 400;
+const MAX_DIFF_BYTES = 40000;
+const PLAN_TTL_MS = 30 * 60 * 1000;
 
 const SKIP_NAMES = new Set(['.git', 'node_modules', '.DS_Store']);
+const plans = new Map();
 
 class AgentToolError extends Error {
   constructor(code, message) {
@@ -205,12 +212,200 @@ function readFile(root, relativePath) {
   };
 }
 
+function sha256(text) {
+  return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+function trimDiff(text) {
+  let display = text;
+  let truncated = false;
+  const lines = display.split('\n');
+  if (lines.length > MAX_DIFF_LINES) {
+    display = lines.slice(0, MAX_DIFF_LINES).join('\n');
+    truncated = true;
+  }
+  if (Buffer.byteLength(display, 'utf8') > MAX_DIFF_BYTES) {
+    display = display.slice(0, MAX_DIFF_BYTES);
+    truncated = true;
+  }
+  return truncated ? `${display}\n… diff truncated …` : display;
+}
+
+function makeDiff(before, after) {
+  const patch = createPatch('file', before, after, '', '', { context: 3 });
+  let additions = 0;
+  let deletions = 0;
+  for (const line of patch.split('\n')) {
+    if (line.startsWith('+') && !line.startsWith('+++')) additions += 1;
+    else if (line.startsWith('-') && !line.startsWith('---')) deletions += 1;
+  }
+  return { text: trimDiff(patch), additions, deletions };
+}
+
+function readWorkspaceText(root, relativePath, { allowMissing = false } = {}) {
+  const rootReal = workspaceRoot(root);
+  const target = resolveInside(rootReal, relativePath, { allowMissing });
+
+  let stat = null;
+  try {
+    stat = fs.statSync(target);
+  } catch (error) {
+    if (!allowMissing) throw new AgentToolError('NOT_FOUND', 'That file does not exist.');
+  }
+
+  if (!stat) {
+    return { rootReal, target, exists: false, content: '' };
+  }
+  if (!stat.isFile()) {
+    throw new AgentToolError('NOT_A_FILE', 'That is not a file.');
+  }
+  if (stat.size > MAX_READ_BYTES) {
+    throw new AgentToolError('TOO_LARGE', 'That file is too large to edit.');
+  }
+
+  let buffer;
+  try {
+    buffer = fs.readFileSync(target);
+  } catch {
+    throw new AgentToolError('NOT_FOUND', 'That file cannot be read.');
+  }
+  if (buffer.subarray(0, 8192).includes(0)) {
+    throw new AgentToolError('BINARY_FILE', 'That file is not plain text.');
+  }
+  return { rootReal, target, exists: true, content: buffer.toString('utf8') };
+}
+
+function publicPlan(plan) {
+  return {
+    id: plan.id,
+    kind: plan.kind,
+    path: plan.path,
+    summary: plan.summary,
+    diff: plan.diff,
+    additions: plan.additions,
+    deletions: plan.deletions,
+    bytes: plan.bytes,
+    isNew: plan.isNew
+  };
+}
+
+function planWrite({ root, relativePath, content, summary = '', now = Date.now() }) {
+  const targetText = content == null ? '' : String(content);
+  if (Buffer.byteLength(targetText, 'utf8') > MAX_WRITE_BYTES) {
+    throw new AgentToolError('TOO_LARGE', 'That file is too large to write.');
+  }
+
+  const current = readWorkspaceText(root, relativePath, { allowMissing: true });
+  const relative = toWorkspacePath(current.rootReal, current.target);
+  if (!relative) {
+    throw new AgentToolError('NOT_A_FILE', 'That path is not a file.');
+  }
+
+  const diff = makeDiff(current.content, targetText);
+  const id = `plan_${crypto.randomUUID()}`;
+  const plan = {
+    id,
+    kind: 'write',
+    root: current.rootReal,
+    path: relative,
+    summary: String(summary || ''),
+    content: targetText,
+    beforeHash: sha256(current.content),
+    beforeExists: current.exists,
+    diff,
+    additions: diff.additions,
+    deletions: diff.deletions,
+    bytes: Buffer.byteLength(targetText, 'utf8'),
+    isNew: !current.exists,
+    createdAt: now
+  };
+  plans.set(id, plan);
+  return publicPlan(plan);
+}
+
+function planEdit({ root, relativePath, oldText, newText, summary = '', now = Date.now() }) {
+  if (typeof oldText !== 'string' || !oldText) {
+    throw new AgentToolError('NOT_UNIQUE', 'The text to replace must not be empty.');
+  }
+  const current = readWorkspaceText(root, relativePath);
+  const occurrences = current.content.split(oldText).length - 1;
+  if (occurrences === 0) {
+    throw new AgentToolError('NOT_FOUND', 'The text to replace was not found in the file.');
+  }
+  if (occurrences > 1) {
+    throw new AgentToolError('NOT_UNIQUE', 'The text to replace appears more than once. Use write_file with the full content instead.');
+  }
+
+  const replacement = current.content.replace(oldText, newText == null ? '' : String(newText));
+  const plan = planWrite({ root, relativePath, content: replacement, summary, now });
+  const stored = plans.get(plan.id);
+  stored.kind = 'edit';
+  return publicPlan(stored);
+}
+
+function applyPlan(id, { now = Date.now() } = {}) {
+  const plan = plans.get(id);
+  if (!plan) {
+    throw new AgentToolError('PLAN_MISSING', 'That write is no longer available.');
+  }
+  if (now - plan.createdAt > PLAN_TTL_MS) {
+    plans.delete(id);
+    throw new AgentToolError('PLAN_EXPIRED', 'That write approval expired. Ask again to retry.');
+  }
+
+  const current = readWorkspaceText(plan.root, plan.path, { allowMissing: true });
+  if (current.exists !== plan.beforeExists) {
+    plans.delete(id);
+    throw new AgentToolError('CONFLICT', 'That file changed while the write was waiting for approval.');
+  }
+  if (current.exists && sha256(current.content) !== plan.beforeHash) {
+    plans.delete(id);
+    throw new AgentToolError('CONFLICT', 'That file changed while the write was waiting for approval.');
+  }
+
+  const parent = path.dirname(current.target);
+  fs.mkdirSync(parent, { recursive: true });
+  const temp = path.join(parent, `.grauque-${id}.tmp`);
+  try {
+    fs.writeFileSync(temp, plan.content, 'utf8');
+    fs.renameSync(temp, current.target);
+  } catch (error) {
+    try { fs.rmSync(temp, { force: true }); } catch { /* ignore */ }
+    throw new AgentToolError('WRITE_FAILED', `The file could not be written: ${error.message}`);
+  }
+
+  plans.delete(id);
+  return {
+    path: plan.path,
+    bytes: plan.bytes,
+    additions: plan.additions,
+    deletions: plan.deletions,
+    isNew: plan.isNew
+  };
+}
+
+function discardPlan(id) {
+  return plans.delete(id);
+}
+
+function __resetPlansForTests() {
+  plans.clear();
+}
+
 module.exports = {
   AgentToolError,
   resolveInside,
   listFiles,
   readFile,
+  makeDiff,
+  planWrite,
+  planEdit,
+  applyPlan,
+  discardPlan,
+  __resetPlansForTests,
   MAX_READ_BYTES,
   MAX_READ_CHARS,
-  MAX_LIST_ENTRIES
+  MAX_LIST_ENTRIES,
+  MAX_WRITE_BYTES,
+  PLAN_TTL_MS
 };
