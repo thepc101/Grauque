@@ -147,8 +147,6 @@ class GrauqueApp {
     this.btnCloseMemory = document.getElementById('btn-close-memory');
     this.btnDoneMemory = document.getElementById('btn-done-memory');
     this.settingEnableMemory = document.getElementById('setting-enable-memory');
-    this.inputNewMemory = document.getElementById('input-new-memory');
-    this.btnAddMemory = document.getElementById('btn-add-memory');
     this.btnClearMemories = document.getElementById('btn-clear-memories');
     this.memoryItemsContainer = document.getElementById('memory-items-container');
   }
@@ -740,14 +738,6 @@ class GrauqueApp {
     this.btnOpenMemory?.addEventListener('click', () => this.openMemoryModal());
     this.btnCloseMemory?.addEventListener('click', () => this.closeMemoryModal());
     this.btnDoneMemory?.addEventListener('click', () => this.closeMemoryModal());
-
-    this.btnAddMemory?.addEventListener('click', () => this.handleAddManualMemory());
-    this.inputNewMemory?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        this.handleAddManualMemory();
-      }
-    });
 
     this.settingEnableMemory?.addEventListener('change', (e) => {
       this.memoryManager.setMemoryEnabled(e.target.checked);
@@ -2253,7 +2243,8 @@ class GrauqueApp {
           if (Number.isInteger(assistantMsg.continuationOf)) {
             const originalMsg = chat.messages[assistantMsg.continuationOf];
             if (originalMsg && originalMsg.role === 'assistant') {
-              originalMsg.content = `${originalMsg.content || ''}${fullText}`;
+              const combinedText = `${originalMsg.content || ''}${fullText}`;
+              originalMsg.content = combinedText;
               originalMsg.reasoning = `${originalMsg.reasoning || ''}${fullReasoning}`;
               originalMsg.metrics = finalMetrics;
               originalMsg.truncated = Boolean(finalMetrics.truncated);
@@ -2266,6 +2257,9 @@ class GrauqueApp {
                   snippet: result.snippet || ''
                 })).filter(source => source.url);
                 originalMsg.webQuery = webContext.query;
+              }
+              if (!finalMetrics.stopped) {
+                this.queueMemoryLearn(chat.messages.slice(0, assistantIndex), combinedText);
               }
               // The continuation is merged into the original answer so structured
               // quiz JSON can be parsed and rendered as one complete response.
@@ -2332,6 +2326,9 @@ class GrauqueApp {
 
           this.setGenerating(false);
           this.saveConversations();
+          if (!finalMetrics.stopped) {
+            this.queueMemoryLearn(chat.messages.slice(0, assistantIndex), fullText);
+          }
           this.scrollToBottom();
         };
 
@@ -2549,11 +2546,35 @@ class GrauqueApp {
       this.memoryManager.renderMemoryList(this.memoryItemsContainer);
     }
     this.memoryModal?.classList.add('open');
-    setTimeout(() => this.inputNewMemory?.focus(), 50);
   }
 
   closeMemoryModal() {
     this.memoryModal?.classList.remove('open');
+  }
+
+  // Fire-and-forget: a learned fact must never delay or break the answer above it.
+  queueMemoryLearn(historyMessages, answerText) {
+    const answer = typeof answerText === 'string' ? answerText.trim() : '';
+    if (!answer) return;
+    try {
+      const messages = (Array.isArray(historyMessages) ? historyMessages : [])
+        .filter((message) => message && (message.role === 'user' || message.role === 'assistant'))
+        .filter((message) => typeof message.content === 'string' && message.content.trim())
+        .slice(-6)
+        .map((message) => ({ role: message.role, content: message.content.trim() }));
+      messages.push({ role: 'assistant', content: answer });
+
+      const apiKey = (this.settings?.apiKey || '').trim();
+      if (!apiKey) return;
+      const pending = this.memoryManager?.learnFromExchange({ messages, apiKey });
+      if (pending && typeof pending.catch === 'function') {
+        pending.catch((error) => {
+          console.warn('[Grauque] Memory extraction skipped:', error && error.message ? error.message : error);
+        });
+      }
+    } catch (error) {
+      console.warn('[Grauque] Memory extraction skipped:', error && error.message ? error.message : error);
+    }
   }
 
   // --- Quiz setup popup + side panel --------------------------------------
@@ -2678,16 +2699,6 @@ class GrauqueApp {
     `;
     bodyEl.replaceChildren(launcher);
     launcher.querySelector(`#${launcherId}`)?.addEventListener('click', () => this.openQuizPanel(quizData));
-  }
-
-  async handleAddManualMemory() {
-    const text = this.inputNewMemory?.value.trim();
-    if (!text) return;
-    const added = await this.memoryManager.addMemory(text);
-    if (added) {
-      this.inputNewMemory.value = '';
-      this.memoryManager.renderMemoryList(this.memoryItemsContainer);
-    }
   }
 
   // Shared confirmation dialog for destructive actions.

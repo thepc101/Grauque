@@ -34,6 +34,7 @@ const defaultSettings = {
   agentWorkspace: '',
   agentBrowser: 'default',
   memories: [],
+  forgottenMemories: [],
   theme: 'dark'
 };
 

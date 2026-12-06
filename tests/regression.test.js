@@ -36,9 +36,20 @@ assert(!/confirm\(`Delete/.test(app), 'chat deletion uses the in-app confirmatio
 assert(!/confirm\('Forget/.test(app), 'memory clearing uses the in-app confirmation');
 assert(app.includes('if (this.isPdfParsing)'), 'send waits for PDF extraction');
 assert(app.includes('getFilePath'), 'file paths come from the Electron bridge');
+assert(!html.includes('id="input-new-memory"'), 'manual memory input removed');
+assert(
+  html.includes('id="memory-items-container"') &&
+  html.includes('id="btn-clear-memories"') &&
+  html.includes('id="setting-enable-memory"'),
+  'memory window keeps list, clear, and toggle'
+);
+assert(app.includes('queueMemoryLearn') && app.includes('learnFromExchange'), 'finished replies feed the memory queue');
 
 const mainProc = read('src/main/main.js');
 assert(mainProc.includes('initUpdater(mainWindow)'), 'updater service starts with the window');
+assert(mainProc.includes('forgottenMemories'), 'forgotten memory list has a default');
+assert(read('src/renderer/js/memory-manager.js').includes('forgottenMemories'), 'deletions leave tombstones');
+assert(read('src/renderer/js/memory-manager.js').includes('hashMemory'), 'tombstones are hashed');
 const preloadSrc = read('src/main/preload.js');
 assert(preloadSrc.includes('checkUpdate') && preloadSrc.includes('installUpdate') && preloadSrc.includes('onUpdateState'), 'updater bridges exposed');
 const indexHtml = read('src/renderer/index.html');

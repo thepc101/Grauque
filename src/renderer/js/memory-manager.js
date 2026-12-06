@@ -328,55 +328,112 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
     this.updateMemoryBadge();
   }
 
-  async addMemory(text, category = 'general') {
-    if (typeof text !== 'string' || !text.trim()) return null;
-    const cleanText = text.trim().replace(/^[-*•\s]+/, '').replace(/\s+/g, ' ').slice(0, 300);
+  async addMemory(text, category = 'general', { force = false } = {}) {
+    const cleanText = MemoryManager.normalizeMemoryText(text);
     if (!cleanText) return null;
 
     const memories = this.getMemories();
-    // Check for duplicate
-    const exists = memories.some(m => m && typeof m.text === 'string' && m.text.toLowerCase() === cleanText.toLowerCase());
-    if (exists) return null;
+    const duplicate = memories.some(
+      (memory) => MemoryManager.normalizeMemoryText(memory && memory.text).toLowerCase() === cleanText.toLowerCase()
+    );
+    if (duplicate) return null;
+
+    const forgotten = Array.isArray(this.app.settings.forgottenMemories)
+      ? this.app.settings.forgottenMemories
+      : [];
+    if (!force && forgotten.includes(MemoryManager.hashMemory(cleanText))) return null;
 
     const newMem = {
       id: 'mem_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       text: cleanText,
-      category: category || 'general',
+      category: MEMORY_CATEGORIES.has(category) ? category : 'general',
       createdAt: Date.now()
     };
 
     memories.unshift(newMem);
     // A runaway memory list would make every request enormous.
-    this.app.settings.memories = memories.slice(0, 50);
+    this.app.settings.memories = memories.slice(0, MEMORY_MAX_ITEMS);
 
-    if (window.grauqueApi && window.grauqueApi.saveSettings) {
-      await window.grauqueApi.saveSettings(this.app.settings);
-    }
-
-    this.updateMemoryBadge();
+    await this.saveMemorySettings();
+    this.refreshMemoryViews();
     this.showToast(`Saved to memory: "${cleanText}"`);
     return newMem;
   }
 
   async removeMemory(id) {
-    let memories = this.getMemories();
-    memories = memories.filter(m => m.id !== id);
-    this.app.settings.memories = memories;
+    const memories = this.getMemories();
+    const target = memories.find((memory) => memory && memory.id === id);
+    if (!target) return null;
 
-    if (window.grauqueApi && window.grauqueApi.saveSettings) {
-      await window.grauqueApi.saveSettings(this.app.settings);
+    this.app.settings.memories = memories.filter((memory) => memory && memory.id !== id);
+
+    // Remember the deletion so extraction cannot quietly re-learn it.
+    const text = MemoryManager.normalizeMemoryText(target.text);
+    if (text) {
+      const forgotten = Array.isArray(this.app.settings.forgottenMemories)
+        ? this.app.settings.forgottenMemories.slice()
+        : [];
+      const hash = MemoryManager.hashMemory(text);
+      if (!forgotten.includes(hash)) forgotten.push(hash);
+      this.app.settings.forgottenMemories = forgotten.slice(-500);
     }
 
-    this.updateMemoryBadge();
+    await this.saveMemorySettings();
+    this.refreshMemoryViews();
+    return target;
   }
 
   async clearAllMemories() {
     this.app.settings.memories = [];
-    if (window.grauqueApi && window.grauqueApi.saveSettings) {
-      await window.grauqueApi.saveSettings(this.app.settings);
-    }
-    this.updateMemoryBadge();
+    this.app.settings.forgottenMemories = [];
+    await this.saveMemorySettings();
+    this.refreshMemoryViews();
     this.showToast('Cleared all persistent memories.');
+  }
+
+  async saveMemorySettings() {
+    if (typeof window === 'undefined' || !window.grauqueApi || !window.grauqueApi.saveSettings) return;
+    try {
+      await window.grauqueApi.saveSettings(this.app.settings);
+    } catch (error) {
+      console.warn('[Grauque] Memory save skipped:', error && error.message ? error.message : error);
+    }
+  }
+
+  refreshMemoryViews() {
+    this.updateMemoryBadge();
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const container = document.getElementById('memory-items-container');
+    if (container) this.renderMemoryList(container);
+  }
+
+  findMemoryByQuery(query) {
+    const normalize = (value) => String(value || '')
+      .toLowerCase()
+      .replace(/[\u2019']/g, '')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const wanted = normalize(query);
+    if (!wanted) return null;
+    const wantedTokens = wanted.split(' ').filter((token) => token.length >= 3);
+
+    let best = null;
+    let bestScore = 0;
+    for (const memory of this.getMemories()) {
+      const text = normalize(memory && memory.text);
+      if (!text) continue;
+      const tokens = new Set(text.split(' ').filter((token) => token.length >= 3));
+      const shared = wantedTokens.filter((token) => tokens.has(token)).length;
+      const substring = text.includes(wanted) || wanted.includes(text);
+      if (shared === 0 && !substring) continue;
+      const score = shared + (substring ? 2 : 0);
+      if (score > bestScore) {
+        best = memory;
+        bestScore = score;
+      }
+    }
+    return best;
   }
 
   /**
@@ -390,6 +447,30 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
   async detectAndSaveFromPrompt(prompt) {
     if (!prompt || !this.isMemoryEnabled()) return null;
     const text = prompt.trim();
+
+    // Forget commands run before save commands so "forget that…" never saves.
+    if (/^(?:please\s+)?(?:clear|erase|wipe)\s+(?:your\s+|all\s+)?memories?$/i.test(text)) {
+      await this.clearAllMemories();
+      return { cleared: true };
+    }
+
+    const forgetMatch = text.match(/^(?:please\s+)?(?:forget|stop\s+remembering)\s+(?:that\s+)?(.+)$/i);
+    if (forgetMatch && forgetMatch[1]) {
+      const query = forgetMatch[1].trim().replace(/[.!?]+$/, '');
+      if (/^(?:everything|all|all\s+(?:of\s+)?(?:it|them|memories)|my\s+memories)$/i.test(query)) {
+        await this.clearAllMemories();
+        return { cleared: true };
+      }
+
+      const memory = this.findMemoryByQuery(query);
+      if (!memory) {
+        this.showToast("I couldn't find that memory.");
+        return null;
+      }
+      await this.removeMemory(memory.id);
+      this.showToast(`Forgotten: "${memory.text}"`);
+      return memory.text;
+    }
 
     // Regex for explicit memory commands
     const patterns = [
@@ -409,20 +490,30 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
         // Clean up punctuation at end
         extracted = extracted.replace(/[.!?]+$/, '');
 
-        // Format into a natural 3rd/1st person memory note
-        if (/^my name is/i.test(text) || pattern.source.includes('my\\s+name')) {
+        // Format into a natural 3rd person memory note
+        if (/my\s+name\s+is/i.test(extracted)) {
+          const name = extracted.replace(/^.*?my\s+name\s+is\s*/i, '').trim();
+          extracted = `User's name is ${name}`;
+        } else if (/my\s+name\s+is/i.test(text)) {
           extracted = `User's name is ${extracted}`;
-        } else if (/^I am taking/i.test(text) || /^I'm taking/i.test(text)) {
+        } else if (/^I(?:'m|\s+am)\s+taking\s+/i.test(extracted)) {
+          extracted = extracted.replace(/^I(?:'m|\s+am)\s+taking\s+/i, 'Currently taking ');
+        } else if (/^I(?:'m|\s+am)\s+taking\s+/i.test(text)) {
           extracted = `Currently taking ${extracted}`;
-        } else if (/^I am a/i.test(text) || /^I'm a/i.test(text)) {
+        } else if (/^I(?:'m|\s+am)\s+a\s+/i.test(extracted)) {
+          extracted = extracted.replace(/^I(?:'m|\s+am)\s+a\s+/i, 'User is a ');
+        } else if (/^I(?:'m|\s+am)\s+a\s+/i.test(text)) {
           extracted = `User is a ${extracted}`;
+        } else if (/^I(?:'m|\s+am)\s+/i.test(extracted)) {
+          extracted = extracted.replace(/^I(?:'m|\s+am)\s+/i, 'User is ');
         } else {
           // Normalize "I " or "my " in remember statements
           extracted = extracted.replace(/\bmy\b/gi, 'user\'s').replace(/\bI\b/g, 'User');
         }
 
         if (extracted.length >= 4 && extracted.length <= 250) {
-          await this.addMemory(extracted);
+          // Explicit requests outrank a past deletion.
+          await this.addMemory(extracted, 'general', { force: true });
           return extracted;
         }
       }
@@ -455,29 +546,33 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
             <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z"></path>
             <line x1="9" y1="21" x2="15" y2="21"></line>
           </svg>
-          <div style="font-size:13.5px; font-weight:600; color:var(--text-primary); margin-bottom:4px;">No Memories Saved Yet</div>
+          <div style="font-size:13.5px; font-weight:600; color:var(--text-primary); margin-bottom:4px;">No memories yet</div>
           <div style="font-size:12px; color:var(--text-muted); max-width:320px; line-height:1.4;">
-            Grauque will automatically remember facts and preferences as you chat (e.g. "Remember that I'm taking Organic Chemistry"), or you can add them manually above.
+            Grauque will remember useful details as you chat.
           </div>
         </div>
       `;
       return;
     }
 
+    const labels = {
+      identity: 'Identity',
+      preference: 'Preference',
+      goal: 'Goal',
+      context: 'Context',
+      general: 'General'
+    };
+
     memories.forEach(mem => {
+      const category = MEMORY_CATEGORIES.has(mem.category) ? mem.category : 'general';
       const item = document.createElement('div');
       item.className = 'memory-item-row';
       item.innerHTML = `
         <div class="memory-item-content">
-          <span class="memory-item-icon">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z"></path>
-              <line x1="9" y1="21" x2="15" y2="21"></line>
-            </svg>
-          </span>
+          <span class="memory-item-category">${labels[category]}</span>
           <span class="memory-item-text">${this.escapeHtml(mem.text)}</span>
         </div>
-        <button class="memory-delete-btn" data-id="${mem.id}" title="Forget this memory">&times;</button>
+        <button class="memory-delete-btn" data-id="${this.escapeHtml(mem.id)}" title="Forget this memory">&times;</button>
       `;
 
       item.querySelector('.memory-delete-btn').addEventListener('click', async (e) => {
@@ -492,6 +587,7 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
 
   showToast(message) {
     if (typeof document === 'undefined') return;
+    if (typeof document.createElement !== 'function' || !document.body) return;
     let toast = document.getElementById('grauque-toast');
     if (!toast) {
       toast = document.createElement('div');

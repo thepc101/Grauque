@@ -520,7 +520,7 @@
         <div class="toggle-row memory-toggle-row">
           <div>
             <div class="toggle-title">Remember things about you</div>
-            <div class="form-hint">Grauque quietly recalls your courses, preferences and background in every chat.</div>
+            <div class="form-hint">Grauque learns useful details as you chat and quietly recalls them in every conversation.</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" id="setting-enable-memory" checked />
@@ -528,20 +528,12 @@
           </label>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="input-new-memory">Add a memory</label>
-          <div class="input-with-action">
-            <input type="text" class="form-input" id="input-new-memory" placeholder="e.g. Studying for the MCAT, prefers short answers…" />
-            <button class="btn-primary" id="btn-add-memory" style="white-space:nowrap;">Remember</button>
-          </div>
-          <div class="form-hint">Or just tell Grauque in chat — "remember that I study biology".</div>
-        </div>
-
         <div class="form-group" style="margin-bottom:0;">
           <div class="memory-list-header">
-            <label class="form-label" style="margin-bottom:0;">Saved memories</label>
+            <label class="form-label" style="margin-bottom:0;">Learned memories</label>
             <button class="btn-secondary" id="btn-clear-memories" style="font-size:11px; padding:3px 8px; color:var(--danger);">Clear all</button>
           </div>
+          <p class="memory-automatic-hint">Grauque learns automatically as you chat. Say “remember…” to save something now.</p>
           <div class="memory-list-scroll" id="memory-items-container"></div>
         </div>
       </div>

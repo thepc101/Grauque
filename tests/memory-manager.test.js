@@ -70,6 +70,30 @@ assert(messages[1].content.includes('Grauque: Got it.'));
 console.log('memory-manager core: ok');
 
 (async () => {
+  const settings = { enableMemory: true, memories: [], forgottenMemories: [] };
+  const app = { settings };
+  const manager = new MemoryManager(app, { fetchImpl: async () => { throw new Error('no network'); }, retryDelayMs: 0 });
+  app.memoryManager = manager;
+  global.window.grauqueApi = { saveSettings: async () => true };
+
+  await manager.detectAndSaveFromPrompt('remember that my name is Alex');
+  assert.strictEqual(manager.getMemories()[0].text, "User's name is Alex");
+
+  await manager.detectAndSaveFromPrompt('forget my name');
+  assert.strictEqual(manager.getMemories().length, 0);
+  assert(settings.forgottenMemories.length >= 1, 'deletion leaves a tombstone');
+
+  await manager.detectAndSaveFromPrompt('remember that my name is Alex');
+  assert.strictEqual(manager.getMemories().length, 1, 'explicit remember bypasses the tombstone');
+
+  await manager.detectAndSaveFromPrompt('remember that I am taking the MCAT');
+  await manager.detectAndSaveFromPrompt('forget everything');
+  assert.strictEqual(manager.getMemories().length, 0);
+  assert.strictEqual(settings.forgottenMemories.length, 0);
+  console.log('memory-manager commands: ok');
+})().catch((error) => { console.error(error); process.exit(1); });
+
+(async () => {
   const settings = { enableMemory: true, memories: [], apiKey: 'test-key' };
   const app = { settings };
   const requests = [];
