@@ -3,8 +3,16 @@ const MEMORY_MAX_TEXT = 200;
 const MEMORY_CATEGORIES = new Set(['identity', 'preference', 'goal', 'context', 'general']);
 
 class MemoryManager {
-  constructor(app) {
+  constructor(app, options = {}) {
     this.app = app;
+    this.options = {
+      fetchImpl: options.fetchImpl || globalThis.fetch,
+      retryDelayMs: options.retryDelayMs ?? 5000,
+      timeoutMs: options.timeoutMs ?? 15000,
+      model: options.model || 'openai/gpt-oss-20b'
+    };
+    this._pending = [];
+    this._pumping = false;
   }
 
   static normalizeMemoryText(text) {
@@ -185,6 +193,130 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
   isMemoryEnabled() {
     const settings = this.app?.settings || {};
     return settings.enableMemory !== false;
+  }
+
+  learnFromExchange({ messages, apiKey = null } = {}) {
+    if (!this.isMemoryEnabled()) return null;
+    const key = typeof apiKey === 'string' ? apiKey.trim() : '';
+    if (!key) return null;
+
+    const cleaned = (Array.isArray(messages) ? messages : [])
+      .filter((message) => message && (message.role === 'user' || message.role === 'assistant'))
+      .filter((message) => typeof message.content === 'string' && message.content.trim().length > 0)
+      .map((message) => ({ role: message.role, content: message.content.trim() }));
+    if (!cleaned.some((message) => message.role === 'user')) return null;
+    if (!cleaned.some((message) => message.role === 'assistant')) return null;
+
+    return new Promise((resolve) => {
+      this._pending.push({ messages: cleaned, apiKey: key, resolve });
+      // A burst of turns should not turn into a burst of requests.
+      while (this._pending.length > 4) {
+        const dropped = this._pending.shift();
+        dropped.resolve(null);
+      }
+      this._pump();
+    });
+  }
+
+  async _pump() {
+    if (this._pumping) return;
+    this._pumping = true;
+    try {
+      while (this._pending.length > 0) {
+        const batch = this._pending.splice(0);
+        const messages = batch.flatMap((entry) => entry.messages).slice(-6);
+        const apiKey = batch[batch.length - 1].apiKey;
+        let result = { added: [] };
+        try {
+          result = await this._extractBatch(messages, apiKey);
+        } catch (error) {
+          console.warn('[Grauque] Memory extraction skipped:', error && error.message ? error.message : error);
+        }
+        batch.forEach((entry) => entry.resolve(result));
+      }
+    } finally {
+      this._pumping = false;
+    }
+  }
+
+  async _extractBatch(messages, apiKey) {
+    if (!this.isMemoryEnabled()) return { added: [] };
+
+    const body = {
+      model: this.options.model,
+      temperature: 0,
+      max_tokens: 350,
+      response_format: { type: 'json_object' },
+      messages: MemoryManager.buildExtractionMessages({
+        messages,
+        memories: this.getMemories()
+      })
+    };
+
+    try {
+      const response = await this._requestExtraction(body, apiKey);
+      if (!response.ok) throw new Error(`Groq returned ${response.status}`);
+      const data = await response.json();
+      const content = data && data.choices && data.choices[0] && data.choices[0].message
+        ? data.choices[0].message.content
+        : '';
+      const extraction = MemoryManager.parseExtraction(content);
+      const merged = MemoryManager.mergeMemories(this.getMemories(), extraction, {
+        forgottenHashes: this.app?.settings?.forgottenMemories || []
+      });
+
+      this.app.settings.memories = merged.memories;
+      try {
+        if (typeof window !== 'undefined' && window.grauqueApi && window.grauqueApi.saveSettings) {
+          await window.grauqueApi.saveSettings(this.app.settings);
+        }
+      } catch (error) {
+        console.warn('[Grauque] Memory save skipped:', error && error.message ? error.message : error);
+      }
+
+      this.updateMemoryBadge();
+      if (typeof document !== 'undefined') {
+        const container = document.getElementById('memory-items-container');
+        if (container) this.renderMemoryList(container);
+      }
+
+      return { added: merged.added };
+    } catch (error) {
+      console.warn('[Grauque] Memory extraction skipped:', error && error.message ? error.message : error);
+      return { added: [] };
+    }
+  }
+
+  async _requestExtraction(body, apiKey, attempt = 0) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.options.timeoutMs);
+    let response;
+    try {
+      response = await this.options.fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (response.status === 429 && attempt === 0) {
+      let waitMs = this.options.retryDelayMs;
+      const retryAfter = response.headers && response.headers.get
+        ? Number.parseFloat(response.headers.get('retry-after'))
+        : NaN;
+      if (Number.isFinite(retryAfter) && retryAfter >= 0) waitMs = retryAfter * 1000;
+      waitMs = Math.max(0, Math.min(waitMs, 20000));
+      if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      return this._requestExtraction(body, apiKey, 1);
+    }
+
+    return response;
   }
 
   async setMemoryEnabled(enabled) {

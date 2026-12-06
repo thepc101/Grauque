@@ -68,3 +68,131 @@ assert.strictEqual(messages[1].role, 'user');
 assert(messages[1].content.includes('User: I am a CS major at Berkeley.'));
 assert(messages[1].content.includes('Grauque: Got it.'));
 console.log('memory-manager core: ok');
+
+(async () => {
+  const settings = { enableMemory: true, memories: [], apiKey: 'test-key' };
+  const app = { settings };
+  const requests = [];
+  let memoryPayload = { memories: [{ text: 'Studies CS at Berkeley', category: 'identity' }], replaces: [] };
+  const fetchImpl = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(memoryPayload) } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  global.window.grauqueApi = { saveSettings: async () => true };
+  const manager = new MemoryManager(app, { fetchImpl, retryDelayMs: 0, timeoutMs: 1000 });
+  app.memoryManager = manager;
+
+  const result = await manager.learnFromExchange({
+    messages: [
+      { role: 'user', content: 'I study CS at Berkeley.' },
+      { role: 'assistant', content: 'Nice.' }
+    ],
+    apiKey: settings.apiKey
+  });
+  assert.strictEqual(requests.length, 1);
+  assert.strictEqual(requests[0].model, 'openai/gpt-oss-20b');
+  assert.strictEqual(requests[0].temperature, 0);
+  assert.strictEqual(requests[0].max_tokens, 350);
+  assert.strictEqual(requests[0].response_format.type, 'json_object');
+  assert(requests[0].messages[1].content.includes('I study CS at Berkeley.'));
+  assert.strictEqual(result.added.length, 1);
+  assert.strictEqual(settings.memories[0].text, 'Studies CS at Berkeley');
+
+  // Disabled memory makes no request.
+  requests.length = 0;
+  settings.enableMemory = false;
+  assert.strictEqual(await manager.learnFromExchange({
+    messages: [{ role: 'user', content: 'I study CS.' }], apiKey: settings.apiKey
+  }), null);
+  assert.strictEqual(requests.length, 0);
+  settings.enableMemory = true;
+
+  // Missing key or missing user text makes no request.
+  assert.strictEqual(await manager.learnFromExchange({
+    messages: [{ role: 'user', content: 'I study CS.' }]
+  }), null);
+  assert.strictEqual(await manager.learnFromExchange({
+    messages: [{ role: 'assistant', content: 'Hello.' }], apiKey: settings.apiKey
+  }), null);
+
+  // A 429 retries once and then succeeds.
+  let attempts = 0;
+  const retryManager = new MemoryManager(app, {
+    retryDelayMs: 0,
+    timeoutMs: 1000,
+    fetchImpl: async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Response('rate limited', { status: 429, headers: { 'retry-after': '0' } });
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"memories":[],"replaces":[]}' } }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+  });
+  await retryManager.learnFromExchange({
+    messages: [
+      { role: 'user', content: 'Remember my timezone.' },
+      { role: 'assistant', content: 'Noted.' }
+    ],
+    apiKey: settings.apiKey
+  });
+  assert.strictEqual(attempts, 2);
+
+  // Only one request is in flight at a time.
+  let releaseFirst;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const serialManager = new MemoryManager(app, {
+    retryDelayMs: 0,
+    timeoutMs: 1000,
+    fetchImpl: async () => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      if (inFlight === 1 && !releaseFirst) await new Promise((resolve) => { releaseFirst = resolve; });
+      inFlight -= 1;
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: '{"memories":[],"replaces":[]}' } }]
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+  });
+  const first = serialManager.learnFromExchange({
+    messages: [
+      { role: 'user', content: 'First exchange.' },
+      { role: 'assistant', content: 'First answer.' }
+    ],
+    apiKey: settings.apiKey
+  });
+  const second = serialManager.learnFromExchange({
+    messages: [
+      { role: 'user', content: 'Second exchange.' },
+      { role: 'assistant', content: 'Second answer.' }
+    ],
+    apiKey: settings.apiKey
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.strictEqual(maxInFlight, 1);
+  releaseFirst();
+  await Promise.all([first, second]);
+  assert.strictEqual(maxInFlight, 1);
+
+  // Malformed output is silent and adds nothing.
+  const badManager = new MemoryManager(app, {
+    retryDelayMs: 0,
+    timeoutMs: 1000,
+    fetchImpl: async () => new Response(JSON.stringify({
+      choices: [{ message: { content: 'nonsense' } }]
+    }), { status: 200, headers: { 'content-type': 'application/json' } })
+  });
+  assert.deepStrictEqual(await badManager.learnFromExchange({
+    messages: [
+      { role: 'user', content: 'Something personal.' },
+      { role: 'assistant', content: 'Okay.' }
+    ],
+    apiKey: settings.apiKey
+  }), { added: [] });
+
+  console.log('memory-manager queue: ok');
+})().catch((error) => { console.error(error); process.exit(1); });
