@@ -2542,10 +2542,15 @@ summary:focus-visible {
   white-space: nowrap;
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background: var(--bg-hover);
   border-color: var(--hairline-strong);
   color: var(--text);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .btn-primary {

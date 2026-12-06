@@ -72,14 +72,6 @@
           </svg>
           <span id="memory-badge-count">Memory</span>
         </button>
-        <button class="sidebar-row-btn" id="btn-export-chat" title="Export this conversation as Markdown">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v12"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <path d="M4 19h16"></path>
-          </svg>
-          <span>Export chat</span>
-        </button>
         <button class="sidebar-row-btn" id="btn-open-settings">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
@@ -323,6 +315,14 @@
             </svg>
             <span>Shortcuts</span>
           </button>
+          <button type="button" class="settings-nav-item" data-settings-tab="data">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <path d="M4 19h16"></path>
+            </svg>
+            <span>Data</span>
+          </button>
           <div class="settings-nav-note">Local-first. Your key and chats stay on this Mac.</div>
         </aside>
 
@@ -479,6 +479,34 @@
                 </div>
               </section>
             </div>
+
+            <div class="settings-pane" data-settings-pane="data" hidden>
+              <section class="settings-section">
+                <div class="settings-section-head">Export</div>
+                <div class="form-hint">Downloads are Markdown files saved to your Downloads folder.</div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">Current chat</div>
+                    <div class="form-hint">This conversation and its messages.</div>
+                  </div>
+                  <button class="btn-secondary" id="btn-export-current-chat">Export</button>
+                </div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">All chats</div>
+                    <div class="form-hint">Every conversation in one file.</div>
+                  </div>
+                  <button class="btn-secondary" id="btn-export-all-chats">Export</button>
+                </div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">Memories</div>
+                    <div class="form-hint">What Grauque has learned about you.</div>
+                  </div>
+                  <button class="btn-secondary" id="btn-export-memories">Export</button>
+                </div>
+              </section>
+            </div>
           </div>
 
           <footer class="settings-footer">
@@ -555,6 +583,7 @@
   <script src="js/quiz-manager.js"></script>
   <script src="js/student-studio.js"></script>
   <script src="js/memory-manager.js"></script>
+  <script src="js/data-export.js"></script>
   <script src="js/groq-client.js"></script>
   <script src="js/app.js"></script>
 </body>

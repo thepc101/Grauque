@@ -45,7 +45,9 @@ class GrauqueApp {
     this.btnClearSearch = document.getElementById('btn-clear-search');
     this.chatHistoryList = document.getElementById('chat-history-list');
     this.btnOpenSettings = document.getElementById('btn-open-settings');
-    this.btnExportChat = document.getElementById('btn-export-chat');
+    this.btnExportCurrentChat = document.getElementById('btn-export-current-chat');
+    this.btnExportAllChats = document.getElementById('btn-export-all-chats');
+    this.btnExportMemories = document.getElementById('btn-export-memories');
 
     // Composer
     this.inputBoxCard = document.getElementById('input-box-card');
@@ -687,8 +689,10 @@ class GrauqueApp {
       }
     });
 
-    // Export chat
-    this.btnExportChat?.addEventListener('click', () => this.exportCurrentChat());
+    // Data exports live in Settings; the sidebar stays for navigation.
+    this.btnExportCurrentChat?.addEventListener('click', () => this.exportCurrentChat());
+    this.btnExportAllChats?.addEventListener('click', () => this.exportAllChats());
+    this.btnExportMemories?.addEventListener('click', () => this.exportMemories());
 
     // Settings sections — one pane at a time keeps the page readable.
     this.settingsTabs.forEach(tab => {
@@ -2738,6 +2742,7 @@ class GrauqueApp {
     this.setSettingsTab('general');
     this.refreshAccessibilityStatus();
     this.refreshSkillsList();
+    this.refreshDataExportState();
     this.settingsModal.classList.add('open');
   }
 
@@ -2754,6 +2759,10 @@ class GrauqueApp {
       shortcuts: {
         title: 'Shortcuts',
         subtitle: 'Summon Grauque without leaving what you are doing.'
+      },
+      data: {
+        title: 'Data',
+        subtitle: 'Export your chats and what Grauque remembers.'
       }
     };
     const selected = meta[tab] ? tab : 'general';
@@ -2771,6 +2780,7 @@ class GrauqueApp {
 
     if (this.settingsPaneTitle) this.settingsPaneTitle.textContent = meta[selected].title;
     if (this.settingsPaneSubtitle) this.settingsPaneSubtitle.textContent = meta[selected].subtitle;
+    if (selected === 'data') this.refreshDataExportState();
   }
 
   closeSettings() {
@@ -2901,28 +2911,75 @@ class GrauqueApp {
     }
   }
 
+  refreshDataExportState() {
+    const exporter = window.DataExporter;
+    if (!exporter) return;
+
+    const activeChat = this.conversations.find(c => c.id === this.activeConversationId);
+    const hasChat = Boolean(activeChat && exporter.messageBlocks(activeChat.messages).length > 0);
+    const hasChats = (this.conversations || []).some(chat => exporter.messageBlocks(chat.messages).length > 0);
+    const hasMemories = this.memoryManager ? this.memoryManager.getMemories().length > 0 : false;
+
+    const apply = (button, enabled, reason) => {
+      if (!button) return;
+      button.disabled = !enabled;
+      button.title = enabled ? '' : reason;
+    };
+    apply(this.btnExportCurrentChat, hasChat, 'No messages in this chat');
+    apply(this.btnExportAllChats, hasChats, 'No chats to export');
+    apply(this.btnExportMemories, hasMemories, 'No memories to export');
+  }
+
   exportCurrentChat() {
+    if (!window.DataExporter) return;
     const chat = this.conversations.find(c => c.id === this.activeConversationId);
-    if (!chat || !chat.messages || chat.messages.length === 0) {
-      alert('No messages to export.');
+    if (!chat || window.DataExporter.messageBlocks(chat.messages).length === 0) {
+      this.showToast('No messages to export.');
       return;
     }
 
-    let md = `# ${chat.title || 'Grauque Chat'}\n\n`;
-    md += `*Exported on ${new Date().toLocaleString()}*\n\n---\n\n`;
+    try {
+      const text = window.DataExporter.chatToMarkdown(chat);
+      const filename = window.DataExporter.filenameFor('chat', chat);
+      window.DataExporter.downloadMarkdown(filename, text);
+      this.showToast('Chat exported');
+    } catch (_) {
+      this.showToast('Export failed.');
+    }
+  }
 
-    chat.messages.forEach(msg => {
-      const sender = msg.role === 'user' ? '### User' : '### Grauque';
-      md += `${sender}\n\n${msg.content}\n\n---\n\n`;
-    });
+  exportAllChats() {
+    if (!window.DataExporter) return;
+    const chats = (this.conversations || []).filter(chat => window.DataExporter.messageBlocks(chat.messages).length > 0);
+    if (chats.length === 0) {
+      this.showToast('No chats to export.');
+      return;
+    }
 
-    const blob = new Blob([md], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(chat.title || 'grauque-chat').replace(/[^a-z0-9_-]/gi, '_')}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const text = window.DataExporter.allChatsToMarkdown(chats);
+      window.DataExporter.downloadMarkdown(window.DataExporter.filenameFor('all'), text);
+      this.showToast('All chats exported');
+    } catch (_) {
+      this.showToast('Export failed.');
+    }
+  }
+
+  exportMemories() {
+    if (!window.DataExporter) return;
+    const memories = this.memoryManager ? this.memoryManager.getMemories() : [];
+    if (memories.length === 0) {
+      this.showToast('No memories to export.');
+      return;
+    }
+
+    try {
+      const text = window.DataExporter.memoriesToMarkdown(memories);
+      window.DataExporter.downloadMarkdown(window.DataExporter.filenameFor('memories'), text);
+      this.showToast('Memories exported');
+    } catch (_) {
+      this.showToast('Export failed.');
+    }
   }
 
   escapeHtml(str) {

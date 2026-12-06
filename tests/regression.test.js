@@ -5,14 +5,14 @@ const path = require('path');
 const root = path.resolve(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-// 1. Settings and shell markup: one modal, three panes, no duplicate IDs.
+// 1. Settings and shell markup: one modal, four panes, no duplicate IDs.
 const html = read('src/renderer/index.html');
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 assert.deepStrictEqual(duplicates, [], `duplicate DOM ids: ${duplicates.join(', ')}`);
 assert.strictEqual((html.match(/id="settings-modal"/g) || []).length, 1, 'one settings modal');
-assert.strictEqual((html.match(/data-settings-pane=/g) || []).length, 3, 'three settings panes');
-assert.strictEqual((html.match(/data-settings-tab=/g) || []).length, 3, 'three settings tabs');
+assert.strictEqual((html.match(/data-settings-pane=/g) || []).length, 4, 'four settings panes');
+assert.strictEqual((html.match(/data-settings-tab=/g) || []).length, 4, 'four settings tabs');
 assert(html.includes('id="setting-enable-web-search"'), 'web search toggle exists');
 assert(html.includes('id="confirm-modal"'), 'destructive action confirmation exists');
 assert(!/data-settings-pane="mcp"/i.test(html), 'MCP settings pane removed');
@@ -55,6 +55,14 @@ assert(preloadSrc.includes('checkUpdate') && preloadSrc.includes('installUpdate'
 const indexHtml = read('src/renderer/index.html');
 assert(indexHtml.includes('id="update-btn"'), 'update pill present in the UI');
 assert(indexHtml.includes('id="update-restart-modal"'), 'restart prompt is an in-app modal');
+assert(indexHtml.includes('data-settings-pane="data"'), 'Data settings pane exists');
+assert(indexHtml.includes('id="btn-export-current-chat"'), 'current chat export exists');
+assert(indexHtml.includes('id="btn-export-all-chats"'), 'all chats export exists');
+assert(indexHtml.includes('id="btn-export-memories"'), 'memories export exists');
+assert(!indexHtml.includes('id="btn-export-chat"'), 'sidebar export removed');
+assert(indexHtml.indexOf('js/data-export.js') < indexHtml.indexOf('js/app.js'), 'exporter loads before app');
+assert(app.includes('refreshDataExportState'), 'export buttons refresh their enabled state');
+assert(app.includes('DataExporter.chatToMarkdown') && app.includes('DataExporter.memoriesToMarkdown'), 'settings use the export helpers');
 assert(app.includes('renderUpdatePill'), 'renderer renders updater states');
 assert(indexHtml.includes('js/state-store.js'), 'state store loaded before the app');
 assert(read('src/renderer/js/quiz-manager.js').includes('saveQuizState'), 'quiz progress persists');
