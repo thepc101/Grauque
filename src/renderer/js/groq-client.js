@@ -40,6 +40,62 @@ class GroqClient {
     return lower.includes('qwen') || lower.includes('vision');
   }
 
+  static needsVisionFor(messages) {
+    const list = Array.isArray(messages) ? messages : [];
+    let latestIndex = -1;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].role === 'user') latestIndex = i;
+    }
+    if (latestIndex < 0) return false;
+
+    const latest = list[latestIndex];
+    if (latest.imageUrl) return true;
+
+    const text = typeof latest.content === 'string' ? latest.content : '';
+    const mentionsImage = /\b(image|photo|picture|screenshot|diagram|chart)\b/i.test(text);
+    if (!mentionsImage) return false;
+
+    for (let i = 0; i < latestIndex; i++) {
+      const message = list[i];
+      if (message && message.role === 'user' && message.imageUrl) return true;
+    }
+    return false;
+  }
+
+  static accumulateToolCallDelta(toolCalls, deltas) {
+    const target = Array.isArray(toolCalls) ? toolCalls : [];
+    const list = Array.isArray(deltas) ? deltas : [];
+    for (const delta of list) {
+      const index = Number.isInteger(delta && delta.index) ? delta.index : target.length;
+      while (target.length <= index) {
+        target.push({ id: '', type: 'function', function: { name: '', arguments: '' } });
+      }
+      const slot = target[index];
+      if (delta.id) slot.id = delta.id;
+      if (delta.type) slot.type = delta.type;
+      if (delta.function) {
+        if (delta.function.name) slot.function.name += delta.function.name;
+        if (delta.function.arguments) slot.function.arguments += delta.function.arguments;
+      }
+    }
+    return target;
+  }
+
+  static parseToolCallArguments(toolCall) {
+    const raw = toolCall && toolCall.function ? toolCall.function.arguments : '';
+    if (raw == null || String(raw).trim() === '') return {};
+    let parsed;
+    try {
+      parsed = JSON.parse(String(raw));
+    } catch {
+      throw new Error('The model returned invalid arguments for that tool.');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('The model returned invalid arguments for that tool.');
+    }
+    return parsed;
+  }
+
   documentTerms(query) {
     const words = String(query || '').toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [];
     return [...new Set(words.filter(word => !DOCUMENT_STOPWORDS.has(word)))];
@@ -238,9 +294,9 @@ class GroqClient {
     // Web requests carry a compact context already, so keep less chat history to
     // stay under Groq's per-minute token ceiling.
     const recentMessages = messages.slice(webContext ? -6 : -8).map(message => ({ ...message }));
-    const hasAnyImage = recentMessages.some(m => Boolean(m.imageUrl));
+    const needsVision = GroqClient.needsVisionFor(recentMessages);
     let model = modelOverride || settings.model || 'openai/gpt-oss-120b';
-    if (hasAnyImage && !this.isVisionModel(model)) {
+    if (needsVision && !this.isVisionModel(model)) {
       model = 'qwen/qwen3.8-27b';
     }
 
@@ -409,7 +465,7 @@ class GroqClient {
     return err;
   }
 
-  async streamRound({ apiKey, model, temperature, maxTokens, payloadMessages, onStatus, onChunk, onMetrics, onDone, onError, stats, effort = null, effortFellBack = false }) {
+  async streamRound({ apiKey, model, temperature, maxTokens, payloadMessages, tools = null, onToolCallStart = null, onStatus, onChunk, onMetrics, onDone, onError, stats, effort = null, effortFellBack = false }) {
 
     const controller = new AbortController();
     this.activeController = controller;
@@ -420,6 +476,7 @@ class GroqClient {
     }, REQUEST_TIMEOUT_MS);
 
     let finishReason = null;
+    let toolCallAnnounced = false;
 
     const countTokens = (text) => {
       stats.tokenCount += Math.max(1, Math.round((text || '').length / 4));
@@ -441,6 +498,15 @@ class GroqClient {
     const handleDelta = (choice) => {
       const delta = choice?.delta;
       if (!delta) return;
+
+      if (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0) {
+        stats.toolCalls = GroqClient.accumulateToolCallDelta(stats.toolCalls, delta.tool_calls);
+        countTokens(JSON.stringify(delta.tool_calls));
+        if (!toolCallAnnounced) {
+          toolCallAnnounced = true;
+          if (onToolCallStart) onToolCallStart();
+        }
+      }
 
       if (delta.reasoning) {
         stats.fullReasoning += delta.reasoning;
@@ -486,6 +552,10 @@ class GroqClient {
       // the bigger models, lighter on the fast ones.
       if (effort) {
         payloadBody.reasoning_effort = effort;
+      }
+      if (Array.isArray(tools) && tools.length > 0) {
+        payloadBody.tools = tools;
+        payloadBody.tool_choice = 'auto';
       }
 
       let response = null;
@@ -572,7 +642,7 @@ class GroqClient {
         return this.streamRound({
           apiKey, model, temperature,
           maxTokens: Math.max(maxTokens, 2048),
-          payloadMessages,
+          payloadMessages, tools, onToolCallStart,
           onStatus, onChunk, onMetrics, onDone, onError,
           stats,
           effort: nextEffort,
