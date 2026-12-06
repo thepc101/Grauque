@@ -28,6 +28,7 @@ class GroqClient {
   }
 
   cancelActiveRequest() {
+    this.agentRunCancelled = true;
     if (this.activeController) {
       this.activeController.abort();
       this.activeController = null;
@@ -278,8 +279,9 @@ class GroqClient {
     return systemPrompt;
   }
 
-  async streamChat({ messages, model: modelOverride, skillContent, webContext, webSearchFailed, audioMode, onStatus, onChunk, onMetrics, onDone, onError }) {
+  async streamChat({ messages, model: modelOverride, skillContent, webContext, webSearchFailed, audioMode, agent = null, onStatus, onChunk, onMetrics, onDone, onError }) {
     this.cancelActiveRequest();
+    this.agentRunCancelled = false;
 
     const settings = this.getSettings();
     const apiKey = (settings.apiKey || '').trim();
@@ -392,6 +394,26 @@ class GroqClient {
     // the rare case where even brief reasoning eats a small budget.
     const reasoningEffort = { 'openai/gpt-oss-120b': 'low', 'openai/gpt-oss-20b': 'low' };
     const effort = reasoningEffort[model] || null;
+    const agentActive = Boolean(agent && Array.isArray(agent.tools) && agent.tools.length > 0);
+
+    if (agentActive) {
+      await this.runAgent({
+        apiKey,
+        model,
+        temperature,
+        maxTokens: Math.max(maxTokens, 4096),
+        payloadMessages,
+        agent,
+        onStatus,
+        onChunk,
+        onMetrics,
+        onDone,
+        onError,
+        stats,
+        effort
+      });
+      return;
+    }
 
     await this.streamRound({
       apiKey,
@@ -408,6 +430,219 @@ class GroqClient {
       effort,
       effortFellBack: false
     });
+  }
+
+  async runAgent({
+    apiKey, model, temperature, maxTokens, payloadMessages, agent,
+    onStatus, onChunk, onMetrics, onDone, onError, stats, effort
+  }) {
+    const tools = Array.isArray(agent.tools) ? agent.tools : [];
+    const executeTool = agent.executeTool;
+    const onToolCallStart = agent.onToolCallStart;
+    const maxRounds = Number.isInteger(agent.maxRounds) && agent.maxRounds > 0 ? agent.maxRounds : 4;
+    const maxCalls = Number.isInteger(agent.maxCalls) && agent.maxCalls > 0 ? agent.maxCalls : 10;
+    const maxRunMs = Number.isFinite(agent.maxRunMs) && agent.maxRunMs > 0 ? agent.maxRunMs : 300000;
+
+    const runStart = performance.now();
+    let toolWaitMs = 0;
+    let totalTokens = stats.tokenCount || 0;
+    let allReasoning = '';
+    let rounds = 0;
+    let calls = 0;
+    let finalText = '';
+    let lastMetrics = null;
+    let stopped = false;
+
+    const activeMs = () => (performance.now() - runStart) - toolWaitMs;
+
+    const finish = (text, { isStopped = false, fallback = '' } = {}) => {
+      const answer = String(text || '').trim() || fallback;
+      const metrics = {
+        ...(lastMetrics || {}),
+        tokenCount: totalTokens,
+        model,
+        toolCalls: calls,
+        rounds,
+        stopped: Boolean(isStopped)
+      };
+      if (onDone) onDone(answer, allReasoning, metrics);
+    };
+
+    const runRound = ({ roundTools }) => new Promise((resolve, reject) => {
+      const roundStats = {
+        startTime: runStart,
+        tokenCount: totalTokens,
+        fullText: '',
+        fullReasoning: '',
+        finalMetrics: null
+      };
+      this.streamRound({
+        apiKey,
+        model,
+        temperature,
+        maxTokens,
+        payloadMessages,
+        tools: roundTools,
+        onToolCallStart,
+        onStatus,
+        onChunk,
+        onMetrics,
+        stats: roundStats,
+        effort,
+        onDone: (text, reasoning, metrics) => resolve({ text, reasoning, metrics, roundStats }),
+        onError: (error) => reject(error)
+      });
+    });
+
+    while (true) {
+      if (this.agentRunCancelled) {
+        stopped = true;
+        break;
+      }
+      if (rounds >= maxRounds || activeMs() > maxRunMs) break;
+
+      rounds += 1;
+
+      let result;
+      try {
+        result = await runRound({ roundTools: tools });
+      } catch (error) {
+        if (onError) onError(error);
+        return;
+      }
+
+      totalTokens = result.roundStats.tokenCount;
+      allReasoning += result.reasoning || '';
+      lastMetrics = result.metrics || lastMetrics;
+      finalText = result.text || '';
+
+      if (result.metrics && result.metrics.stopped) {
+        stopped = true;
+        break;
+      }
+      if (this.agentRunCancelled) {
+        stopped = true;
+        break;
+      }
+
+      const roundCalls = Array.isArray(result.roundStats.toolCalls) ? result.roundStats.toolCalls : [];
+      if (roundCalls.length === 0) {
+        finish(finalText);
+        return;
+      }
+
+      const assistantMessage = {
+        role: 'assistant',
+        content: result.roundStats.fullText || null,
+        tool_calls: roundCalls.map((call, index) => ({
+          id: call.id || `call_${rounds}_${index}`,
+          type: call.type || 'function',
+          function: {
+            name: (call.function && call.function.name) || '',
+            arguments: (call.function && call.function.arguments) || '{}'
+          }
+        }))
+      };
+      payloadMessages.push(assistantMessage);
+
+      let answeredCalls = 0;
+      let budgetHit = roundCalls.length + calls > maxCalls;
+
+      for (let index = 0; index < assistantMessage.tool_calls.length; index++) {
+        if (this.agentRunCancelled) {
+          stopped = true;
+          break;
+        }
+        if (calls >= maxCalls) {
+          budgetHit = true;
+          break;
+        }
+
+        const call = assistantMessage.tool_calls[index];
+        calls += 1;
+
+        const executeStart = performance.now();
+        let toolResult = '';
+        try {
+          let args = null;
+          try {
+            args = GroqClient.parseToolCallArguments(call);
+          } catch (error) {
+            toolResult = `Error: ${error.message}`;
+          }
+          if (args) {
+            if (typeof executeTool !== 'function') {
+              throw new Error('No tool executor is available.');
+            }
+            toolResult = await executeTool(call.function.name, args);
+          }
+        } catch (error) {
+          toolResult = `Error: ${error && error.message ? error.message : String(error)}`;
+        } finally {
+          toolWaitMs += performance.now() - executeStart;
+        }
+
+        if (this.agentRunCancelled) {
+          stopped = true;
+          break;
+        }
+
+        payloadMessages.push({
+          role: 'tool',
+          tool_call_id: call.id,
+          content: String(toolResult == null ? '' : toolResult).slice(0, 12000)
+        });
+        answeredCalls += 1;
+      }
+
+      if (stopped) break;
+
+      // Every tool_call in the assistant message must have a result before the
+      // next request. Mark anything the budget skipped.
+      for (let index = answeredCalls; index < assistantMessage.tool_calls.length; index++) {
+        payloadMessages.push({
+          role: 'tool',
+          tool_call_id: assistantMessage.tool_calls[index].id,
+          content: 'Tool skipped: the tool budget was reached.'
+        });
+      }
+
+      if (budgetHit || calls >= maxCalls) break;
+      if (activeMs() > maxRunMs) break;
+    }
+
+    if (stopped) {
+      finish(finalText, { isStopped: true });
+      return;
+    }
+
+    const steps = calls;
+    const fallback = steps > 0
+      ? `I stopped after ${steps} step${steps === 1 ? '' : 's'}. Check the activity for what I found.`
+      : 'I stopped before finding anything. Try again.';
+
+    const budgetNote = 'Tool budget reached. Summarize what you found without calling more tools.';
+    if (payloadMessages[0] && payloadMessages[0].role === 'system') {
+      payloadMessages[0] = {
+        ...payloadMessages[0],
+        content: `${payloadMessages[0].content}\n\n${budgetNote}`
+      };
+    } else {
+      payloadMessages.unshift({ role: 'system', content: budgetNote });
+    }
+
+    let summary;
+    try {
+      summary = await runRound({ roundTools: null });
+    } catch (error) {
+      if (onError) onError(error);
+      return;
+    }
+
+    totalTokens = summary.roundStats.tokenCount;
+    allReasoning += summary.reasoning || '';
+    lastMetrics = summary.metrics || lastMetrics;
+    finish(summary.text, { fallback });
   }
 
   sleep(ms, signal) {
