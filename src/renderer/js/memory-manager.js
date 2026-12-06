@@ -1,6 +1,6 @@
-const MEMORY_MAX_ITEMS = 50;
-const MEMORY_MAX_TEXT = 200;
-const MEMORY_CATEGORIES = new Set(['identity', 'preference', 'goal', 'context', 'general']);
+const MEMORY_STORE_MAX_ITEMS = 50;
+const MEMORY_STORE_MAX_TEXT = 200;
+const MEMORY_STORE_CATEGORIES = new Set(['identity', 'preference', 'goal', 'context', 'general']);
 
 class MemoryManager {
   constructor(app, options = {}) {
@@ -17,7 +17,7 @@ class MemoryManager {
 
   static normalizeMemoryText(text) {
     if (typeof text !== 'string') return '';
-    return text.replace(/\s+/g, ' ').trim().slice(0, MEMORY_MAX_TEXT).trim();
+    return text.replace(/\s+/g, ' ').trim().slice(0, MEMORY_STORE_MAX_TEXT).trim();
   }
 
   static hashMemory(text) {
@@ -64,7 +64,7 @@ class MemoryManager {
         : (item && typeof item.text === 'string' ? item.text : '');
       const text = MemoryManager.normalizeMemoryText(rawText);
       if (!text) continue;
-      const category = item && typeof item === 'object' && MEMORY_CATEGORIES.has(item.category)
+      const category = item && typeof item === 'object' && MEMORY_STORE_CATEGORIES.has(item.category)
         ? item.category
         : 'context';
       memories.push({ text, category });
@@ -77,7 +77,7 @@ class MemoryManager {
     return { memories, replaces };
   }
 
-  static mergeMemories(existing, extraction, { forgottenHashes = [], now = Date.now(), max = MEMORY_MAX_ITEMS } = {}) {
+  static mergeMemories(existing, extraction, { forgottenHashes = [], now = Date.now(), max = MEMORY_STORE_MAX_ITEMS } = {}) {
     const forgotten = new Set(Array.isArray(forgottenHashes) ? forgottenHashes : []);
     const replaceKeys = new Set();
     for (const item of (extraction && Array.isArray(extraction.replaces) ? extraction.replaces : [])) {
@@ -104,7 +104,7 @@ class MemoryManager {
       const key = text.toLowerCase();
       if (forgotten.has(MemoryManager.hashMemory(text)) || seen.has(key)) continue;
       seen.add(key);
-      const category = item && MEMORY_CATEGORIES.has(item.category) ? item.category : 'context';
+      const category = item && MEMORY_STORE_CATEGORIES.has(item.category) ? item.category : 'context';
       added.push({
         id: `mem_${now}_${added.length}_${Math.random().toString(36).slice(2, 6)}`,
         text,
@@ -346,13 +346,13 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
     const newMem = {
       id: 'mem_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       text: cleanText,
-      category: MEMORY_CATEGORIES.has(category) ? category : 'general',
+      category: MEMORY_STORE_CATEGORIES.has(category) ? category : 'general',
       createdAt: Date.now()
     };
 
     memories.unshift(newMem);
     // A runaway memory list would make every request enormous.
-    this.app.settings.memories = memories.slice(0, MEMORY_MAX_ITEMS);
+    this.app.settings.memories = memories.slice(0, MEMORY_STORE_MAX_ITEMS);
 
     await this.saveMemorySettings();
     this.refreshMemoryViews();
@@ -564,7 +564,7 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
     };
 
     memories.forEach(mem => {
-      const category = MEMORY_CATEGORIES.has(mem.category) ? mem.category : 'general';
+      const category = MEMORY_STORE_CATEGORIES.has(mem.category) ? mem.category : 'general';
       const item = document.createElement('div');
       item.className = 'memory-item-row';
       item.innerHTML = `

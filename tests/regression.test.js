@@ -50,6 +50,18 @@ assert(mainProc.includes('initUpdater(mainWindow)'), 'updater service starts wit
 assert(mainProc.includes('forgottenMemories'), 'forgotten memory list has a default');
 assert(read('src/renderer/js/memory-manager.js').includes('forgottenMemories'), 'deletions leave tombstones');
 assert(read('src/renderer/js/memory-manager.js').includes('hashMemory'), 'tombstones are hashed');
+
+// Classic scripts share one global scope; duplicate top-level constants blank the app.
+const vm = require('vm');
+const sharedWindow = { window: {}, document: { getElementById: () => null }, console };
+sharedWindow.globalThis = sharedWindow;
+vm.createContext(sharedWindow);
+vm.runInContext(read('src/renderer/js/memory-manager.js'), sharedWindow, { filename: 'memory-manager.js' });
+vm.runInContext(read('src/renderer/js/data-export.js'), sharedWindow, { filename: 'data-export.js' });
+vm.runInContext(read('src/renderer/js/groq-client.js'), sharedWindow, { filename: 'groq-client.js' });
+assert.strictEqual(typeof sharedWindow.window.MemoryManager, 'function', 'memory manager loads');
+assert.strictEqual(typeof sharedWindow.window.DataExporter, 'function', 'data exporter loads');
+assert.strictEqual(typeof sharedWindow.window.GroqClient, 'function', 'Groq client loads beside them');
 const preloadSrc = read('src/main/preload.js');
 assert(preloadSrc.includes('checkUpdate') && preloadSrc.includes('installUpdate') && preloadSrc.includes('onUpdateState'), 'updater bridges exposed');
 const indexHtml = read('src/renderer/index.html');
