@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
 const { createPatch } = require('diff');
 
@@ -212,6 +213,66 @@ function readFile(root, relativePath) {
   };
 }
 
+function isPrivateIp(address) {
+  if (!address) return false;
+  let value = String(address).trim().replace(/^\[|\]$/g, '').toLowerCase();
+  const zone = value.indexOf('%');
+  if (zone !== -1) value = value.slice(0, zone);
+
+  const version = net.isIP(value);
+  if (version === 4) {
+    const parts = value.split('.').map(Number);
+    const [a, b, c] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 192 && b === 0 && c === 0) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+
+  if (version === 6) {
+    if (value === '::' || value === '::1') return true;
+    const mapped = value.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPrivateIp(mapped[1]);
+    const mappedHex = value.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mappedHex) {
+      const high = parseInt(mappedHex[1], 16);
+      const low = parseInt(mappedHex[2], 16);
+      return isPrivateIp(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
+    }
+    const first = parseInt(value.split(':')[0] || '0', 16);
+    if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7
+    if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10
+    if ((first & 0xffc0) === 0xfec0) return true; // fec0::/10
+    if ((first & 0xff00) === 0xff00) return true; // ff00::/8
+    return false;
+  }
+
+  return false;
+}
+
+function isSafeHttpUrl(value) {
+  let parsed;
+  try {
+    parsed = new URL(String(value));
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+
+  const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host) return false;
+  if (host === 'localhost' || host.endsWith('.localhost')) return false;
+  if (host === 'local' || host.endsWith('.local')) return false;
+  if (net.isIP(host) && isPrivateIp(host)) return false;
+  return true;
+}
+
 function sha256(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 }
@@ -403,6 +464,8 @@ module.exports = {
   applyPlan,
   discardPlan,
   __resetPlansForTests,
+  isPrivateIp,
+  isSafeHttpUrl,
   MAX_READ_BYTES,
   MAX_READ_CHARS,
   MAX_LIST_ENTRIES,

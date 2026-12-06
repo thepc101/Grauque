@@ -225,7 +225,7 @@ const ENGINES = [
 
 /* ---------- page text ---------- */
 
-function cleanHtmlToText(html) {
+function cleanHtmlToText(html, limit = PAGE_CHAR_LIMIT) {
   const cleaned = String(html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -235,7 +235,7 @@ function cleanHtmlToText(html) {
     .replace(/<footer[\s\S]*?<\/footer>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ');
   const text = cleaned.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  return decodeEntities(text).slice(0, PAGE_CHAR_LIMIT);
+  return decodeEntities(text).slice(0, limit);
 }
 
 async function fetchPageText(url) {
@@ -299,6 +299,7 @@ async function searchWeb(query, { limit = 6, fetchPages = 2 } = {}) {
 module.exports = {
   searchWeb,
   fetchPage: fetchPageText,
+  cleanHtmlToText,
   sanitizeSearchQuery,
   scoreResultsRelevance
 };
