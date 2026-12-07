@@ -62,7 +62,15 @@
         <button class="sidebar-search-clear" id="btn-clear-search" title="Clear search" style="display:none;">&times;</button>
       </div>
 
-      <div class="sidebar-history" id="chat-history-list"></div>
+      <div class="sidebar-tabs" id="sidebar-tabs" role="tablist" aria-label="Sidebar views">
+        <button type="button" class="sidebar-tab active" data-sidebar-tab="chats" role="tab" aria-selected="true">Chats</button>
+        <button type="button" class="sidebar-tab" data-sidebar-tab="projects" role="tab" aria-selected="false">Projects</button>
+      </div>
+
+      <div class="sidebar-history">
+        <div id="chat-history-list"></div>
+        <div id="sidebar-projects-list" hidden></div>
+      </div>
 
       <div class="sidebar-footer">
         <button class="sidebar-row-btn" id="btn-open-memory" title="What Grauque remembers about you">

@@ -44,6 +44,8 @@ class GrauqueApp {
     this.sidebarSearchInput = document.getElementById('sidebar-search-input');
     this.btnClearSearch = document.getElementById('btn-clear-search');
     this.chatHistoryList = document.getElementById('chat-history-list');
+    this.projectsList = document.getElementById('sidebar-projects-list');
+    this.sidebarTabs = Array.from(document.querySelectorAll('[data-sidebar-tab]'));
     this.btnOpenSettings = document.getElementById('btn-open-settings');
     this.btnExportCurrentChat = document.getElementById('btn-export-current-chat');
     this.btnExportAllChats = document.getElementById('btn-export-all-chats');
@@ -255,6 +257,7 @@ class GrauqueApp {
     this.refreshAccessibilityStatus();
     this.renderAgentControls();
     this.refreshAgentBrowsers();
+    this.renderProjectsList();
     this.initUpdateUi();
 
     // Quitting with a write pending must decline it, not strand it.
@@ -489,6 +492,24 @@ class GrauqueApp {
     // New chat
     this.btnNewChat?.addEventListener('click', () => {
       this.createNewConversation();
+    });
+
+    // Sidebar views: Chats and Projects.
+    this.sidebarTabs.forEach((tab) => {
+      tab.addEventListener('click', () => this.setSidebarTab(tab.getAttribute('data-sidebar-tab')));
+    });
+    this.projectsList?.addEventListener('click', (e) => {
+      const row = e.target.closest('.project-row');
+      if (row && !e.target.closest('.project-delete-btn')) {
+        this.activateProject(row.getAttribute('data-project-id'));
+        return;
+      }
+      const del = e.target.closest('.project-delete-btn');
+      if (del) {
+        this.deleteProject(del.getAttribute('data-project-id'));
+        return;
+      }
+      if (e.target.closest('.project-new-btn')) this.createProject();
     });
 
     // Conversation search
@@ -1261,6 +1282,8 @@ class GrauqueApp {
       id: 'chat_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
       title: 'New Conversation',
       messages: [],
+      // Chats made inside a project belong to it.
+      projectId: this.settings?.activeProjectId || null,
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
@@ -1341,11 +1364,140 @@ class GrauqueApp {
     }
   }
 
+  // --- Projects: coding work has a home -------------------------------------
+
+  activeProject() {
+    const id = this.settings?.activeProjectId || '';
+    if (!id) return null;
+    return (this.settings.projects || []).find(p => p.id === id) || null;
+  }
+
+  setSidebarTab(tab) {
+    const selected = tab === 'projects' ? 'projects' : 'chats';
+    this.sidebarTabs.forEach((button) => {
+      const active = button.getAttribute('data-sidebar-tab') === selected;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    if (this.chatHistoryList) this.chatHistoryList.hidden = selected === 'projects';
+    if (this.projectsList) this.projectsList.hidden = selected !== 'projects';
+    if (selected === 'projects') this.renderProjectsList();
+  }
+
+  renderProjectsList() {
+    if (!this.projectsList) return;
+    const projects = this.settings?.projects || [];
+    const activeId = this.settings?.activeProjectId || '';
+    this.projectsList.replaceChildren();
+
+    const newRow = document.createElement('button');
+    newRow.type = 'button';
+    newRow.className = 'project-new-btn';
+    newRow.innerHTML = `
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      <span>New project</span>
+    `;
+    this.projectsList.appendChild(newRow);
+
+    if (projects.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'history-empty';
+      empty.textContent = 'A project is a folder the agent works in, with its own chats.';
+      this.projectsList.appendChild(empty);
+      return;
+    }
+
+    for (const project of projects) {
+      const chats = this.conversations.filter(chat => chat.projectId === project.id).length;
+      const row = document.createElement('div');
+      row.className = 'project-row' + (project.id === activeId ? ' active' : '');
+      row.setAttribute('data-project-id', project.id);
+      row.innerHTML = `
+        <svg class="project-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span class="project-text">
+          <span class="project-name">${this.escapeHtml(project.name || 'Project')}</span>
+          <span class="project-path">${this.escapeHtml(project.path || '')}</span>
+          <span class="project-count">${chats} chat${chats === 1 ? '' : 's'}</span>
+        </span>
+        <button class="project-delete-btn" data-project-id="${this.escapeHtml(project.id)}" title="Remove project">&times;</button>
+      `;
+      this.projectsList.appendChild(row);
+    }
+  }
+
+  async createProject() {
+    if (!window.grauqueApi?.agentPickWorkspace) return;
+    const result = await window.grauqueApi.agentPickWorkspace();
+    const picked = result && result.ok ? result.value : null;
+    if (!picked) return;
+    if (!Array.isArray(this.settings.projects)) this.settings.projects = [];
+    const project = {
+      id: 'proj_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
+      name: (picked.split('/').pop() || 'Project'),
+      path: picked,
+      createdAt: Date.now()
+    };
+    this.settings.projects.push(project);
+    await this.activateProject(project.id, { saveList: true });
+    this.renderProjectsList();
+  }
+
+  async activateProject(projectId, { saveList = false } = {}) {
+    const project = (this.settings.projects || []).find(p => p.id === projectId);
+    if (!project) return;
+    this.settings.agentWorkspace = project.path;
+    this.settings.activeProjectId = project.id;
+    if (saveList && window.grauqueApi) {
+      await window.grauqueApi.saveSettings(this.settings);
+    } else if (window.grauqueApi) {
+      window.grauqueApi.saveSettings(this.settings);
+    }
+    this.renderAgentControls();
+    this.setSidebarTab('chats');
+    this.renderHistoryList();
+  }
+
+  async exitProject() {
+    this.settings.activeProjectId = '';
+    this.settings.agentWorkspace = '';
+    if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
+    this.renderAgentControls();
+    this.renderHistoryList();
+  }
+
+  deleteProject(projectId) {
+    const project = (this.settings.projects || []).find(p => p.id === projectId);
+    if (!project) return;
+    this.confirmAction({
+      title: 'Remove project?',
+      message: `“${project.name}” leaves the sidebar. The folder and its files stay on disk.`,
+      confirmLabel: 'Remove',
+      onConfirm: async () => {
+        this.settings.projects = this.settings.projects.filter(p => p.id !== projectId);
+        if (this.settings.activeProjectId === projectId) {
+          this.settings.activeProjectId = '';
+          this.settings.agentWorkspace = '';
+        }
+        if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
+        this.renderAgentControls();
+        this.renderProjectsList();
+        this.renderHistoryList();
+      }
+    });
+  }
+
   renderHistoryList() {
     if (!this.chatHistoryList) return;
     this.closeHistoryMenu();
 
+    const project = this.activeProject();
     let filtered = this.conversations;
+    if (project) {
+      // Inside a project: only its chats, plus a way back to everything.
+      filtered = this.conversations.filter(chat => chat.projectId === project.id);
+    }
     if (this.searchFilterQuery && this.searchFilterQuery.trim()) {
       const q = this.searchFilterQuery.trim().toLowerCase();
       filtered = this.conversations.filter(chat => {
@@ -1364,10 +1516,22 @@ class GrauqueApp {
 
     this.chatHistoryList.replaceChildren();
 
+    if (project) {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'project-back-row';
+      back.innerHTML = `
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        <span>All chats</span>
+      `;
+      back.addEventListener('click', () => this.exitProject());
+      this.chatHistoryList.appendChild(back);
+    }
+
     if (sorted.length === 0) {
       const emptyEl = document.createElement('div');
       emptyEl.className = 'history-empty';
-      emptyEl.textContent = this.searchFilterQuery ? 'No matching chats' : 'No chats yet';
+      emptyEl.textContent = this.searchFilterQuery ? 'No matching chats' : (project ? 'No chats in this project yet' : 'No chats yet');
       this.chatHistoryList.appendChild(emptyEl);
       return;
     }

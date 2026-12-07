@@ -237,4 +237,11 @@ assert(app.includes("getElementById('approval-dock')"), 'approvals render into t
 assert(app.includes('approval-diff-details'), 'diffs are collapsed until asked for');
 assert(!/approval-\$\{/.test(app.split('showApprovalCard')[1] || ''), 'no approval card inside message rows');
 
+// v3: projects give coding work a home on the sidebar.
+assert(html.includes('data-sidebar-tab="chats"') && html.includes('data-sidebar-tab="projects"'), 'sidebar has Chats and Projects tabs');
+assert(html.includes('id="sidebar-projects-list"'), 'projects list exists');
+assert(app.includes('createProject') && app.includes('renderProjectsList'), 'projects are managed');
+assert(app.includes('activateProject') && app.includes('exitProject'), 'project switching is wired');
+assert(mainProc.includes('projects: []') && mainProc.includes('activeProjectId'), 'projects persist in settings');
+
 console.log('PASS release regression checks');

@@ -35,6 +35,8 @@ const defaultSettings = {
   agentBrowser: 'default',
   memories: [],
   forgottenMemories: [],
+  projects: [],
+  activeProjectId: '',
   theme: 'dark'
 };
 
