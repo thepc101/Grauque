@@ -189,7 +189,6 @@ class GrauqueApp {
     this.btnCanvasOpenBrowser = document.getElementById('btn-canvas-open-browser');
     this.btnCanvasReveal = document.getElementById('btn-canvas-reveal');
     this.btnCloseCanvas = document.getElementById('btn-close-canvas');
-    this.canvasRestoreTab = document.getElementById('canvas-restore-tab');
     this.canvasFiles = [];
     this.canvasActivePath = null;
     this.canvasPreviewOn = false;
@@ -728,7 +727,6 @@ class GrauqueApp {
 
     // Canvas — created files live beside the chat until closed.
     this.btnCloseCanvas?.addEventListener('click', () => this.closeCanvas());
-    this.canvasRestoreTab?.addEventListener('click', () => this.reopenCanvas());
     this.btnCanvasPreview?.addEventListener('click', () => this.toggleCanvasPreview());
     this.btnCanvasOpenBrowser?.addEventListener('click', () => {
       if (this.canvasActivePath && window.grauqueApi?.agentOpenFile) {
@@ -2564,7 +2562,6 @@ class GrauqueApp {
               Date.now() - runStartedAt
             ) || `Worked · ${assistantMsg.activity.length} steps`;
             this.renderAgentActivity(assistantMsg, assistantIndex);
-            this.updateCanvasRestoreTab();
           }
           this.scrollToBottom();
         };
@@ -2909,7 +2906,6 @@ class GrauqueApp {
     if (!Array.isArray(msg.agentFiles)) msg.agentFiles = [];
     if (!msg.agentFiles.includes(filePath)) msg.agentFiles.push(filePath);
     if (!this.canvasFiles.includes(filePath)) this.canvasFiles.push(filePath);
-    this.updateCanvasRestoreTab();
   }
 
   renderAgentActivity(msg, idx, live = false) {
@@ -3019,7 +3015,6 @@ class GrauqueApp {
     this.renderCanvasContent(filePath, content);
     this.canvasPanel?.classList.add('open');
     this.canvasPanel?.setAttribute('aria-hidden', 'false');
-    if (this.canvasRestoreTab) this.canvasRestoreTab.hidden = true;
   }
 
   renderCanvasContent(filePath, content) {
@@ -3065,19 +3060,6 @@ class GrauqueApp {
     this.canvasPanel?.classList.remove('open');
     this.canvasPanel?.setAttribute('aria-hidden', 'true');
     this.canvasBody?.replaceChildren();
-    this.updateCanvasRestoreTab();
-  }
-
-  reopenCanvas() {
-    if (this.canvasActivePath) {
-      this.openCanvasFile(this.canvasActivePath);
-    }
-  }
-
-  updateCanvasRestoreTab() {
-    if (!this.canvasRestoreTab) return;
-    const closed = !this.canvasPanel?.classList.contains('open');
-    this.canvasRestoreTab.hidden = !(closed && this.canvasFiles.length > 0);
   }
 
   // --- Local web search, only when asked ----------------------------------
@@ -3146,8 +3128,10 @@ class GrauqueApp {
 
   matchingSlashCommands() {
     const value = this.chatInput?.value || '';
-    if (!value.startsWith('/')) return [];
-    const term = value.slice(1).split(/\s/)[0].toLowerCase();
+    // The menu appears only while typing a bare command. Once arguments
+    // follow (a space) it stays out of the way — no phantom popups.
+    if (!/^\/[a-z]*$/i.test(value)) return [];
+    const term = value.slice(1).toLowerCase();
     return this.slashCommands.filter((item) => item.cmd.startsWith(term));
   }
 

@@ -205,7 +205,7 @@ assert(html.includes('id="canvas-panel"'), 'created-file canvas panel exists');
 assert(app.includes('openCanvasFile'), 'agent writes open the canvas');
 assert(app.includes('registerAgentFile'), 'created files are tracked on the message');
 assert(css.includes('.canvas-preview-toggle'), 'canvas has a code/preview toggle');
-assert(html.includes('id="canvas-restore-tab"'), 'canvas can be reopened after closing');
+assert(!html.includes('id="canvas-restore-tab"'), 'no files grip floating on the edge');
 
 // Slash commands — basic, opencode-style (user request).
 assert(html.includes('id="slash-menu"'), 'slash command menu exists');

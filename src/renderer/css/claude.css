@@ -1032,7 +1032,6 @@ summary:focus-visible {
   padding: 6px 12px;
   font-size: 11px;
   color: var(--text-3);
-  background: rgba(255, 255, 255, 0.03);
 }
 
 .code-lang-label {
@@ -1604,33 +1603,6 @@ summary:focus-visible {
   border: none;
   border-radius: var(--radius-sm);
   background: #ffffff;
-}
-
-.canvas-restore-tab {
-  position: fixed;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-  z-index: 87;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  background: #1c1c1e;
-  border: 1px solid var(--hairline-strong);
-  border-right: none;
-  border-radius: 12px 0 0 12px;
-  color: var(--text-2);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
-}
-
-.canvas-restore-tab:hover {
-  background: #232325;
-  color: var(--text);
 }
 
 /* -------- Slash commands — compact Apple dropdown, never covers the screen -------- */
