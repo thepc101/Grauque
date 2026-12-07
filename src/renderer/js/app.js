@@ -2524,7 +2524,10 @@ class GrauqueApp {
     };
     const runStartedAt = this.activeRun.startedAt;
     const runEl = (suffix) => {
-      if (!this.activeRun || this.activeRun.chatId !== chat.id) return null;
+      // Bind to the visible chat, not the live run: finalize() clears activeRun
+      // before it attaches audio/quiz widgets, so a run-based guard would drop
+      // them until the chat is re-rendered. Off-screen chats still get null.
+      if (this.activeConversationId !== chat.id) return null;
       return document.getElementById(`${suffix}-${assistantIndex}`);
     };
     const bodyEl = () => runEl('body');

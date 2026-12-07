@@ -32,6 +32,12 @@ assert(
   'scheduled renders are cancelled on finish and failure'
 );
 assert(app.includes('const cancelScheduledRender = () => {'), 'render cancellation helper exists');
+const runElStart = app.indexOf('const runEl = (suffix) => {');
+assert(runElStart !== -1, 'live run DOM lookup exists');
+assert(
+  app.slice(runElStart, runElStart + 420).includes('this.activeConversationId !== chat.id'),
+  'finished widgets bind to the visible chat, not the cleared live run'
+);
 assert(app.includes('this.settings.webSearchEnabled !== false'), 'web search setting gates search');
 assert(app.includes('requestedCount'), 'quiz setup honors a requested question count');
 assert(!/confirm\(`Delete/.test(app), 'chat deletion uses the in-app confirmation');
