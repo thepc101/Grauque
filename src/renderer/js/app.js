@@ -70,6 +70,14 @@ class GrauqueApp {
     this.welcomeWord = document.getElementById('welcome-word');
     this.welcomeWordPop = document.getElementById('welcome-word-pop');
 
+    // Code panel — long answers open beside the chat, like ChatGPT
+    this.codePanel = document.getElementById('code-panel');
+    this.codePanelLang = document.getElementById('code-panel-lang');
+    this.codePanelBody = document.getElementById('code-panel-body');
+    this.btnCloseCodePanel = document.getElementById('btn-close-code-panel');
+    this.btnCodePanelCopy = document.getElementById('btn-code-panel-copy');
+    this.btnCodePanelDownload = document.getElementById('btn-code-panel-download');
+
     // Quiz setup popup + side panel
     this.quizSetupModal = document.getElementById('quiz-setup-modal');
     this.quizTopicInput = document.getElementById('quiz-topic-input');
@@ -573,6 +581,12 @@ class GrauqueApp {
       if (!result?.success) this.showToast('Could not open this PDF — it may have moved.');
     };
     this.messagesContainer?.addEventListener('click', (e) => {
+      // Long code reads better beside the chat; Expand opens the side panel.
+      const expandBtn = e.target.closest('.code-expand-btn');
+      if (expandBtn) {
+        this.openCodePanel(expandBtn.closest('.code-block-container'));
+        return;
+      }
       const card = e.target.closest('.msg-attached-pdf[data-pdf-path]');
       if (card) openPdfChip(card);
     });
@@ -624,6 +638,14 @@ class GrauqueApp {
       if (window.grauqueApi) {
         window.grauqueApi.saveSettings(this.settings);
       }
+    });
+
+    // Code panel — one panel at a time, closed by button, backdrop, or Escape.
+    this.btnCloseCodePanel?.addEventListener('click', () => this.closeCodePanel());
+    this.btnCodePanelCopy?.addEventListener('click', () => this.copyCodePanel());
+    this.btnCodePanelDownload?.addEventListener('click', () => this.downloadCodePanel());
+    this.codePanel?.addEventListener('click', (e) => {
+      if (e.target === this.codePanel) this.closeCodePanel();
     });
 
     // Close floating menus when clicking elsewhere
@@ -777,6 +799,8 @@ class GrauqueApp {
           this.closeQuizSetup();
         } else if (this.confirmModal?.classList.contains('open')) {
           this.closeConfirm();
+        } else if (this.codePanel?.classList.contains('open')) {
+          this.closeCodePanel();
         }
       }
     });
@@ -2357,6 +2381,73 @@ class GrauqueApp {
     } catch (_) {
       return null;
     }
+  }
+
+  // --- Code panel — long code reads better beside the chat ------------------
+
+  codePanelExtensionFor(lang) {
+    const map = {
+      javascript: 'js', js: 'js', jsx: 'jsx', typescript: 'ts', ts: 'ts',
+      tsx: 'tsx', python: 'py', py: 'py', html: 'html', css: 'css',
+      json: 'json', markdown: 'md', md: 'md', bash: 'sh', shell: 'sh',
+      sh: 'sh', zsh: 'sh', ruby: 'rb', go: 'go', rust: 'rs', rs: 'rs',
+      java: 'java', kotlin: 'kt', swift: 'swift', c: 'c', cpp: 'cpp',
+      'c++': 'cpp', 'c#': 'cs', csharp: 'cs', php: 'php', sql: 'sql',
+      yaml: 'yaml', yml: 'yml', xml: 'xml', toml: 'toml', text: 'txt',
+      plaintext: 'txt', code: 'txt'
+    };
+    const key = String(lang || '').toLowerCase().trim();
+    return map[key] || 'txt';
+  }
+
+  openCodePanel(container) {
+    if (!this.codePanel || !this.codePanelBody || !container) return;
+    const pre = container.querySelector('pre');
+    if (!pre) return;
+
+    const lang = container.querySelector('.code-lang-label')?.textContent?.trim() || 'Code';
+    if (this.codePanelLang) this.codePanelLang.textContent = lang;
+    this.codePanelBody.replaceChildren(pre.cloneNode(true));
+    this._codePanelLang = lang;
+    this.codePanel.classList.add('open');
+    this.codePanel.setAttribute('aria-hidden', 'false');
+  }
+
+  closeCodePanel() {
+    if (!this.codePanel) return;
+    this.codePanel.classList.remove('open');
+    this.codePanel.setAttribute('aria-hidden', 'true');
+    if (this.codePanelBody) this.codePanelBody.replaceChildren();
+  }
+
+  copyCodePanel() {
+    const code = this.codePanelBody?.querySelector('pre')?.innerText || '';
+    if (!code) return;
+    if (!window.grauqueApi?.copyToClipboard) return;
+    window.grauqueApi.copyToClipboard(code).then(() => {
+      const label = this.btnCodePanelCopy?.querySelector('span');
+      if (!label) return;
+      const original = label.textContent;
+      label.textContent = 'Copied';
+      setTimeout(() => { label.textContent = original; }, 1600);
+    }).catch((error) => console.error('Clipboard copy failed:', error));
+  }
+
+  downloadCodePanel() {
+    const code = this.codePanelBody?.querySelector('pre')?.innerText || '';
+    if (!code) return;
+    const ext = this.codePanelExtensionFor(this._codePanelLang);
+    const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `grauque-snippet-${Date.now()}.${ext}`;
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.showToast('Snippet downloaded');
   }
 
   // --- Local web search, only when asked ----------------------------------

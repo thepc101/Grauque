@@ -42,7 +42,18 @@ class MarkdownRenderer {
         return `<div class="code-block-container">
           <div class="code-block-header">
             <span class="code-lang-label">${displayLang}</span>
-            <button class="code-copy-btn" onclick="MarkdownRenderer.copyCode(this)">Copy</button>
+            <span class="code-block-actions">
+              <button class="code-copy-btn" onclick="MarkdownRenderer.copyCode(this)">Copy</button>
+              <button class="code-expand-btn" title="Open in side panel" aria-label="Open code in side panel">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 3h6v6"></path>
+                  <path d="M9 21H3v-6"></path>
+                  <path d="M21 3l-7 7"></path>
+                  <path d="M3 21l7-7"></path>
+                </svg>
+                <span>Expand</span>
+              </button>
+            </span>
           </div>
           <pre class="language-${lang || 'text'}"><code>${highlighted}</code></pre>
         </div>`;

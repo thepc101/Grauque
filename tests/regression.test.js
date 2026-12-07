@@ -168,4 +168,15 @@ assert(mainProc.includes('agentWorkspace') && mainProc.includes('agentBrowser'),
 assert(mainProc.includes('loadSettings().agentWorkspace'), 'file IPC reads the saved workspace');
 assert(!mainProc.includes('agent:shell'), 'no shell IPC');
 
+// The visual identity stays; features grow around it. Code side panel = ChatGPT-style.
+assert(html.includes('id="welcome-word"'), 'welcome word-switcher kept');
+assert(html.includes('data-orb'), 'orb identity kept');
+assert(html.includes('id="code-panel"'), 'code side panel exists');
+assert(html.includes('id="btn-code-panel-copy"') && html.includes('id="btn-code-panel-download"'), 'panel copy and download exist');
+assert(app.includes('openCodePanel') && app.includes('closeCodePanel'), 'code panel is wired');
+assert(app.includes('.code-expand-btn'), 'expand clicks are delegated');
+const css = read('src/renderer/css/claude.css');
+assert(css.includes('.code-expand-btn'), 'code blocks expose an expand action');
+assert(/\.code-panel\.open\s*\{/.test(css), 'code panel has an open state');
+
 console.log('PASS release regression checks');

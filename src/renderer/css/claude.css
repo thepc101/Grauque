@@ -1095,6 +1095,144 @@ summary:focus-visible {
 }
 
 /* ==========================================================================
+   Code side panel — the one new glass surface; everything else untouched
+   ========================================================================== */
+
+.code-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 46vw);
+  background: rgba(24, 24, 26, 0.97);
+  backdrop-filter: blur(40px) saturate(1.6);
+  -webkit-backdrop-filter: blur(40px) saturate(1.6);
+  border-left: 1px solid var(--hairline-strong);
+  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.45), var(--inset-light);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.24s;
+}
+
+.code-panel.open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
+}
+
+.code-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--hairline);
+  -webkit-app-region: drag;
+  flex-shrink: 0;
+}
+
+.code-panel-title-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-2);
+  min-width: 0;
+}
+
+.code-panel-lang {
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+
+.code-panel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.code-panel-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.code-panel-close {
+  padding: 6px 8px;
+}
+
+.code-panel-body {
+  flex: 1;
+  overflow: auto;
+  padding: 18px 20px 24px;
+}
+
+.code-panel-body pre {
+  margin: 0;
+  white-space: pre;
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #ececec;
+}
+
+.code-panel-body pre code {
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* Expand affordance inside every code header */
+.code-block-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.code-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+
+.code-expand-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+/* ==========================================================================
    Composer — the ChatGPT pill, in glass
    ========================================================================== */
 
