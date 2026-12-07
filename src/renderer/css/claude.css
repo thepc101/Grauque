@@ -1019,6 +1019,13 @@ summary:focus-visible {
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* The one place monospace lives — always SF Mono on this Mac, never the
+   theme's defaults */
+pre[class*="language-"],
+code[class*="language-"] {
+  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* ==========================================================================
    Code blocks — the one place monospace lives
    ========================================================================== */
@@ -1457,6 +1464,53 @@ summary:focus-visible {
 .approval-actions .btn-secondary {
   font-size: 12.5px;
   padding: 7px 16px;
+}
+
+/* Permission requests dock above the message bar */
+.approval-dock {
+  width: 100%;
+  max-width: 768px;
+  margin: 0 auto;
+}
+
+.approval-dock:empty {
+  display: none;
+}
+
+.approval-dock .approval-card {
+  margin: 0 0 10px;
+}
+
+.approval-diff-details summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+  user-select: none;
+  list-style: none;
+  padding: 7px 12px 0;
+}
+
+.approval-diff-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.approval-diff-details summary::before {
+  content: "▸ ";
+  color: var(--text-3);
+}
+
+.approval-diff-details[open] summary::before {
+  content: "▾ ";
+}
+
+.approval-diff-details summary:hover {
+  color: var(--text-2);
+}
+
+.approval-diff-details[open] .approval-diff {
+  max-height: 240px;
+  margin-top: 6px;
 }
 
 /* -------- Canvas — created files beside the chat -------- */

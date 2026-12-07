@@ -230,4 +230,11 @@ assert(/\.update-pill\.is-latest\s*\{[^}]*display:\s*none/s.test(css), 'no up-to
 // Hidden means hidden: no CSS display rule may resurrect a hidden shell.
 assert(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), 'hidden attribute always wins over display rules');
 
+// v3: permission requests dock above the message bar, never inside answers.
+assert(html.includes('id="approval-dock"'), 'approval dock exists above the message bar');
+assert(css.includes('.approval-dock'), 'dock styles exist');
+assert(app.includes("getElementById('approval-dock')"), 'approvals render into the dock');
+assert(app.includes('approval-diff-details'), 'diffs are collapsed until asked for');
+assert(!/approval-\$\{/.test(app.split('showApprovalCard')[1] || ''), 'no approval card inside message rows');
+
 console.log('PASS release regression checks');

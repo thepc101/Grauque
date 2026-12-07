@@ -2872,22 +2872,15 @@ class GrauqueApp {
   showApprovalCard(msg, idx) {
     const plan = msg?.pendingApproval;
     if (!plan) return;
-    const row = document.getElementById(`msg-${idx}`);
-    if (!row) return;
-    const body = document.getElementById(`body-${idx}`);
-    if (!body) return;
+    // Permissions dock above the message bar — never inside the answer.
+    const dock = document.getElementById('approval-dock');
+    if (!dock) return;
 
-    let card = document.getElementById(`approval-${idx}`);
+    let card = dock.querySelector('.approval-card');
     if (!card) {
       card = document.createElement('div');
       card.className = 'approval-card';
-      card.id = `approval-${idx}`;
-      const actionsBar = document.getElementById(`actions-${idx}`);
-      if (actionsBar?.parentElement) {
-        actionsBar.parentElement.insertBefore(card, actionsBar);
-      } else {
-        body.parentElement.insertBefore(card, body.nextSibling);
-      }
+      dock.replaceChildren(card);
     }
 
     const title = plan.isNew ? 'Write' : 'Update';
@@ -2910,7 +2903,10 @@ class GrauqueApp {
         <span class="approval-count">+${plan.additions ?? 0} −${plan.deletions ?? 0}</span>
       </div>
       ${plan.summary ? `<div class="approval-summary">${this.escapeHtml(plan.summary)}</div>` : ''}
-      <div class="approval-diff">${diffHtml || '<div class="diff-line">No changes to show.</div>'}</div>
+      <details class="approval-diff-details">
+        <summary>View changes</summary>
+        <div class="approval-diff">${diffHtml || '<div class="diff-line">No changes to show.</div>'}</div>
+      </details>
       <div class="approval-actions">
         <button class="btn-secondary approval-cancel">Cancel</button>
         <button class="btn-primary approval-allow">Allow</button>
@@ -2934,6 +2930,8 @@ class GrauqueApp {
   declineApproval() {
     this.approvalGate?.decline();
     if (this.activeRun?.assistantMsg) this.activeRun.assistantMsg.pendingApproval = null;
+    const dock = document.getElementById('approval-dock');
+    if (dock) dock.replaceChildren();
     document.querySelectorAll('.approval-card').forEach((card) => card.remove());
   }
 
