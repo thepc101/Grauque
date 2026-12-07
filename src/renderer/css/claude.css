@@ -2001,10 +2001,9 @@ code[class*="language-"] {
   max-width: 300px;
   max-height: 176px;
   overflow-y: auto;
-  background: rgba(30, 30, 32, 0.78);
-  backdrop-filter: blur(40px) saturate(1.8);
-  -webkit-backdrop-filter: blur(40px) saturate(1.8);
+  background: #1e1e20;
   border: 1px solid var(--hairline-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   border-radius: 11px;
   padding: 4px;
   display: flex;
