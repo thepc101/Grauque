@@ -181,6 +181,31 @@
                   <div class="workspace-pop-note">Writes always show a diff first.</div>
                 </div>
               </div>
+              <!-- Branch selector — subfolders inside the project -->
+              <div class="workspace-select" id="branch-select" hidden>
+                <button type="button" class="workspace-select-btn" id="branch-select-btn" aria-haspopup="true" aria-expanded="false" title="Branch within the project">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="6" cy="6" r="3"></circle>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <circle cx="18" cy="12" r="3"></circle>
+                    <line x1="6" y1="9" x2="6" y2="15"></line>
+                    <path d="M15 12H9c0-3 3-3 6-3"></path>
+                  </svg>
+                  <span id="branch-select-label">main</span>
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                </button>
+                <div class="workspace-pop" id="branch-pop" role="menu" aria-label="Branches" hidden>
+                  <div class="workspace-pop-label">Branch</div>
+                  <div id="branch-pop-rows"></div>
+                  <button type="button" class="workspace-menu-row" id="branch-new-btn">
+                    <span class="workspace-menu-name">New branch…</span>
+                  </button>
+                  <div class="branch-new-row" id="branch-new-row" hidden>
+                    <input type="text" class="branch-new-input" id="branch-new-input" placeholder="branch-name" spellcheck="false" autocomplete="off" />
+                  </div>
+                  <div class="workspace-pop-note">A branch is a folder inside the project.</div>
+                </div>
+              </div>
             </div>
 
             <div class="toolbar-right">

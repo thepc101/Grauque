@@ -244,4 +244,9 @@ assert(app.includes('createProject') && app.includes('renderProjectsList'), 'pro
 assert(app.includes('activateProject') && app.includes('exitProject'), 'project switching is wired');
 assert(mainProc.includes('projects: []') && mainProc.includes('activeProjectId'), 'projects persist in settings');
 
+// v3: branches — subfolders inside the project, selected from the message bar.
+assert(html.includes('id="branch-select"') && html.includes('id="branch-pop"'), 'branch selector exists in the message bar');
+assert(app.includes('selectBranch') && app.includes('createBranchFromInput'), 'branch switching and creation are wired');
+assert(preloadSrc.includes('agentMkdir') && mainProc.includes('agent:mkdir'), 'branch folders are created through the bridge');
+
 console.log('PASS release regression checks');

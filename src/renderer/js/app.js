@@ -90,6 +90,16 @@ class GrauqueApp {
     this.workspacePopMain = document.getElementById('workspace-pop-main');
     this.workspacePopAnother = document.getElementById('workspace-pop-another');
     this.workspacePopStop = document.getElementById('workspace-pop-stop');
+
+    // Branch selector — subfolders inside the active project
+    this.branchSelect = document.getElementById('branch-select');
+    this.branchSelectBtn = document.getElementById('branch-select-btn');
+    this.branchSelectLabel = document.getElementById('branch-select-label');
+    this.branchPop = document.getElementById('branch-pop');
+    this.branchPopRows = document.getElementById('branch-pop-rows');
+    this.branchNewBtn = document.getElementById('branch-new-btn');
+    this.branchNewRow = document.getElementById('branch-new-row');
+    this.branchNewInput = document.getElementById('branch-new-input');
     this.settingsAgentWorkspacePath = document.getElementById('agent-workspace-path');
     this.btnSettingsChooseWorkspace = document.getElementById('btn-settings-choose-workspace');
     this.btnSettingsRevealWorkspace = document.getElementById('btn-settings-reveal-workspace');
@@ -775,6 +785,41 @@ class GrauqueApp {
       this.closeWorkspacePop();
       await this.clearAgentWorkspace();
     });
+
+    // Branch selector: quiet rows, inline creation.
+    this.branchSelectBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opening = !this.branchPop?.classList.contains('open');
+      this.closeWorkspacePop();
+      this.closeBranchPop();
+      if (opening && this.branchPop) {
+        this.renderBranchRows();
+        this.branchPop.hidden = false;
+        this.branchPop.classList.add('open');
+        this.branchSelectBtn?.setAttribute('aria-expanded', 'true');
+      }
+    });
+    this.branchPopRows?.addEventListener('click', (e) => {
+      const row = e.target.closest('.branch-row');
+      if (!row) return;
+      this.closeBranchPop();
+      this.selectBranch(row.getAttribute('data-branch') || '');
+    });
+    this.branchNewBtn?.addEventListener('click', () => {
+      if (this.branchNewRow) this.branchNewRow.hidden = false;
+      this.branchNewBtn.hidden = true;
+      this.branchNewInput?.focus();
+    });
+    this.branchNewInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.createBranchFromInput();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        this.cancelBranchInput();
+      }
+    });
     this.btnSettingsChooseWorkspace?.addEventListener('click', () => this.chooseAgentWorkspace());
     this.btnSettingsRevealWorkspace?.addEventListener('click', () => this.revealAgentWorkspace());
     this.btnSettingsClearWorkspace?.addEventListener('click', () => this.clearAgentWorkspace());
@@ -812,6 +857,9 @@ class GrauqueApp {
       }
       if (this.workspacePop?.classList.contains('open') && !e.target.closest('#workspace-select')) {
         this.closeWorkspacePop();
+      }
+      if (this.branchPop?.classList.contains('open') && !e.target.closest('#branch-select')) {
+        this.closeBranchPop();
       }
     });
 
@@ -950,6 +998,8 @@ class GrauqueApp {
       } else if (e.key === 'Escape') {
         if (this.workspacePop?.classList.contains('open')) {
           this.closeWorkspacePop();
+        } else if (this.branchPop?.classList.contains('open')) {
+          this.closeBranchPop();
         } else if (this.settingsModal?.classList.contains('open')) {
           this.closeSettings();
         } else if (this.quizSetupModal?.classList.contains('open')) {
@@ -1437,6 +1487,8 @@ class GrauqueApp {
       id: 'proj_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7),
       name: (picked.split('/').pop() || 'Project'),
       path: picked,
+      branches: [],
+      branch: '',
       createdAt: Date.now()
     };
     this.settings.projects.push(project);
@@ -1447,8 +1499,9 @@ class GrauqueApp {
   async activateProject(projectId, { saveList = false } = {}) {
     const project = (this.settings.projects || []).find(p => p.id === projectId);
     if (!project) return;
-    this.settings.agentWorkspace = project.path;
+    if (!Array.isArray(project.branches)) project.branches = [];
     this.settings.activeProjectId = project.id;
+    this.applyBranch(project);
     if (saveList && window.grauqueApi) {
       await window.grauqueApi.saveSettings(this.settings);
     } else if (window.grauqueApi) {
@@ -1486,6 +1539,97 @@ class GrauqueApp {
         this.renderHistoryList();
       }
     });
+  }
+
+  // --- Branches: subfolders inside the project -------------------------------
+
+  closeBranchPop() {
+    if (!this.branchPop) return;
+    this.branchPop.classList.remove('open');
+    this.branchPop.hidden = true;
+    this.branchSelectBtn?.setAttribute('aria-expanded', 'false');
+    this.cancelBranchInput();
+  }
+
+  cancelBranchInput() {
+    if (this.branchNewRow) this.branchNewRow.hidden = true;
+    if (this.branchNewBtn) this.branchNewBtn.hidden = false;
+    if (this.branchNewInput) this.branchNewInput.value = '';
+  }
+
+  renderBranchControls() {
+    const project = this.activeProject();
+    if (this.branchSelect) this.branchSelect.hidden = !project;
+    if (!project) return;
+    if (this.branchSelectLabel) {
+      this.branchSelectLabel.textContent = project.branch || 'main';
+    }
+  }
+
+  applyBranch(project) {
+    if (!project) return;
+    this.settings.agentWorkspace = project.branch
+      ? `${project.path}/${project.branch}`
+      : project.path;
+  }
+
+  renderBranchRows() {
+    if (!this.branchPopRows) return;
+    const project = this.activeProject();
+    if (!project) return;
+    const branches = Array.isArray(project.branches) ? project.branches : [];
+    const active = project.branch || '';
+    this.branchPopRows.replaceChildren();
+
+    const main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'workspace-menu-row branch-row' + (active === '' ? ' selected' : '');
+    main.setAttribute('data-branch', '');
+    main.innerHTML = `<span class="workspace-menu-name">main</span><span class="workspace-menu-sub">The project folder itself</span>`;
+    this.branchPopRows.appendChild(main);
+
+    for (const name of branches) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'workspace-menu-row branch-row' + (active === name ? ' selected' : '');
+      row.setAttribute('data-branch', name);
+      row.innerHTML = `<span class="workspace-menu-name">${this.escapeHtml(name)}</span>`;
+      this.branchPopRows.appendChild(row);
+    }
+  }
+
+  async selectBranch(name) {
+    const project = this.activeProject();
+    if (!project) return;
+    project.branch = name || '';
+    this.applyBranch(project);
+    if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
+    this.renderAgentControls();
+  }
+
+  async createBranchFromInput() {
+    const project = this.activeProject();
+    const raw = (this.branchNewInput?.value || '').trim();
+    if (!project || !raw) return;
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(raw)) {
+      this.showToast('Branch names use letters, numbers, dots, dashes.');
+      return;
+    }
+    if (!Array.isArray(project.branches)) project.branches = [];
+    if (raw !== 'main' && !project.branches.includes(raw)) project.branches.push(raw);
+    if (window.grauqueApi?.agentMkdir) {
+      try {
+        await window.grauqueApi.agentMkdir(raw);
+      } catch (_) {
+        // The folder appears on the first write either way.
+      }
+    }
+    this.closeBranchPop();
+    project.branch = raw;
+    this.applyBranch(project);
+    if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
+    this.renderAgentControls();
+    this.showToast(`Branch “${raw}” ready`);
   }
 
   renderHistoryList() {
@@ -3009,6 +3153,7 @@ class GrauqueApp {
       this.workspaceSelectLabel.textContent = workspace ? (workspace.split('/').pop() || 'Folder') : 'Folder';
     }
     if (this.workspaceWebToggle) this.workspaceWebToggle.checked = webEnabled;
+    this.renderBranchControls();
 
     // The menu reads like a macOS menu: one row, one action.
     if (this.workspacePopFolder) {

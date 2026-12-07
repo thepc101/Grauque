@@ -485,6 +485,10 @@ ipcMain.handle('agent:discard-plan', (_event, payload = {}) => {
   return agentResult(() => agentTools.discardPlan(typeof payload === 'string' ? payload : payload.id));
 });
 
+ipcMain.handle('agent:mkdir', (_event, payload = {}) => {
+  return agentResult(() => agentTools.mkdir(getAgentWorkspace(), typeof payload === 'string' ? payload : payload.path));
+});
+
 ipcMain.handle('agent:open-file', (_event, payload = {}) => {
   return agentResultAsync(async () => {
     const relative = typeof payload === 'string' ? payload : payload.path;

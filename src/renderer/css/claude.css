@@ -1795,6 +1795,35 @@ code[class*="language-"] {
   padding: 2px 8px;
 }
 
+/* Branch creation input inside the branch menu */
+.branch-new-row {
+  padding: 0 2px 2px;
+}
+
+.branch-new-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 7px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 6px 9px;
+  outline: none;
+}
+
+.branch-new-input:focus {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.branch-row.selected::after {
+  content: "✓";
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
 /* Projects tab on the sidebar */
 .sidebar-tabs {
   display: flex;

@@ -484,12 +484,23 @@ function detectBrowsers({ homeDir = os.homedir(), appDirs } = {}) {
   return found;
 }
 
+function mkdir(root, relativePath = '') {
+  const target = resolveInside(workspaceRoot(root), String(relativePath || ''));
+  try {
+    fs.mkdirSync(target, { recursive: true });
+  } catch (error) {
+    throw new AgentToolError('NOT_A_FILE', `The folder could not be created: ${error.message}`);
+  }
+  return { path: toWorkspacePath(workspaceRoot(root), target) || String(relativePath || '') };
+}
+
 module.exports = {
   AgentToolError,
   resolveInside,
   listFiles,
   readFile,
   makeDiff,
+  mkdir,
   planWrite,
   planEdit,
   applyPlan,

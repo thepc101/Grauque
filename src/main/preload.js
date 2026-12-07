@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   agentDiscardPlan: (plan) => ipcRenderer.invoke('agent:discard-plan', plan),
   agentOpenFile: (relativePath) => ipcRenderer.invoke('agent:open-file', relativePath),
   agentReveal: (relativePath) => ipcRenderer.invoke('agent:reveal', relativePath),
+  agentMkdir: (relativePath) => ipcRenderer.invoke('agent:mkdir', relativePath),
 
   // Native macOS speech synthesis (returns data URL for HTML5 <audio>)
   synthesizeSpeech: (options) => ipcRenderer.invoke('tts:synthesize', options),
