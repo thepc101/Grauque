@@ -117,6 +117,54 @@ async function fetchText(url, { accept = 'text/html,application/xhtml+xml', asBu
 
 /* ---------- engines ---------- */
 
+// Brave Search — the only one of the four that still serves plain organic
+// HTML to non-browser clients. Titles come from the result title attribute,
+// and the real URL is rebuilt from the <cite> breadcrumb because hrefs are
+// /go/v1/ tracking redirects we deliberately never follow.
+function braveUrlFromCite(citeInner) {
+  const text = String(citeInner || '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // "https:// developer.apple.com › documentation › macos-15-release-notes"
+  const m = text.match(/^https?:\/\/\s*([a-z0-9.-]+)(?:\s*›\s*(.*))?$/i);
+  if (!m) return '';
+  const domain = m[1];
+  const segments = String(m[2] || '')
+    .split('›')
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+    .map((segment) => (segment.includes('%') ? segment : encodeURIComponent(segment)));
+  return `https://${domain}${segments.length ? '/' + segments.join('/') : ''}`;
+}
+
+function parseBraveResults(html, limit = 6) {
+  const results = [];
+  const seen = new Set();
+  const blockRe = /<div class="snippet[^"]*" data-pos="\d+" data-type="web"[\s\S]*?(?=<div class="snippet |<\/main>|$)/g;
+  let block;
+  while ((block = blockRe.exec(html)) !== null && results.length < limit) {
+    const cite = block[0].match(/<cite class="snippet-url[^"]*"[^>]*>([\s\S]*?)<\/cite>/);
+    const url = cite ? braveUrlFromCite(cite[1]) : '';
+    const titleTag = block[0].match(/<div[^>]*class="title search-snippet-title[^"]*"[^>]*>/);
+    const titleAttr = titleTag ? titleTag[0].match(/title="([^"]*)"/) : null;
+    const title = titleAttr ? decodeEntities(titleAttr[1]).trim() : '';
+    const snippetMatch = block[0].match(/<div class="generic-snippet[^"]*"[^>]*>[\s\S]*?<div class="content[^"]*"[^>]*>([\s\S]*?)<\/div>/);
+    const snippet = snippetMatch ? stripTags(snippetMatch[1]) : '';
+    if (!url || !title || isAdOrTrackerUrl(url) || seen.has(url)) continue;
+    seen.add(url);
+    results.push({ title, url, domain: extractDomain(url), snippet });
+  }
+  return results;
+}
+
+async function searchBrave(query, limit) {
+  const html = await fetchText(`https://search.brave.com/search?q=${encodeURIComponent(query)}&source=web`);
+  if (!html.includes('data-type="web"')) return [];
+  return parseBraveResults(html, limit);
+}
+
 async function searchDuckDuckGo(query, limit) {
   const html = await fetchText(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`);
   if (!html.includes('result__a')) return [];
@@ -218,6 +266,7 @@ async function searchDomainDirect(query) {
 }
 
 const ENGINES = [
+  searchBrave,
   searchDuckDuckGo,
   searchYahoo,
   searchMojeek
@@ -300,6 +349,7 @@ module.exports = {
   searchWeb,
   fetchPage: fetchPageText,
   cleanHtmlToText,
+  parseBraveResults,
   sanitizeSearchQuery,
   scoreResultsRelevance
 };
