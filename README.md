@@ -26,11 +26,14 @@ Grauque reads what you type and does the right thing — automatically.
 
 | | |
 |---|---|
+| **Agent** | Pick a folder — or a **Project** with **branches** — from the message bar. Grauque reads the files, answers with them in context, and writes only after you approve a diff. Every permission request docks above the composer, never buried in the transcript. No shell, no terminals: reads and approved writes only, all on your Mac. |
+| **Projects & branches** | The sidebar's Projects tab gives coding work a home: each project is a folder with its own chats. Branches are folders inside the project — switch from the message bar, create one in a click. |
 | **Documents** | Drop in any PDF — typed or scanned. Questions are answered from the document itself: name a page and it reads that page, ask for a summary and it samples the whole thing. Attach a photo and the vision model takes over on its own. |
 | **Skills** | Quiz, flashcards, study guides, audio briefings, tutoring, plain-language explains. Every behavior is a markdown file you can edit or extend. Say *"quiz me on the French Revolution"* — a popup asks how many questions and how hard, then the quiz opens in a panel beside your chat. |
 | **Local web search** | Ask Grauque to search and it queries the web straight from your Mac. No search API key, no middleman. Top pages get read, answers arrive with inline citations and a Sources panel. |
+| **Smart memory** | Grauque learns about you the way ChatGPT does — quietly, from normal conversation. Durable facts stick; say *"remember…"* or *"forget…"* to steer it; the toggle lives in Settings → Data. |
+| **Slash commands** | Type `/` in the composer: `/quiz`, `/flashcards`, `/audio`, `/search`, `/folder`, `/browse`, `/new`. |
 | **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
-| **Memory** | Grauque quietly remembers your courses and preferences across every chat. |
 | **⌥⌥ anywhere** | Tap Option twice, anywhere in macOS. A glass command bar drops down. |
 
 ---
@@ -97,6 +100,7 @@ Drop it in `~/Library/Application Support/Grauque/skills/` — it shows up in Se
 | `⌥ ⌥` | Summon Grauque from anywhere |
 | `⌥ Space` | Universal fallback |
 | `⌘ K` | New chat · `⌘ B` toggle sidebar · `⌘ ,` settings |
+| `/` | Slash commands in the composer |
 | `Enter` | Send · `Shift + Enter` new line |
 | `Space` `←` `→` | Flip / move through flashcards |
 

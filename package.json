@@ -1,8 +1,8 @@
 {
   "name": "grauque",
   "productName": "Grauque",
-  "version": "2.0.10",
-  "description": "A pristine Groq-powered assistant for macOS: skills, local web search, and instant study tools.",
+  "version": "3.0.0",
+  "description": "A pristine Groq-powered agent for macOS: projects, branches, approved file writes, automatic memory, skills, and local web search.",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
