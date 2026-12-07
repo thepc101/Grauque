@@ -221,4 +221,10 @@ assert(app.includes('renderCodeLauncher'), 'code gets a quiz-style Open launcher
 assert(/\.assistant-body\s*\{[^}]*background:\s*transparent/s.test(css), 'assistant replies are plain text, ChatGPT-exact');
 assert(css.includes('.code-launcher'), 'code launcher styles exist');
 
+// Codex-style run control + no stray pills on the main screen.
+assert(html.includes('id="workspace-select"') && html.includes('id="workspace-pop"'), 'composer has a quiet workspace selector');
+assert(app.includes('closeWorkspacePop') && app.includes('workspaceWebToggle'), 'run selector is wired');
+assert(css.includes('.workspace-select-btn'), 'selector is quiet text, not a pill');
+assert(/\.update-pill\.is-latest\s*\{[^}]*display:\s*none/s.test(css), 'no up-to-date pill on the main screen');
+
 console.log('PASS release regression checks');

@@ -143,6 +143,36 @@
                 </svg>
               </button>
               <input type="file" id="unified-file-input" accept="image/*,.pdf,application/pdf" style="display:none;" />
+              <!-- Codex-style run control: one quiet text selector for where the agent works -->
+              <div class="workspace-select" id="workspace-select">
+                <button type="button" class="workspace-select-btn" id="workspace-select-btn" aria-haspopup="true" aria-expanded="false" title="Where the agent works">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                  </svg>
+                  <span id="workspace-select-label">Files</span>
+                  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                </button>
+                <div class="workspace-pop" id="workspace-pop" role="menu" aria-label="Agent tools" hidden>
+                  <div class="workspace-pop-row">
+                    <span class="workspace-pop-title">Web search</span>
+                    <label class="toggle-switch">
+                      <input type="checkbox" id="workspace-web-toggle" checked />
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+                  <div class="workspace-pop-sep"></div>
+                  <div class="workspace-pop-row">
+                    <span class="workspace-pop-title" id="workspace-pop-folder">No folder chosen</span>
+                    <span class="workspace-pop-sub" id="workspace-pop-folder-sub">The agent reads and writes here</span>
+                  </div>
+                  <div class="workspace-pop-actions">
+                    <button type="button" class="workspace-pop-action" id="workspace-pop-choose">Choose folder…</button>
+                    <button type="button" class="workspace-pop-action" id="workspace-pop-reveal" hidden>Reveal</button>
+                    <button type="button" class="workspace-pop-action" id="workspace-pop-clear" hidden>Clear</button>
+                  </div>
+                  <div class="workspace-pop-note">Every write shows a diff first. Nothing leaves this Mac.</div>
+                </div>
+              </div>
             </div>
 
             <div class="toolbar-right">

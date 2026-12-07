@@ -78,8 +78,15 @@ class GrauqueApp {
     this.btnCodePanelCopy = document.getElementById('btn-code-panel-copy');
     this.btnCodePanelDownload = document.getElementById('btn-code-panel-download');
 
-    // Agent settings and slash-command actions. No pills in the composer:
-    // tools live in Settings and behind the / commands.
+    // Agent controls: the composer's quiet run selector, plus Settings.
+    this.workspaceSelectBtn = document.getElementById('workspace-select-btn');
+    this.workspaceSelectLabel = document.getElementById('workspace-select-label');
+    this.workspacePop = document.getElementById('workspace-pop');
+    this.workspaceWebToggle = document.getElementById('workspace-web-toggle');
+    this.workspacePopFolder = document.getElementById('workspace-pop-folder');
+    this.workspacePopChoose = document.getElementById('workspace-pop-choose');
+    this.workspacePopReveal = document.getElementById('workspace-pop-reveal');
+    this.workspacePopClear = document.getElementById('workspace-pop-clear');
     this.settingsAgentWorkspacePath = document.getElementById('agent-workspace-path');
     this.btnSettingsChooseWorkspace = document.getElementById('btn-settings-choose-workspace');
     this.btnSettingsRevealWorkspace = document.getElementById('btn-settings-reveal-workspace');
@@ -719,7 +726,31 @@ class GrauqueApp {
       if (e.target === this.codePanel) this.closeCodePanel();
     });
 
-    // Agent controls live in Settings; slash commands are the composer path.
+    // Codex-style run control: one selector for web + folder, nothing else.
+    this.workspaceSelectBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opening = !this.workspacePop?.classList.contains('open');
+      this.closeWorkspacePop();
+      if (opening && this.workspacePop) {
+        this.renderAgentControls();
+        this.workspacePop.hidden = false;
+        this.workspacePop.classList.add('open');
+        this.workspaceSelectBtn?.setAttribute('aria-expanded', 'true');
+      }
+    });
+    this.workspaceWebToggle?.addEventListener('change', (e) => this.setAgentWebEnabled(e.target.checked));
+    this.workspacePopChoose?.addEventListener('click', async () => {
+      this.closeWorkspacePop();
+      await this.chooseAgentWorkspace();
+    });
+    this.workspacePopReveal?.addEventListener('click', async () => {
+      this.closeWorkspacePop();
+      await this.revealAgentWorkspace();
+    });
+    this.workspacePopClear?.addEventListener('click', async () => {
+      this.closeWorkspacePop();
+      await this.clearAgentWorkspace();
+    });
     this.btnSettingsChooseWorkspace?.addEventListener('click', () => this.chooseAgentWorkspace());
     this.btnSettingsRevealWorkspace?.addEventListener('click', () => this.revealAgentWorkspace());
     this.btnSettingsClearWorkspace?.addEventListener('click', () => this.clearAgentWorkspace());
@@ -754,6 +785,9 @@ class GrauqueApp {
       if (this.modelMenuPop?.classList.contains('open') && !e.target.closest('.model-menu')) {
         this.modelMenuPop.classList.remove('open');
         this.modelMenuBtn?.setAttribute('aria-expanded', 'false');
+      }
+      if (this.workspacePop?.classList.contains('open') && !e.target.closest('#workspace-select')) {
+        this.closeWorkspacePop();
       }
     });
 
@@ -890,7 +924,9 @@ class GrauqueApp {
         e.preventDefault();
         this.openSettings();
       } else if (e.key === 'Escape') {
-        if (this.settingsModal?.classList.contains('open')) {
+        if (this.workspacePop?.classList.contains('open')) {
+          this.closeWorkspacePop();
+        } else if (this.settingsModal?.classList.contains('open')) {
           this.closeSettings();
         } else if (this.quizSetupModal?.classList.contains('open')) {
           this.closeQuizSetup();
@@ -2721,6 +2757,13 @@ class GrauqueApp {
 
   // --- Agent controls: chips, workspace, browsers ---------------------------
 
+  closeWorkspacePop() {
+    if (!this.workspacePop) return;
+    this.workspacePop.classList.remove('open');
+    this.workspacePop.hidden = true;
+    this.workspaceSelectBtn?.setAttribute('aria-expanded', 'false');
+  }
+
   setAgentWebEnabled(enabled) {
     if (!this.settings) this.settings = {};
     this.settings.webSearchEnabled = Boolean(enabled);
@@ -2791,7 +2834,22 @@ class GrauqueApp {
 
   renderAgentControls() {
     if (!this.settings) return;
+    const webEnabled = this.settings.webSearchEnabled !== false;
     const workspace = this.settings.agentWorkspace || '';
+
+    // Composer run selector.
+    if (this.workspaceSelectLabel) {
+      this.workspaceSelectLabel.textContent = workspace ? (workspace.split('/').pop() || 'Files') : 'Files';
+    }
+    if (this.workspaceWebToggle) this.workspaceWebToggle.checked = webEnabled;
+    if (this.workspacePopFolder) {
+      this.workspacePopFolder.textContent = workspace ? (workspace.split('/').pop() || 'Workspace') : 'No folder chosen';
+    }
+    if (this.workspacePopChoose) this.workspacePopChoose.textContent = workspace ? 'Choose another…' : 'Choose folder…';
+    if (this.workspacePopReveal) this.workspacePopReveal.hidden = !workspace;
+    if (this.workspacePopClear) this.workspacePopClear.hidden = !workspace;
+
+    // Settings pane mirrors the same state.
     if (this.settingsAgentWorkspacePath) {
       this.settingsAgentWorkspacePath.textContent = workspace || 'No folder chosen yet.';
     }

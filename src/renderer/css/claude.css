@@ -1605,6 +1605,119 @@ summary:focus-visible {
   background: #ffffff;
 }
 
+/* -------- Codex-style run selector — quiet text, flat menu -------- */
+
+.workspace-select {
+  position: relative;
+}
+
+.workspace-select-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  height: 30px;
+  padding: 0 8px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.workspace-select-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-2);
+}
+
+.workspace-select-btn svg:first-child {
+  opacity: 0.8;
+}
+
+.workspace-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 80;
+  width: 248px;
+  background: #1c1c1e;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 10px;
+  padding: 6px;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.workspace-pop.open {
+  display: flex;
+  animation: menuIn 0.1s ease both;
+}
+
+.workspace-pop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 6px;
+}
+
+.workspace-pop-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-pop-sub {
+  display: block;
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+
+.workspace-pop-sep {
+  height: 1px;
+  background: var(--hairline);
+  margin: 1px 4px;
+}
+
+.workspace-pop-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.workspace-pop-action {
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 450;
+  padding: 6px 8px;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.workspace-pop-action:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.workspace-pop-note {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.4;
+  padding: 0 6px 2px;
+}
+
 /* -------- Slash commands — compact Apple dropdown, never covers the screen -------- */
 
 .slash-menu {
@@ -5108,11 +5221,9 @@ input:checked + .toggle-slider::before {
   transition: background 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.12s ease;
 }
 
-/* Current version: a quiet, translucent white pill you cannot click. */
-.update-pill.is-latest .update-btn {
-  background: rgba(255, 255, 255, 0.10);
-  color: var(--text-2);
-  opacity: 0.85;
+/* The pill exists only when a release is waiting; nothing sits on screen otherwise. */
+.update-pill.is-latest {
+  display: none;
 }
 
 /* A release is waiting: the solid white Apple pill. */
