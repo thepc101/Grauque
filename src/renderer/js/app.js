@@ -103,7 +103,7 @@ class GrauqueApp {
       { cmd: 'flashcards', desc: 'Make flashcards for a topic', kind: 'prompt' },
       { cmd: 'audio', desc: 'Audio overview of a topic', kind: 'prompt' },
       { cmd: 'search', desc: 'Search the web', kind: 'prompt' },
-      { cmd: 'files', desc: 'Choose the workspace folder', kind: 'action' },
+      { cmd: 'folder', desc: 'Choose the workspace folder', kind: 'action' },
       { cmd: 'browse', desc: 'Toggle web tools', kind: 'action' }
     ];
 
@@ -2839,7 +2839,7 @@ class GrauqueApp {
 
     // Composer run selector.
     if (this.workspaceSelectLabel) {
-      this.workspaceSelectLabel.textContent = workspace ? (workspace.split('/').pop() || 'Files') : 'Files';
+      this.workspaceSelectLabel.textContent = workspace ? (workspace.split('/').pop() || 'Folder') : 'Folder';
     }
     if (this.workspaceWebToggle) this.workspaceWebToggle.checked = webEnabled;
     if (this.workspacePopFolder) {
@@ -3252,7 +3252,7 @@ class GrauqueApp {
 
   runSlashAction(cmd) {
     if (cmd === 'new') this.createNewConversation();
-    if (cmd === 'files') this.chooseAgentWorkspace();
+    if (cmd === 'folder') this.chooseAgentWorkspace();
     if (cmd === 'browse') this.setAgentWebEnabled(this.settings?.webSearchEnabled === false);
   }
 
