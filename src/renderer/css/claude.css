@@ -38,6 +38,12 @@
   padding: 0;
 }
 
+/* The hidden attribute must always win — explicit display rules below must
+   never resurrect a hidden element as an empty shell on screen. */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   height: 100%;

@@ -227,4 +227,7 @@ assert(app.includes('closeWorkspacePop') && app.includes('workspaceWebToggle'), 
 assert(css.includes('.workspace-select-btn'), 'selector is quiet text, not a pill');
 assert(/\.update-pill\.is-latest\s*\{[^}]*display:\s*none/s.test(css), 'no up-to-date pill on the main screen');
 
+// Hidden means hidden: no CSS display rule may resurrect a hidden shell.
+assert(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), 'hidden attribute always wins over display rules');
+
 console.log('PASS release regression checks');
