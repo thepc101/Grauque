@@ -1232,6 +1232,192 @@ summary:focus-visible {
   color: var(--text);
 }
 
+/* -------- Agent tool chips — quiet pills above the composer -------- */
+
+.composer-tool-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px 2px;
+}
+
+.tool-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.tool-chip:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.tool-chip.active {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.tool-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tool-chip-caret {
+  opacity: 0.55;
+}
+
+.tool-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 80;
+  min-width: 268px;
+  background: rgba(42, 42, 45, 0.95);
+  backdrop-filter: blur(40px) saturate(1.8);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--inset-light), 0 16px 48px rgba(0, 0, 0, 0.45);
+  border-radius: 14px;
+  padding: 8px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.tool-popover.open {
+  display: flex;
+  animation: menuIn 0.14s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tool-popover-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px;
+}
+
+.tool-popover-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tool-popover-title {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
+}
+
+.tool-popover-sub {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.4;
+}
+
+.tool-popover-label {
+  font-size: 11px;
+  color: var(--text-3);
+  padding: 0 4px;
+}
+
+.tool-popover-note {
+  font-size: 11px;
+  color: var(--text-3);
+  line-height: 1.4;
+  padding: 0 4px 2px;
+}
+
+.tool-popover-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tool-popover-action {
+  font-size: 12px;
+  padding: 6px 12px;
+}
+
+.tool-popover-empty,
+.tool-popover-active {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+.tool-popover-path {
+  font-size: 11px;
+  color: var(--text-3);
+  word-break: break-all;
+  line-height: 1.4;
+}
+
+.agent-browser-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agent-browser-row {
+  display: flex;
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 450;
+  padding: 7px 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.agent-browser-row:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.agent-browser-row.selected {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.agent-browser-row.selected::after {
+  content: "✓";
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.settings-browser-list {
+  margin: 2px 0 8px;
+}
+
+.settings-agent-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 /* ==========================================================================
    Composer — the ChatGPT pill, in glass
    ========================================================================== */

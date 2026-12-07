@@ -179,4 +179,11 @@ const css = read('src/renderer/css/claude.css');
 assert(css.includes('.code-expand-btn'), 'code blocks expose an expand action');
 assert(/\.code-panel\.open\s*\{/.test(css), 'code panel has an open state');
 
+// Composer agent chips + Agent settings (Task 9).
+assert(html.includes('id="btn-browse-chip"') && html.includes('id="btn-files-chip"'), 'composer tool chips exist');
+assert(html.includes('id="browse-popover"') && html.includes('id="agent-browser-list"'), 'browser picker exists');
+assert(html.includes('id="agent-workspace-path"') && html.includes('id="settings-agent-browsers"'), 'Agent settings section exists');
+assert(app.includes('renderAgentControls') && app.includes('refreshAgentBrowsers'), 'agent controls are rendered');
+assert(app.includes('agentPickWorkspace') && app.includes('agentBrowser'), 'workspace/browser settings wired');
+
 console.log('PASS release regression checks');

@@ -78,6 +78,29 @@ class GrauqueApp {
     this.btnCodePanelCopy = document.getElementById('btn-code-panel-copy');
     this.btnCodePanelDownload = document.getElementById('btn-code-panel-download');
 
+    // Agent tool chips, popovers, and settings
+    this.btnBrowseChip = document.getElementById('btn-browse-chip');
+    this.browsePopover = document.getElementById('browse-popover');
+    this.btnFilesChip = document.getElementById('btn-files-chip');
+    this.filesPopover = document.getElementById('files-popover');
+    this.filesChipLabel = document.getElementById('files-chip-label');
+    this.filesPopoverEmpty = document.getElementById('files-popover-empty');
+    this.filesPopoverActive = document.getElementById('files-popover-active');
+    this.filesPopoverName = document.getElementById('files-popover-name');
+    this.filesPopoverPath = document.getElementById('files-popover-path');
+    this.btnChooseWorkspace = document.getElementById('btn-choose-workspace');
+    this.btnChooseWorkspace2 = document.getElementById('btn-choose-workspace-2');
+    this.btnRevealWorkspace = document.getElementById('btn-reveal-workspace');
+    this.btnClearWorkspace = document.getElementById('btn-clear-workspace');
+    this.toggleAgentWeb = document.getElementById('toggle-agent-web');
+    this.agentBrowserList = document.getElementById('agent-browser-list');
+    this.settingsAgentWorkspacePath = document.getElementById('agent-workspace-path');
+    this.btnSettingsChooseWorkspace = document.getElementById('btn-settings-choose-workspace');
+    this.btnSettingsRevealWorkspace = document.getElementById('btn-settings-reveal-workspace');
+    this.btnSettingsClearWorkspace = document.getElementById('btn-settings-clear-workspace');
+    this.settingsAgentBrowsers = document.getElementById('settings-agent-browsers');
+    this.agentBrowsers = [];
+
     // Quiz setup popup + side panel
     this.quizSetupModal = document.getElementById('quiz-setup-modal');
     this.quizTopicInput = document.getElementById('quiz-topic-input');
@@ -198,6 +221,8 @@ class GrauqueApp {
     }
 
     this.refreshAccessibilityStatus();
+    this.renderAgentControls();
+    this.refreshAgentBrowsers();
     this.initUpdateUi();
   }
 
@@ -370,6 +395,8 @@ class GrauqueApp {
       btn.classList.toggle('selected', selected);
       btn.setAttribute('aria-selected', String(selected));
     });
+    // Tool chips follow the model: Low has no tools.
+    this.renderAgentControls();
   }
 
   getModelDisplayName(modelId, isSettings = false) {
@@ -648,6 +675,26 @@ class GrauqueApp {
       if (e.target === this.codePanel) this.closeCodePanel();
     });
 
+    // Agent chips — one popover at a time, closed by Escape or outside click.
+    this.btnBrowseChip?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleAgentPopover('browse');
+    });
+    this.btnFilesChip?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleAgentPopover('files');
+    });
+    this.toggleAgentWeb?.addEventListener('change', (e) => this.setAgentWebEnabled(e.target.checked));
+    this.btnChooseWorkspace?.addEventListener('click', () => this.chooseAgentWorkspace());
+    this.btnChooseWorkspace2?.addEventListener('click', () => this.chooseAgentWorkspace());
+    this.btnRevealWorkspace?.addEventListener('click', () => this.revealAgentWorkspace());
+    this.btnClearWorkspace?.addEventListener('click', () => this.clearAgentWorkspace());
+    this.btnSettingsChooseWorkspace?.addEventListener('click', () => this.chooseAgentWorkspace());
+    this.btnSettingsRevealWorkspace?.addEventListener('click', () => this.revealAgentWorkspace());
+    this.btnSettingsClearWorkspace?.addEventListener('click', () => this.clearAgentWorkspace());
+    this.agentBrowserList?.addEventListener('click', (e) => this.handleAgentBrowserPick(e));
+    this.settingsAgentBrowsers?.addEventListener('click', (e) => this.handleAgentBrowserPick(e));
+
     // Close floating menus when clicking elsewhere
     window.addEventListener('click', (e) => {
       if (this.welcomeWordPop?.classList.contains('open') && !e.target.closest('.welcome-word-wrap')) {
@@ -657,6 +704,10 @@ class GrauqueApp {
       if (this.modelMenuPop?.classList.contains('open') && !e.target.closest('.model-menu')) {
         this.modelMenuPop.classList.remove('open');
         this.modelMenuBtn?.setAttribute('aria-expanded', 'false');
+      }
+      if ((this.browsePopover?.classList.contains('open') || this.filesPopover?.classList.contains('open')) &&
+          !e.target.closest('#btn-browse-chip') && !e.target.closest('#btn-files-chip')) {
+        this.closeAgentPopovers();
       }
     });
 
@@ -793,7 +844,9 @@ class GrauqueApp {
         e.preventDefault();
         this.openSettings();
       } else if (e.key === 'Escape') {
-        if (this.settingsModal?.classList.contains('open')) {
+        if (this.browsePopover?.classList.contains('open') || this.filesPopover?.classList.contains('open')) {
+          this.closeAgentPopovers();
+        } else if (this.settingsModal?.classList.contains('open')) {
           this.closeSettings();
         } else if (this.quizSetupModal?.classList.contains('open')) {
           this.closeQuizSetup();
@@ -2448,6 +2501,136 @@ class GrauqueApp {
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     this.showToast('Snippet downloaded');
+  }
+
+  // --- Agent controls: chips, popovers, workspace, browsers ---------------
+
+  toggleAgentPopover(which) {
+    const openingBrowse = which === 'browse' && !this.browsePopover?.classList.contains('open');
+    const openingFiles = which === 'files' && !this.filesPopover?.classList.contains('open');
+    this.closeAgentPopovers();
+    if (openingBrowse) {
+      this.browsePopover?.classList.add('open');
+      this.btnBrowseChip?.setAttribute('aria-expanded', 'true');
+    } else if (openingFiles) {
+      this.renderAgentControls();
+      this.filesPopover?.classList.add('open');
+      this.btnFilesChip?.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  closeAgentPopovers() {
+    this.browsePopover?.classList.remove('open');
+    this.filesPopover?.classList.remove('open');
+    this.btnBrowseChip?.setAttribute('aria-expanded', 'false');
+    this.btnFilesChip?.setAttribute('aria-expanded', 'false');
+  }
+
+  // Tools ride on the gpt-oss models; Grauque Low is chat-only.
+  agentToolsAvailable() {
+    return String(this.settings?.model || '').includes('gpt-oss');
+  }
+
+  setAgentWebEnabled(enabled) {
+    if (!this.settings) this.settings = {};
+    this.settings.webSearchEnabled = Boolean(enabled);
+    if (window.grauqueApi) window.grauqueApi.saveSettings(this.settings);
+    this.renderAgentControls();
+  }
+
+  async chooseAgentWorkspace() {
+    if (!window.grauqueApi?.agentPickWorkspace) return;
+    const result = await window.grauqueApi.agentPickWorkspace();
+    const picked = result && result.ok ? result.value : null;
+    if (!picked) return;
+    this.settings.agentWorkspace = picked;
+    if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
+    this.closeAgentPopovers();
+    this.renderAgentControls();
+  }
+
+  async revealAgentWorkspace() {
+    if (!this.settings?.agentWorkspace || !window.grauqueApi?.agentReveal) return;
+    try {
+      // No relative path reveals the workspace folder itself.
+      await window.grauqueApi.agentReveal({});
+    } catch (_) {
+      this.showToast('Could not open the folder — it may have moved.');
+    }
+  }
+
+  async clearAgentWorkspace() {
+    this.settings.agentWorkspace = '';
+    if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
+    this.renderAgentControls();
+  }
+
+  async refreshAgentBrowsers() {
+    if (!window.grauqueApi?.agentDetectBrowsers) return;
+    try {
+      const result = await window.grauqueApi.agentDetectBrowsers();
+      const browsers = result && result.ok ? result.value : [];
+      this.agentBrowsers = Array.isArray(browsers) ? browsers : [];
+    } catch (_) {
+      this.agentBrowsers = [];
+    }
+    this.renderAgentBrowsers(this.agentBrowserList);
+    this.renderAgentBrowsers(this.settingsAgentBrowsers);
+  }
+
+  renderAgentBrowsers(container) {
+    if (!container) return;
+    const selected = this.settings?.agentBrowser || 'default';
+    const rows = [{ id: 'default', name: 'Default browser' }, ...(this.agentBrowsers || [])];
+    container.replaceChildren();
+    for (const browser of rows) {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'agent-browser-row' + (browser.id === selected ? ' selected' : '');
+      row.setAttribute('data-browser', browser.id || 'default');
+      row.textContent = browser.name || browser.id || 'Browser';
+      container.appendChild(row);
+    }
+  }
+
+  handleAgentBrowserPick(event) {
+    const row = event.target.closest('.agent-browser-row');
+    if (!row) return;
+    this.settings.agentBrowser = row.getAttribute('data-browser') || 'default';
+    if (window.grauqueApi) window.grauqueApi.saveSettings(this.settings);
+    this.renderAgentBrowsers(this.agentBrowserList);
+    this.renderAgentBrowsers(this.settingsAgentBrowsers);
+  }
+
+  renderAgentControls() {
+    if (!this.settings) return;
+    const webEnabled = this.settings.webSearchEnabled !== false;
+    const workspace = this.settings.agentWorkspace || '';
+    const toolsAvailable = this.agentToolsAvailable();
+
+    const chipTitle = toolsAvailable ? '' : 'Switch to Grauque Max or Medium to use tools';
+    [this.btnBrowseChip, this.btnFilesChip].forEach((chip) => {
+      if (!chip) return;
+      chip.disabled = !toolsAvailable;
+      chip.title = chipTitle;
+    });
+    if (this.btnBrowseChip) this.btnBrowseChip.classList.toggle('active', webEnabled && toolsAvailable);
+    if (this.toggleAgentWeb) this.toggleAgentWeb.checked = webEnabled;
+
+    if (this.filesChipLabel) {
+      this.filesChipLabel.textContent = workspace ? (workspace.split('/').pop() || 'Files') : 'Files';
+    }
+    if (this.btnFilesChip) this.btnFilesChip.classList.toggle('active', Boolean(workspace) && toolsAvailable);
+    if (this.filesPopoverEmpty) this.filesPopoverEmpty.hidden = Boolean(workspace);
+    if (this.filesPopoverActive) this.filesPopoverActive.hidden = !workspace;
+    if (this.filesPopoverName) this.filesPopoverName.textContent = workspace ? (workspace.split('/').pop() || 'Workspace') : '';
+    if (this.filesPopoverPath) this.filesPopoverPath.textContent = workspace;
+    if (this.settingsAgentWorkspacePath) {
+      this.settingsAgentWorkspacePath.textContent = workspace || 'No folder chosen yet.';
+    }
+    [this.btnSettingsRevealWorkspace, this.btnSettingsClearWorkspace].forEach((btn) => {
+      if (btn) btn.disabled = !workspace;
+    });
   }
 
   // --- Local web search, only when asked ----------------------------------

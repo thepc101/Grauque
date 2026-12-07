@@ -107,6 +107,57 @@
       <!-- Composer -->
       <footer class="input-area">
         <div class="input-box-card" id="input-box-card">
+          <!-- Agent tool chips — quiet, above the composer text -->
+          <div class="composer-tool-strip" id="composer-tool-strip">
+            <button type="button" class="tool-chip" id="btn-browse-chip" aria-haspopup="true" aria-expanded="false" title="Web tools and browser">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z"></path>
+              </svg>
+              <span>Browse</span>
+              <svg class="tool-chip-caret" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+              <div class="tool-popover" id="browse-popover" role="menu" aria-label="Web tools">
+                <div class="tool-popover-row">
+                  <div class="tool-popover-text">
+                    <div class="tool-popover-title">Web tools</div>
+                    <div class="tool-popover-sub">Search and read pages from this Mac.</div>
+                  </div>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="toggle-agent-web" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="tool-popover-label">Open links in</div>
+                <div class="agent-browser-list" id="agent-browser-list"></div>
+                <div class="tool-popover-note">Pages are read locally; links open in the selected browser.</div>
+              </div>
+            </button>
+            <button type="button" class="tool-chip" id="btn-files-chip" aria-haspopup="true" aria-expanded="false" title="Workspace folder">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+              <span id="files-chip-label">Files</span>
+              <svg class="tool-chip-caret" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+              <div class="tool-popover" id="files-popover" role="menu" aria-label="Workspace folder">
+                <div class="tool-popover-empty" id="files-popover-empty">
+                  <div class="tool-popover-title">No workspace folder</div>
+                  <div class="tool-popover-sub">Pick a folder and Grauque can read, create, and update files in it — with your approval for every write.</div>
+                  <button type="button" class="btn-secondary tool-popover-action" id="btn-choose-workspace">Choose workspace folder…</button>
+                </div>
+                <div class="tool-popover-active" id="files-popover-active" hidden>
+                  <div class="tool-popover-title" id="files-popover-name"></div>
+                  <div class="tool-popover-path" id="files-popover-path"></div>
+                  <div class="tool-popover-actions">
+                    <button type="button" class="btn-secondary tool-popover-action" id="btn-reveal-workspace">Reveal in Finder</button>
+                    <button type="button" class="btn-secondary tool-popover-action" id="btn-clear-workspace">Stop using this folder</button>
+                  </div>
+                  <button type="button" class="btn-secondary tool-popover-action tool-popover-choose" id="btn-choose-workspace-2">Choose another folder…</button>
+                </div>
+              </div>
+            </button>
+          </div>
+
           <!-- Image attachment preview -->
           <div class="image-preview-strip" id="image-preview-strip" style="display:none;">
             <div class="preview-thumb-container">
@@ -161,7 +212,7 @@
                   </button>
                   <button role="option" data-model="allam-2-7b" data-name="Grauque Low">
                     <svg data-orb="idle" data-orb-size="14" aria-hidden="true"></svg>
-                    <span class="mm-text"><span class="mm-name">Grauque Low</span><span class="mm-desc">Quick lookups</span></span>
+                    <span class="mm-text"><span class="mm-name">Grauque Low</span><span class="mm-desc">Quick lookups · no tools</span></span>
                   </button>
                 </div>
               </div>
@@ -447,7 +498,7 @@
                     </svg>
                   </span>
                   <div class="settings-feature-text">
-                    <div class="settings-feature-title">Web search</div>
+                    <div class="settings-feature-title">Web tools</div>
                     <div class="form-hint">Runs on this Mac. Grauque searches automatically when a question needs current information, then cites its sources.</div>
                   </div>
                   <label class="toggle-switch">
@@ -468,6 +519,40 @@
                   </div>
                   <span class="settings-status-pill">Always on</span>
                 </div>
+              </section>
+
+              <section class="settings-section">
+                <div class="settings-section-head">Agent</div>
+                <div class="form-hint">Pick a folder Grauque can work in. It reads files, answers with them in context, and writes only after you approve a diff.</div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">Workspace folder</div>
+                    <div class="form-hint" id="agent-workspace-path">No folder chosen yet.</div>
+                  </div>
+                  <div class="settings-agent-actions">
+                    <button class="btn-secondary" id="btn-settings-choose-workspace">Choose</button>
+                    <button class="btn-secondary" id="btn-settings-reveal-workspace">Reveal</button>
+                    <button class="btn-secondary" id="btn-settings-clear-workspace">Clear</button>
+                  </div>
+                </div>
+                <div class="settings-row settings-browser-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">Open links in</div>
+                    <div class="form-hint">Detected browsers on this Mac.</div>
+                  </div>
+                </div>
+                <div class="agent-browser-list settings-browser-list" id="settings-agent-browsers"></div>
+                <div class="settings-row">
+                  <div class="settings-row-text">
+                    <div class="settings-feature-title">Ask before writing files</div>
+                    <div class="form-hint">Every write shows a diff first.</div>
+                  </div>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-agent-approve" checked disabled />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+                <div class="form-hint">Files never leave this Mac. No shell, no terminals — reads and approved writes only.</div>
               </section>
 
               <section class="settings-section">
@@ -621,6 +706,7 @@
   <script src="js/student-studio.js"></script>
   <script src="js/memory-manager.js"></script>
   <script src="js/data-export.js"></script>
+  <script src="js/agent-runtime.js"></script>
   <script src="js/groq-client.js"></script>
   <script src="js/app.js"></script>
 </body>
