@@ -4262,6 +4262,17 @@ input:checked + .toggle-slider::before {
   background: #212121;
 }
 
+/* The top bar zone: draggable, and clear of the traffic lights */
+.settings-topdrag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  -webkit-app-region: drag;
+  z-index: 1;
+}
+
 .settings-overlay .settings-dialog {
   width: 100%;
   max-width: none;
@@ -4274,6 +4285,11 @@ input:checked + .toggle-slider::before {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   animation: menuIn 0.14s ease both;
+}
+
+.settings-overlay .settings-layout {
+  height: 100%;
+  padding-top: 48px;
 }
 
 .settings-dialog {
@@ -4367,6 +4383,59 @@ input:checked + .toggle-slider::before {
   justify-content: space-between;
   gap: 16px;
   padding: 22px 26px 14px;
+  -webkit-app-region: no-drag;
+}
+
+.settings-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.settings-header-btn {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.settings-header-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.settings-restore-tab {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  z-index: 87;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #1c1c1e;
+  border: 1px solid var(--hairline-strong);
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.settings-restore-tab:hover {
+  background: #232325;
+  color: var(--text);
 }
 
 .settings-title {
