@@ -1665,7 +1665,7 @@ code[class*="language-"] {
   background: #ffffff;
 }
 
-/* -------- Codex-style run selector — quiet text, flat menu -------- */
+/* -------- Codex-style run selector — macOS menu rows, liquid glass -------- */
 
 .workspace-select {
   position: relative;
@@ -1702,14 +1702,16 @@ code[class*="language-"] {
   bottom: calc(100% + 8px);
   left: 0;
   z-index: 80;
-  width: 248px;
-  background: #1c1c1e;
+  width: 236px;
+  background: rgba(30, 30, 32, 0.78);
+  backdrop-filter: blur(40px) saturate(1.8);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8);
   border: 1px solid var(--hairline-strong);
-  border-radius: 10px;
-  padding: 6px;
+  border-radius: 11px;
+  padding: 5px;
   display: none;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
 }
 
 .workspace-pop.open {
@@ -1722,60 +1724,75 @@ code[class*="language-"] {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 2px 6px;
+  padding: 5px 8px;
 }
 
 .workspace-pop-title {
   font-size: 13px;
   font-weight: 500;
   color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.workspace-pop-sub {
-  display: block;
-  font-size: 11px;
-  color: var(--text-3);
-  margin-top: 1px;
 }
 
 .workspace-pop-sep {
   height: 1px;
   background: var(--hairline);
-  margin: 1px 4px;
+  margin: 2px 4px;
 }
 
-.workspace-pop-actions {
+.workspace-pop-label {
+  font-size: 11px;
+  color: var(--text-3);
+  padding: 0 8px 1px;
+}
+
+.workspace-menu-row {
   display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.workspace-pop-action {
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 450;
   padding: 6px 8px;
   cursor: pointer;
+  text-align: left;
   transition: background 0.1s ease, color 0.1s ease;
 }
 
-.workspace-pop-action:hover {
+.workspace-menu-row:hover {
   background: var(--bg-hover);
   color: var(--text);
+}
+
+.workspace-menu-row.danger {
+  color: #f87171;
+}
+
+.workspace-menu-row.danger:hover {
+  background: var(--danger-dim);
+  color: #fca5a5;
+}
+
+.workspace-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-menu-sub {
+  font-size: 11px;
+  color: var(--text-3);
 }
 
 .workspace-pop-note {
   font-size: 11px;
   color: var(--text-3);
   line-height: 1.4;
-  padding: 0 6px 2px;
+  padding: 2px 8px;
 }
 
 /* -------- Slash commands — compact Apple dropdown, never covers the screen -------- */
@@ -1789,9 +1806,11 @@ code[class*="language-"] {
   max-width: 300px;
   max-height: 176px;
   overflow-y: auto;
-  background: #1c1c1e;
+  background: rgba(30, 30, 32, 0.78);
+  backdrop-filter: blur(40px) saturate(1.8);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8);
   border: 1px solid var(--hairline-strong);
-  border-radius: 10px;
+  border-radius: 11px;
   padding: 4px;
   display: flex;
   flex-direction: column;

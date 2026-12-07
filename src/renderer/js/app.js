@@ -83,10 +83,11 @@ class GrauqueApp {
     this.workspaceSelectLabel = document.getElementById('workspace-select-label');
     this.workspacePop = document.getElementById('workspace-pop');
     this.workspaceWebToggle = document.getElementById('workspace-web-toggle');
-    this.workspacePopFolder = document.getElementById('workspace-pop-folder');
-    this.workspacePopChoose = document.getElementById('workspace-pop-choose');
-    this.workspacePopReveal = document.getElementById('workspace-pop-reveal');
-    this.workspacePopClear = document.getElementById('workspace-pop-clear');
+    this.workspacePopFolder = document.getElementById('workspace-pop-name');
+    this.workspacePopSub = document.getElementById('workspace-pop-sub');
+    this.workspacePopMain = document.getElementById('workspace-pop-main');
+    this.workspacePopAnother = document.getElementById('workspace-pop-another');
+    this.workspacePopStop = document.getElementById('workspace-pop-stop');
     this.settingsAgentWorkspacePath = document.getElementById('agent-workspace-path');
     this.btnSettingsChooseWorkspace = document.getElementById('btn-settings-choose-workspace');
     this.btnSettingsRevealWorkspace = document.getElementById('btn-settings-reveal-workspace');
@@ -739,15 +740,17 @@ class GrauqueApp {
       }
     });
     this.workspaceWebToggle?.addEventListener('change', (e) => this.setAgentWebEnabled(e.target.checked));
-    this.workspacePopChoose?.addEventListener('click', async () => {
+    this.workspacePopMain?.addEventListener('click', async () => {
+      // One row, one obvious action: pick when empty, reveal when set.
+      this.closeWorkspacePop();
+      if (this.settings?.agentWorkspace) await this.revealAgentWorkspace();
+      else await this.chooseAgentWorkspace();
+    });
+    this.workspacePopAnother?.addEventListener('click', async () => {
       this.closeWorkspacePop();
       await this.chooseAgentWorkspace();
     });
-    this.workspacePopReveal?.addEventListener('click', async () => {
-      this.closeWorkspacePop();
-      await this.revealAgentWorkspace();
-    });
-    this.workspacePopClear?.addEventListener('click', async () => {
+    this.workspacePopStop?.addEventListener('click', async () => {
       this.closeWorkspacePop();
       await this.clearAgentWorkspace();
     });
@@ -2842,12 +2845,24 @@ class GrauqueApp {
       this.workspaceSelectLabel.textContent = workspace ? (workspace.split('/').pop() || 'Folder') : 'Folder';
     }
     if (this.workspaceWebToggle) this.workspaceWebToggle.checked = webEnabled;
+
+    // The menu reads like a macOS menu: one row, one action.
     if (this.workspacePopFolder) {
-      this.workspacePopFolder.textContent = workspace ? (workspace.split('/').pop() || 'Workspace') : 'No folder chosen';
+      if (workspace) {
+        this.workspacePopFolder.textContent = workspace.split('/').pop() || 'Workspace';
+        if (this.workspacePopSub) {
+          this.workspacePopSub.hidden = false;
+          this.workspacePopSub.textContent = 'Reveal in Finder';
+        }
+        this.workspacePopMain?.setAttribute('title', 'Reveal in Finder');
+      } else {
+        this.workspacePopFolder.textContent = 'Choose folder…';
+        if (this.workspacePopSub) this.workspacePopSub.hidden = true;
+        this.workspacePopMain?.setAttribute('title', 'Choose the folder the agent works in');
+      }
     }
-    if (this.workspacePopChoose) this.workspacePopChoose.textContent = workspace ? 'Choose another…' : 'Choose folder…';
-    if (this.workspacePopReveal) this.workspacePopReveal.hidden = !workspace;
-    if (this.workspacePopClear) this.workspacePopClear.hidden = !workspace;
+    if (this.workspacePopAnother) this.workspacePopAnother.hidden = !workspace;
+    if (this.workspacePopStop) this.workspacePopStop.hidden = !workspace;
 
     // Settings pane mirrors the same state.
     if (this.settingsAgentWorkspacePath) {

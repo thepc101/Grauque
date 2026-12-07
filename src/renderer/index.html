@@ -163,16 +163,14 @@
                     </label>
                   </div>
                   <div class="workspace-pop-sep"></div>
-                  <div class="workspace-pop-row">
-                    <span class="workspace-pop-title" id="workspace-pop-folder">No folder chosen</span>
-                    <span class="workspace-pop-sub" id="workspace-pop-folder-sub">The agent reads and writes here</span>
-                  </div>
-                  <div class="workspace-pop-actions">
-                    <button type="button" class="workspace-pop-action" id="workspace-pop-choose">Choose folder…</button>
-                    <button type="button" class="workspace-pop-action" id="workspace-pop-reveal" hidden>Reveal</button>
-                    <button type="button" class="workspace-pop-action" id="workspace-pop-clear" hidden>Clear</button>
-                  </div>
-                  <div class="workspace-pop-note">Every write shows a diff first. Nothing leaves this Mac.</div>
+                  <div class="workspace-pop-label">Workspace</div>
+                  <button type="button" class="workspace-menu-row" id="workspace-pop-main">
+                    <span class="workspace-menu-name" id="workspace-pop-name">Choose folder…</span>
+                    <span class="workspace-menu-sub" id="workspace-pop-sub" hidden>The agent reads and writes here</span>
+                  </button>
+                  <button type="button" class="workspace-menu-row" id="workspace-pop-another" hidden>Choose another…</button>
+                  <button type="button" class="workspace-menu-row danger" id="workspace-pop-stop" hidden>Stop using this folder</button>
+                  <div class="workspace-pop-note">Writes always show a diff first.</div>
                 </div>
               </div>
             </div>
