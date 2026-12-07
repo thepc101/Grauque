@@ -4257,6 +4257,25 @@ input:checked + .toggle-slider::before {
 
 /* -------- Settings: left nav, calm panes, real hierarchy -------- */
 
+/* Full-screen settings — ChatGPT-style */
+.settings-overlay {
+  background: #212121;
+}
+
+.settings-overlay .settings-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: #212121;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: menuIn 0.14s ease both;
+}
+
 .settings-dialog {
   width: min(860px, calc(100vw - 56px));
   max-width: none;
@@ -4271,13 +4290,13 @@ input:checked + .toggle-slider::before {
 }
 
 .settings-nav {
-  width: 212px;
+  width: 240px;
   flex-shrink: 0;
   padding: 20px 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 3px;
-  background: rgba(255, 255, 255, 0.022);
+  background: #1a1a1c;
   border-right: 1px solid var(--hairline);
 }
 
@@ -4369,6 +4388,11 @@ input:checked + .toggle-slider::before {
   min-height: 0;
   overflow-y: auto;
   padding: 0 26px 24px;
+}
+
+/* On a full screen, content reads at a comfortable width, not stretched. */
+.settings-overlay .settings-pane {
+  max-width: 720px;
 }
 
 .settings-pane {

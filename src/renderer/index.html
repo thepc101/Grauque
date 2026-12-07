@@ -434,8 +434,8 @@
     <span>Quiz</span>
   </button>
 
-  <!-- Settings Modal -->
-  <div class="modal-overlay" id="settings-modal">
+  <!-- Settings — full screen, ChatGPT-style -->
+  <div class="modal-overlay settings-overlay" id="settings-modal">
     <div class="modal-dialog settings-dialog">
       <div class="settings-layout">
         <aside class="settings-nav" aria-label="Settings sections">
@@ -447,12 +447,23 @@
             </svg>
             <span>General</span>
           </button>
-          <button type="button" class="settings-nav-item" data-settings-tab="tools">
+          <button type="button" class="settings-nav-item" data-settings-tab="agents">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"></circle>
-              <path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z"></path>
+              <circle cx="6" cy="6" r="3"></circle>
+              <circle cx="6" cy="18" r="3"></circle>
+              <circle cx="18" cy="12" r="3"></circle>
+              <line x1="6" y1="9" x2="6" y2="15"></line>
+              <path d="M15 12H9c0-3 3-3 6-3"></path>
             </svg>
-            <span>Tools &amp; skills</span>
+            <span>Agents</span>
+          </button>
+          <button type="button" class="settings-nav-item" data-settings-tab="skills">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18h6"></path>
+              <path d="M10 22h4"></path>
+              <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path>
+            </svg>
+            <span>Skills</span>
           </button>
           <button type="button" class="settings-nav-item" data-settings-tab="shortcuts">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -545,9 +556,9 @@
               </details>
             </div>
 
-            <div class="settings-pane" data-settings-pane="tools" hidden>
+            <div class="settings-pane" data-settings-pane="agents" hidden>
               <section class="settings-section">
-                <div class="settings-section-head">Built in</div>
+                <div class="settings-section-head">Web tools</div>
                 <div class="settings-feature-row">
                   <span class="settings-feature-icon">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -556,7 +567,7 @@
                     </svg>
                   </span>
                   <div class="settings-feature-text">
-                    <div class="settings-feature-title">Web tools</div>
+                    <div class="settings-feature-title">Search and read pages</div>
                     <div class="form-hint">Runs on this Mac. Grauque searches automatically when a question needs current information, then cites its sources.</div>
                   </div>
                   <label class="toggle-switch">
@@ -564,23 +575,10 @@
                     <span class="toggle-slider"></span>
                   </label>
                 </div>
-                <div class="settings-feature-row">
-                  <span class="settings-feature-icon">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                      <polyline points="14 2 14 8 20 8"></polyline>
-                    </svg>
-                  </span>
-                  <div class="settings-feature-text">
-                    <div class="settings-feature-title">Attachments</div>
-                    <div class="form-hint">Drop a PDF or image into the composer. Grauque reads it and keeps the document in context for follow-up questions.</div>
-                  </div>
-                  <span class="settings-status-pill">Always on</span>
-                </div>
               </section>
 
               <section class="settings-section">
-                <div class="settings-section-head">Agent</div>
+                <div class="settings-section-head">Workspace</div>
                 <div class="form-hint">Pick a folder Grauque can work in. It reads files, answers with them in context, and writes only after you approve a diff.</div>
                 <div class="settings-row">
                   <div class="settings-row-text">
@@ -611,6 +609,25 @@
                   </label>
                 </div>
                 <div class="form-hint">Files never leave this Mac. No shell, no terminals — reads and approved writes only.</div>
+              </section>
+            </div>
+
+            <div class="settings-pane" data-settings-pane="skills" hidden>
+              <section class="settings-section">
+                <div class="settings-section-head">Built in</div>
+                <div class="settings-feature-row">
+                  <span class="settings-feature-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                  </span>
+                  <div class="settings-feature-text">
+                    <div class="settings-feature-title">Attachments</div>
+                    <div class="form-hint">Drop a PDF or image into the composer. Grauque reads it and keeps the document in context for follow-up questions.</div>
+                  </div>
+                  <span class="settings-status-pill">Always on</span>
+                </div>
               </section>
 
               <section class="settings-section">

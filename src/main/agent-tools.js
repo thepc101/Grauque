@@ -485,7 +485,8 @@ function detectBrowsers({ homeDir = os.homedir(), appDirs } = {}) {
 }
 
 function mkdir(root, relativePath = '') {
-  const target = resolveInside(workspaceRoot(root), String(relativePath || ''));
+  // allowMissing: the branch folder is about to exist, not already there.
+  const target = resolveInside(workspaceRoot(root), String(relativePath || ''), { allowMissing: true });
   try {
     fs.mkdirSync(target, { recursive: true });
   } catch (error) {

@@ -3957,9 +3957,13 @@ class GrauqueApp {
         title: 'General',
         subtitle: 'Your key, model, and how Grauque writes.'
       },
-      tools: {
-        title: 'Tools & skills',
-        subtitle: 'What Grauque can use, and how it handles special requests.'
+      agents: {
+        title: 'Agents',
+        subtitle: 'Where Grauque can work, and what it may do there.'
+      },
+      skills: {
+        title: 'Skills',
+        subtitle: 'What Grauque knows how to handle.'
       },
       shortcuts: {
         title: 'Shortcuts',
