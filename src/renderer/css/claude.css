@@ -483,13 +483,13 @@ summary:focus-visible {
 
 .welcome-title {
   font-family: var(--font-display);
-  font-size: 27px;
-  font-weight: 400;
+  font-size: 28px;
+  font-weight: 500;
   letter-spacing: -0.01em;
-  line-height: 1.4;
+  line-height: 1.2;
   color: var(--text);
   text-wrap: balance;
-  animation: titleIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+  animation: titleIn 0.16s ease both;
 }
 
 @keyframes titleIn {
@@ -798,11 +798,6 @@ summary:focus-visible {
   min-height: 20px;
 }
 
-.assistant-status svg[data-orb] {
-  color: var(--text-2);
-  flex-shrink: 0;
-}
-
 .status-label {
   color: var(--text-3);
 }
@@ -865,20 +860,13 @@ summary:focus-visible {
   white-space: pre-wrap;
 }
 
-/* Assistant body — an iMessage-shaped bubble, tail at the bottom left */
+/* Assistant body — ChatGPT-exact plain text, no bubble */
 .assistant-body {
-  background: rgba(255, 255, 255, 0.045);
+  background: transparent;
   color: var(--text);
   font-size: 16px;
   line-height: 1.7;
   word-break: break-word;
-  padding: 12px 16px;
-  border-radius: 20px 20px 20px 4px;
-}
-
-/* A quiz launcher stands on its own — no bubble around it. */
-.assistant-body:has(.quiz-inline-launcher) {
-  background: transparent;
   padding: 0;
   border-radius: 0;
 }
@@ -1031,8 +1019,8 @@ summary:focus-visible {
 
 .code-block-container {
   background: #0d0d0d;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
+  border: none;
+  border-radius: 12px;
   margin: 14px 0;
   overflow: hidden;
 }
@@ -1041,10 +1029,10 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 13px;
-  font-size: 11.5px;
+  padding: 6px 12px;
+  font-size: 11px;
   color: var(--text-3);
-  border-bottom: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .code-lang-label {
@@ -1104,17 +1092,15 @@ summary:focus-visible {
   right: 0;
   bottom: 0;
   width: min(560px, 46vw);
-  background: rgba(24, 24, 26, 0.97);
-  backdrop-filter: blur(40px) saturate(1.6);
-  -webkit-backdrop-filter: blur(40px) saturate(1.6);
+  background: #1c1c1e;
   border-left: 1px solid var(--hairline-strong);
-  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.45), var(--inset-light);
   z-index: 90;
   display: flex;
   flex-direction: column;
   transform: translateX(100%);
   visibility: hidden;
   transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.24s;
+  will-change: transform;
 }
 
 .code-panel.open {
@@ -1143,9 +1129,9 @@ summary:focus-visible {
 }
 
 .code-panel-lang {
-  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12.5px;
-  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1230,62 +1216,6 @@ summary:focus-visible {
 .code-expand-btn:hover {
   background: var(--bg-hover);
   color: var(--text);
-}
-
-/* -------- Agent tool pills — Antigravity-style, in the composer bar -------- */
-
-.composer-tool-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 2px;
-}
-
-.tool-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 27px;
-  padding: 0 11px;
-  background: transparent;
-  border: 1px solid var(--hairline);
-  border-radius: 999px;
-  color: var(--text-3);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
-}
-
-.tool-chip:hover {
-  border-color: var(--hairline-strong);
-  color: var(--text-2);
-}
-
-.tool-chip.active {
-  border-color: rgba(138, 180, 255, 0.35);
-  color: var(--text-2);
-}
-
-.tool-chip:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.tool-chip-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.4;
-  flex-shrink: 0;
-  transition: opacity 0.12s ease, background 0.12s ease;
-}
-
-.tool-chip.active .tool-chip-dot {
-  opacity: 1;
-  background: #8ab4f8;
 }
 
 .agent-browser-list {
@@ -1703,37 +1633,38 @@ summary:focus-visible {
   color: var(--text);
 }
 
-/* -------- Slash commands — quiet list above the composer -------- */
+/* -------- Slash commands — compact Apple dropdown, never covers the screen -------- */
 
 .slash-menu {
   position: absolute;
-  bottom: calc(100% + 10px);
+  bottom: calc(100% + 6px);
   left: 0;
   z-index: 85;
-  min-width: 260px;
-  max-height: 264px;
+  min-width: 216px;
+  max-width: 300px;
+  max-height: 176px;
   overflow-y: auto;
   background: #1c1c1e;
   border: 1px solid var(--hairline-strong);
-  border-radius: 12px;
-  padding: 5px;
+  border-radius: 10px;
+  padding: 4px;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  animation: menuIn 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: menuIn 0.1s ease both;
 }
 
 .slash-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   background: transparent;
   border: none;
-  border-radius: 8px;
+  border-radius: 6px;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 13px;
-  padding: 7px 9px;
+  font-size: 12.5px;
+  padding: 5px 8px;
   cursor: pointer;
   text-align: left;
   transition: background 0.1s ease, color 0.1s ease;
@@ -1746,15 +1677,10 @@ summary:focus-visible {
 }
 
 .slash-cmd {
-  font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12.5px;
+  font-weight: 550;
   color: var(--text);
   flex-shrink: 0;
-}
-
-.slash-row:hover .slash-cmd,
-.slash-row.selected .slash-cmd {
-  color: var(--text);
 }
 
 .slash-desc {
@@ -3587,6 +3513,43 @@ input:checked + .toggle-slider::before {
   border: 1px solid var(--hairline);
   border-radius: var(--radius-md);
   padding: 12px 14px 12px 16px;
+}
+
+/* Code gets the same treatment: one quiet Open row in the reply */
+.code-launcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 10px 14px 10px 16px;
+  margin-top: 14px;
+}
+
+.code-launcher-text {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.code-launcher-btn {
+  background: var(--text);
+  border: none;
+  border-radius: 999px;
+  color: #212121;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 14px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.code-launcher-btn:hover {
+  background: #ffffff;
+  transform: scale(1.03);
 }
 
 .quiz-launcher-text {

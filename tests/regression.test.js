@@ -173,16 +173,14 @@ assert(html.includes('id="welcome-word"'), 'welcome word-switcher kept');
 assert(html.includes('data-orb'), 'orb identity kept');
 assert(html.includes('id="code-panel"'), 'code side panel exists');
 assert(html.includes('id="btn-code-panel-copy"') && html.includes('id="btn-code-panel-download"'), 'panel copy and download exist');
-assert(app.includes('openCodePanel') && app.includes('closeCodePanel'), 'code panel is wired');
-assert(app.includes('.code-expand-btn'), 'expand clicks are delegated');
+assert(app.includes('openCodePanelFromMessage') && app.includes('closeCodePanel'), 'code panel is wired');
 const css = read('src/renderer/css/claude.css');
-assert(css.includes('.code-expand-btn'), 'code blocks expose an expand action');
 assert(/\.code-panel\.open\s*\{/.test(css), 'code panel has an open state');
 
 // Composer agent chips + Agent settings (Task 9, restyled flat per user).
-assert(html.includes('id="btn-browse-chip"') && html.includes('id="btn-files-chip"'), 'composer tool chips exist');
+assert(!html.includes('btn-browse-chip') && !html.includes('btn-files-chip'), 'no pills in the composer');
 assert(html.includes('id="settings-agent-browsers"'), 'browser picker lives in settings');
-assert(!html.includes('id="browse-popover"') && !html.includes('id="files-popover"'), 'no popover chrome on the chips');
+assert(!html.includes('id="browse-popover"') && !html.includes('id="files-popover"'), 'no popover chrome on the composer');
 assert(html.includes('id="agent-workspace-path"'), 'Agent settings section exists');
 assert(app.includes('renderAgentControls') && app.includes('refreshAgentBrowsers'), 'agent controls are rendered');
 assert(app.includes('agentPickWorkspace') && app.includes('agentBrowser'), 'workspace/browser settings wired');
@@ -214,5 +212,13 @@ assert(html.includes('id="slash-menu"'), 'slash command menu exists');
 assert(app.includes('slashCommands'), 'slash commands are defined');
 assert(app.includes('completeSlashCommand'), 'slash completion is wired');
 assert(app.includes('expandSlashPrompt'), 'prompts expand at send time');
+
+// Premium pass: calm status, quiz-style code launcher, ChatGPT-exact reply text.
+assert(!html.includes('status-orb-slot'), 'no blinking orb in the live status row');
+assert(!app.includes('mountStatusOrb'), 'status orb mount removed');
+assert(!app.includes('.code-expand-btn'), 'no expand button cluttering code headers');
+assert(app.includes('renderCodeLauncher'), 'code gets a quiz-style Open launcher');
+assert(/\.assistant-body\s*\{[^}]*background:\s*transparent/s.test(css), 'assistant replies are plain text, ChatGPT-exact');
+assert(css.includes('.code-launcher'), 'code launcher styles exist');
 
 console.log('PASS release regression checks');

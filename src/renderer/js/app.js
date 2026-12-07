@@ -78,10 +78,8 @@ class GrauqueApp {
     this.btnCodePanelCopy = document.getElementById('btn-code-panel-copy');
     this.btnCodePanelDownload = document.getElementById('btn-code-panel-download');
 
-    // Agent tool chips, flat toggles, and settings
-    this.btnBrowseChip = document.getElementById('btn-browse-chip');
-    this.btnFilesChip = document.getElementById('btn-files-chip');
-    this.filesChipLabel = document.getElementById('files-chip-label');
+    // Agent settings and slash-command actions. No pills in the composer:
+    // tools live in Settings and behind the / commands.
     this.settingsAgentWorkspacePath = document.getElementById('agent-workspace-path');
     this.btnSettingsChooseWorkspace = document.getElementById('btn-settings-choose-workspace');
     this.btnSettingsRevealWorkspace = document.getElementById('btn-settings-reveal-workspace');
@@ -661,12 +659,6 @@ class GrauqueApp {
       if (!result?.success) this.showToast('Could not open this PDF — it may have moved.');
     };
     this.messagesContainer?.addEventListener('click', (e) => {
-      // Long code reads better beside the chat; Expand opens the side panel.
-      const expandBtn = e.target.closest('.code-expand-btn');
-      if (expandBtn) {
-        this.openCodePanel(expandBtn.closest('.code-block-container'));
-        return;
-      }
       const card = e.target.closest('.msg-attached-pdf[data-pdf-path]');
       if (card) openPdfChip(card);
     });
@@ -728,12 +720,7 @@ class GrauqueApp {
       if (e.target === this.codePanel) this.closeCodePanel();
     });
 
-    // Agent chips are direct actions: Browse toggles web tools, Files picks
-    // the workspace. Everything else lives in Settings.
-    this.btnBrowseChip?.addEventListener('click', () => {
-      this.setAgentWebEnabled(this.settings?.webSearchEnabled === false);
-    });
-    this.btnFilesChip?.addEventListener('click', () => this.chooseAgentWorkspace());
+    // Agent controls live in Settings; slash commands are the composer path.
     this.btnSettingsChooseWorkspace?.addEventListener('click', () => this.chooseAgentWorkspace());
     this.btnSettingsRevealWorkspace?.addEventListener('click', () => this.revealAgentWorkspace());
     this.btnSettingsClearWorkspace?.addEventListener('click', () => this.clearAgentWorkspace());
@@ -1681,6 +1668,12 @@ class GrauqueApp {
 
       const bodyEl = row.querySelector(`#body-${idx}`);
       if (bodyEl && !isAudioOverview) this.decorateCitations(bodyEl, msg.sources);
+
+      // Code gets the quiz treatment: a quiet Open row, not a sidebar that
+      // jumps out on its own.
+      if (bodyEl && !isAudioOverview && !quizData) {
+        this.renderCodeLauncher(bodyEl, msg, idx);
+      }
     }
 
     this.messagesContainer.appendChild(row);
@@ -2159,7 +2152,6 @@ class GrauqueApp {
       <div class="assistant-container">
         <div class="assistant-content-wrapper">
           <div class="assistant-status" id="status-row-${assistantIndex}">
-            <span class="status-orb-slot" id="orb-${assistantIndex}"></span>
             <span class="status-label" id="status-${assistantIndex}">Thinking</span>
             <span class="status-speed" id="speed-${assistantIndex}"></span>
           </div>
@@ -2193,14 +2185,11 @@ class GrauqueApp {
     const reasoningWrapEl = () => runEl('reasoning-wrapper');
     const speedEl = () => runEl('speed');
     const statusEl = () => runEl('status');
-    const orbSlot = () => runEl('orb');
 
-    let statusOrb = this.mountStatusOrb(orbSlot(), 'reasoning');
-
-    const setStatus = (label, orbState) => {
+    // Calm, text-only status — no blinking lights, ChatGPT-quiet.
+    const setStatus = (label) => {
       const status = statusEl();
       if (status && typeof label === 'string') status.textContent = label;
-      if (orbState) statusOrb = this.mountStatusOrb(orbSlot(), orbState, statusOrb);
     };
 
     // A moment of visible thinking — the orb runs while the model works,
@@ -2217,7 +2206,6 @@ class GrauqueApp {
       cancelScheduledRender();
       this.groqClient.cancelActiveRequest();
       finishRun();
-      try { statusOrb?.destroy?.(); } catch (_) { /* already gone */ }
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
       const stalledBody = bodyEl();
       if (stalledBody) {
@@ -2376,7 +2364,6 @@ class GrauqueApp {
       clearTimeout(watchdog);
       cancelScheduledRender();
       finishRun();
-      try { statusOrb?.destroy?.(); } catch (_) {}
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
       const message = String(err?.message || err);
       const rateLimited = Boolean(err?.rateLimited) ||
@@ -2451,7 +2438,6 @@ class GrauqueApp {
           chat.updatedAt = Date.now();
 
           // The live status line disappears once the answer lands.
-          try { statusOrb?.destroy?.(); } catch (_) {}
           document.getElementById(`status-row-${assistantIndex}`)?.remove();
 
           // When the chat is not on screen, only state updates; returning
@@ -2562,6 +2548,9 @@ class GrauqueApp {
             this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
             this.renderSourcesUI(row, assistantMsg, assistantIndex);
             if (!assistantMsg.isAudioOverview) this.decorateCitations(body, assistantMsg.sources);
+            if (!assistantMsg.isAudioOverview && !quizData) {
+              this.renderCodeLauncher(body, assistantMsg, assistantIndex);
+            }
           }
 
           this.setGenerating(false);
@@ -2586,23 +2575,6 @@ class GrauqueApp {
     }).catch(failGeneration);
   }
 
-  // --- Thinking Orbs status indicator -------------------------------------
-
-  mountStatusOrb(slot, state, previousOrb) {
-    if (!slot || !window.ThinkingOrbs?.mountOrb) return previousOrb || null;
-    try { previousOrb?.destroy?.(); } catch (_) {}
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('width', '15');
-    svg.setAttribute('height', '15');
-    svg.setAttribute('aria-hidden', 'true');
-    slot.replaceChildren(svg);
-    try {
-      return window.ThinkingOrbs.mountOrb(svg, { state, size: 15, density: 0.7, label: 'Grauque is working' });
-    } catch (_) {
-      return null;
-    }
-  }
-
   // --- Code panel — long code reads better beside the chat ------------------
 
   codePanelExtensionFor(lang) {
@@ -2620,17 +2592,97 @@ class GrauqueApp {
     return map[key] || 'txt';
   }
 
-  openCodePanel(container) {
-    if (!this.codePanel || !this.codePanelBody || !container) return;
-    const pre = container.querySelector('pre');
-    if (!pre) return;
+  extractCodeBlocks(content) {
+    const blocks = [];
+    const re = /```([A-Za-z0-9_+-]*)\r?\n([\s\S]*?)```/g;
+    let match;
+    while ((match = re.exec(String(content || ''))) !== null) {
+      const code = match[2].replace(/\r?\n$/, '');
+      if (code.trim()) blocks.push({ lang: (match[1] || 'text').toLowerCase(), code });
+    }
+    return blocks;
+  }
 
-    const lang = container.querySelector('.code-lang-label')?.textContent?.trim() || 'Code';
-    if (this.codePanelLang) this.codePanelLang.textContent = lang;
-    this.codePanelBody.replaceChildren(pre.cloneNode(true));
-    this._codePanelLang = lang;
+  // Quiz-style: a quiet launcher row in the reply opens code beside the chat.
+  renderCodeLauncher(body, msg, idx) {
+    if (!body || !msg) return;
+    if (body.querySelector('.code-launcher')) return;
+    const blocks = this.extractCodeBlocks(msg.content);
+    if (blocks.length === 0) return;
+    if (body.querySelector('.quiz-inline-launcher, .audio-overview-widget')) return;
+
+    const launcher = document.createElement('div');
+    launcher.className = 'code-launcher';
+    const label = blocks.length === 1
+      ? `${this.escapeHtml(this.codeLanguageName(blocks[0].lang))} · ${blocks[0].code.split('\n').length} lines`
+      : `${blocks.length} code blocks`;
+    launcher.innerHTML = `
+      <span class="code-launcher-text">${label}</span>
+      <button class="code-launcher-btn btn-open-code" data-idx="${idx}">Open</button>
+    `;
+    launcher.querySelector('.btn-open-code')?.addEventListener('click', () => {
+      this.openCodePanelFromMessage(msg, idx);
+    });
+    body.appendChild(launcher);
+  }
+
+  codeLanguageName(lang) {
+    const names = {
+      javascript: 'JavaScript', js: 'JavaScript', typescript: 'TypeScript', ts: 'TypeScript',
+      html: 'HTML', markup: 'HTML', css: 'CSS', json: 'JSON', python: 'Python', py: 'Python',
+      ruby: 'Ruby', go: 'Go', rust: 'Rust', java: 'Java', kotlin: 'Kotlin', swift: 'Swift',
+      c: 'C', cpp: 'C++', csharp: 'C#', php: 'PHP', sql: 'SQL', bash: 'Shell', sh: 'Shell',
+      yaml: 'YAML', toml: 'TOML', markdown: 'Markdown', md: 'Markdown', text: 'Code'
+    };
+    return names[String(lang || '').toLowerCase()] || 'Code';
+  }
+
+  openCodePanelFromMessage(msg, idx) {
+    if (!this.codePanel || !this.codePanelBody) return;
+    const blocks = this.extractCodeBlocks(msg?.content);
+    if (blocks.length === 0) return;
+
+    // Tabs, one per block, so long answers stay navigable.
+    const tabs = document.getElementById('code-panel-tabs');
+    if (tabs) {
+      tabs.replaceChildren();
+      tabs.hidden = blocks.length < 2;
+      blocks.forEach((block, index) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'canvas-tab' + (index === 0 ? ' active' : '');
+        tab.textContent = this.codeLanguageName(block.lang) + (blocks.length > 1 ? ` ${index + 1}` : '');
+        tab.addEventListener('click', () => {
+          tabs.querySelectorAll('.canvas-tab').forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          this.renderCodePanelBlock(block);
+        });
+        tabs.appendChild(tab);
+      });
+    }
+
+    this.renderCodePanelBlock(blocks[0]);
     this.codePanel.classList.add('open');
     this.codePanel.setAttribute('aria-hidden', 'false');
+  }
+
+  renderCodePanelBlock(block) {
+    if (!this.codePanelBody) return;
+    const lang = block.lang === 'markup' ? 'markup' : block.lang;
+    if (this.codePanelLang) this.codePanelLang.textContent = this.codeLanguageName(block.lang);
+    this._codePanelLang = block.lang;
+
+    let highlighted = this.escapeHtml(block.code);
+    if (window.Prism?.languages?.[lang]) {
+      try { highlighted = window.Prism.highlight(block.code, window.Prism.languages[lang], lang); } catch (_) {}
+    }
+
+    const pre = document.createElement('pre');
+    const code = document.createElement('code');
+    code.className = `language-${lang}`;
+    code.innerHTML = highlighted;
+    pre.appendChild(code);
+    this.codePanelBody.replaceChildren(pre);
   }
 
   closeCodePanel() {
@@ -2671,11 +2723,6 @@ class GrauqueApp {
   }
 
   // --- Agent controls: chips, workspace, browsers ---------------------------
-
-  // Tools ride on the gpt-oss models; Grauque Low is chat-only.
-  agentToolsAvailable() {
-    return String(this.settings?.model || '').includes('gpt-oss');
-  }
 
   setAgentWebEnabled(enabled) {
     if (!this.settings) this.settings = {};
@@ -2747,21 +2794,7 @@ class GrauqueApp {
 
   renderAgentControls() {
     if (!this.settings) return;
-    const webEnabled = this.settings.webSearchEnabled !== false;
     const workspace = this.settings.agentWorkspace || '';
-    const toolsAvailable = this.agentToolsAvailable();
-
-    const chipTitle = toolsAvailable ? '' : 'Switch to Grauque Max or Medium to use tools';
-    [this.btnBrowseChip, this.btnFilesChip].forEach((chip) => {
-      if (!chip) return;
-      chip.disabled = !toolsAvailable;
-      chip.title = chipTitle;
-    });
-    if (this.btnBrowseChip) this.btnBrowseChip.classList.toggle('active', webEnabled && toolsAvailable);
-    if (this.btnFilesChip) this.btnFilesChip.classList.toggle('active', Boolean(workspace) && toolsAvailable);
-    if (this.filesChipLabel) {
-      this.filesChipLabel.textContent = workspace ? (workspace.split('/').pop() || 'Files') : 'Files';
-    }
     if (this.settingsAgentWorkspacePath) {
       this.settingsAgentWorkspacePath.textContent = workspace || 'No folder chosen yet.';
     }
@@ -3211,13 +3244,11 @@ class GrauqueApp {
     statusRow.className = 'assistant-status';
     statusRow.id = `status-row-${assistantIndex}`;
     statusRow.innerHTML = `
-      <span class="status-orb-slot" id="orb-${assistantIndex}"></span>
       <span class="status-label" id="status-${assistantIndex}">Working</span>
       <span class="status-speed" id="speed-${assistantIndex}"></span>
     `;
     const anchor = document.getElementById(`reasoning-wrapper-${assistantIndex}`) || body;
     body.parentElement.insertBefore(statusRow, anchor);
-    this.mountStatusOrb(document.getElementById(`orb-${assistantIndex}`), 'reasoning');
 
     // A pending write approval re-appears exactly where it was.
     if (assistantMsg?.pendingApproval && typeof this.showApprovalCard === 'function') {
