@@ -179,10 +179,11 @@ const css = read('src/renderer/css/claude.css');
 assert(css.includes('.code-expand-btn'), 'code blocks expose an expand action');
 assert(/\.code-panel\.open\s*\{/.test(css), 'code panel has an open state');
 
-// Composer agent chips + Agent settings (Task 9).
+// Composer agent chips + Agent settings (Task 9, restyled flat per user).
 assert(html.includes('id="btn-browse-chip"') && html.includes('id="btn-files-chip"'), 'composer tool chips exist');
-assert(html.includes('id="browse-popover"') && html.includes('id="agent-browser-list"'), 'browser picker exists');
-assert(html.includes('id="agent-workspace-path"') && html.includes('id="settings-agent-browsers"'), 'Agent settings section exists');
+assert(html.includes('id="settings-agent-browsers"'), 'browser picker lives in settings');
+assert(!html.includes('id="browse-popover"') && !html.includes('id="files-popover"'), 'no popover chrome on the chips');
+assert(html.includes('id="agent-workspace-path"'), 'Agent settings section exists');
 assert(app.includes('renderAgentControls') && app.includes('refreshAgentBrowsers'), 'agent controls are rendered');
 assert(app.includes('agentPickWorkspace') && app.includes('agentBrowser'), 'workspace/browser settings wired');
 
@@ -191,5 +192,27 @@ assert(app.includes('this.activeRun'), 'active run is tracked');
 assert(app.includes('mountActiveRunUI'), 'returning to a chat restores live run UI');
 assert(app.includes('declineApproval'), 'stop/delete can decline a pending write');
 assert(app.includes('this.activeRun.chatId'), 'run is bound to its chat');
+
+// Agent execution: approvals, activity, sources (Task 11).
+assert(html.includes('js/agent-runtime.js'), 'agent runtime loaded');
+assert(app.includes('window.AgentRuntime.createToolExecutor'), 'tool executor wired');
+assert(app.includes('createApprovalGate'), 'approval gate wired');
+assert(app.includes('onToolCallStart'), 'intermediate narration can be cleared');
+assert(app.includes('assistantMsg.activity'), 'activity persists on the message');
+assert(app.includes('pendingApproval'), 'approval cards are transient');
+assert(app.includes('webSearchEnabled = true'), 'explicit web requests enable web tools');
+assert(css.includes('.agent-activity') && css.includes('.approval-card'), 'agent UI styles exist');
+// Canvas panel — created files open beside the chat, closable and reopenable.
+assert(html.includes('id="canvas-panel"'), 'created-file canvas panel exists');
+assert(app.includes('openCanvasFile'), 'agent writes open the canvas');
+assert(app.includes('registerAgentFile'), 'created files are tracked on the message');
+assert(css.includes('.canvas-preview-toggle'), 'canvas has a code/preview toggle');
+assert(html.includes('id="canvas-restore-tab"'), 'canvas can be reopened after closing');
+
+// Slash commands — basic, opencode-style (user request).
+assert(html.includes('id="slash-menu"'), 'slash command menu exists');
+assert(app.includes('slashCommands'), 'slash commands are defined');
+assert(app.includes('completeSlashCommand'), 'slash completion is wired');
+assert(app.includes('expandSlashPrompt'), 'prompts expand at send time');
 
 console.log('PASS release regression checks');

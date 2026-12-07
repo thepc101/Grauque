@@ -78,28 +78,29 @@ class GrauqueApp {
     this.btnCodePanelCopy = document.getElementById('btn-code-panel-copy');
     this.btnCodePanelDownload = document.getElementById('btn-code-panel-download');
 
-    // Agent tool chips, popovers, and settings
+    // Agent tool chips, flat toggles, and settings
     this.btnBrowseChip = document.getElementById('btn-browse-chip');
-    this.browsePopover = document.getElementById('browse-popover');
     this.btnFilesChip = document.getElementById('btn-files-chip');
-    this.filesPopover = document.getElementById('files-popover');
     this.filesChipLabel = document.getElementById('files-chip-label');
-    this.filesPopoverEmpty = document.getElementById('files-popover-empty');
-    this.filesPopoverActive = document.getElementById('files-popover-active');
-    this.filesPopoverName = document.getElementById('files-popover-name');
-    this.filesPopoverPath = document.getElementById('files-popover-path');
-    this.btnChooseWorkspace = document.getElementById('btn-choose-workspace');
-    this.btnChooseWorkspace2 = document.getElementById('btn-choose-workspace-2');
-    this.btnRevealWorkspace = document.getElementById('btn-reveal-workspace');
-    this.btnClearWorkspace = document.getElementById('btn-clear-workspace');
-    this.toggleAgentWeb = document.getElementById('toggle-agent-web');
-    this.agentBrowserList = document.getElementById('agent-browser-list');
     this.settingsAgentWorkspacePath = document.getElementById('agent-workspace-path');
     this.btnSettingsChooseWorkspace = document.getElementById('btn-settings-choose-workspace');
     this.btnSettingsRevealWorkspace = document.getElementById('btn-settings-reveal-workspace');
     this.btnSettingsClearWorkspace = document.getElementById('btn-settings-clear-workspace');
     this.settingsAgentBrowsers = document.getElementById('settings-agent-browsers');
     this.agentBrowsers = [];
+
+    // Slash commands — basic, quiet, above the composer.
+    this.slashMenu = document.getElementById('slash-menu');
+    this.slashSelected = 0;
+    this.slashCommands = [
+      { cmd: 'new', desc: 'Start a new chat', kind: 'action' },
+      { cmd: 'quiz', desc: 'Quiz me on a topic', kind: 'prompt' },
+      { cmd: 'flashcards', desc: 'Make flashcards for a topic', kind: 'prompt' },
+      { cmd: 'audio', desc: 'Audio overview of a topic', kind: 'prompt' },
+      { cmd: 'search', desc: 'Search the web', kind: 'prompt' },
+      { cmd: 'files', desc: 'Choose the workspace folder', kind: 'action' },
+      { cmd: 'browse', desc: 'Toggle web tools', kind: 'action' }
+    ];
 
     // Quiz setup popup + side panel
     this.quizSetupModal = document.getElementById('quiz-setup-modal');
@@ -168,6 +169,32 @@ class GrauqueApp {
 
     // Memory modal
     this.memoryManager = new MemoryManager(this);
+
+    // Agent: one approval gate and one executor for the whole app.
+    this.approvalGate = null;
+    this.agentExecutor = null;
+    if (window.AgentRuntime && window.grauqueApi) {
+      this.approvalGate = window.AgentRuntime.createApprovalGate();
+      this.agentExecutor = window.AgentRuntime.createToolExecutor({
+        api: window.grauqueApi,
+        requestApproval: (plan) => this.requestWriteApproval(plan),
+        onActivity: (entry) => this.recordAgentActivity(entry)
+      });
+    }
+
+    // Canvas — files the agent creates open beside the chat
+    this.canvasPanel = document.getElementById('canvas-panel');
+    this.canvasPanelName = document.getElementById('canvas-panel-name');
+    this.canvasBody = document.getElementById('canvas-body');
+    this.canvasTabs = document.getElementById('canvas-tabs');
+    this.btnCanvasPreview = document.getElementById('btn-canvas-preview');
+    this.btnCanvasOpenBrowser = document.getElementById('btn-canvas-open-browser');
+    this.btnCanvasReveal = document.getElementById('btn-canvas-reveal');
+    this.btnCloseCanvas = document.getElementById('btn-close-canvas');
+    this.canvasRestoreTab = document.getElementById('canvas-restore-tab');
+    this.canvasFiles = [];
+    this.canvasActivePath = null;
+    this.canvasPreviewOn = false;
     this.btnOpenMemory = document.getElementById('btn-open-memory');
     this.memoryModal = document.getElementById('memory-modal');
     this.confirmModal = document.getElementById('confirm-modal');
@@ -519,9 +546,32 @@ class GrauqueApp {
           this.stateStore.saveDraft(chatId, value);
         }
       }, 400);
+      this.updateSlashMenu();
     });
 
     this.chatInput?.addEventListener('keydown', (e) => {
+      if (this.slashMenuOpen()) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.moveSlashSelection(1);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.moveSlashSelection(-1);
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          this.completeSlashCommand();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this.closeSlashMenu();
+          return;
+        }
+      }
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         this.handleSend();
@@ -678,25 +728,37 @@ class GrauqueApp {
       if (e.target === this.codePanel) this.closeCodePanel();
     });
 
-    // Agent chips — one popover at a time, closed by Escape or outside click.
-    this.btnBrowseChip?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleAgentPopover('browse');
+    // Agent chips are direct actions: Browse toggles web tools, Files picks
+    // the workspace. Everything else lives in Settings.
+    this.btnBrowseChip?.addEventListener('click', () => {
+      this.setAgentWebEnabled(this.settings?.webSearchEnabled === false);
     });
-    this.btnFilesChip?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.toggleAgentPopover('files');
-    });
-    this.toggleAgentWeb?.addEventListener('change', (e) => this.setAgentWebEnabled(e.target.checked));
-    this.btnChooseWorkspace?.addEventListener('click', () => this.chooseAgentWorkspace());
-    this.btnChooseWorkspace2?.addEventListener('click', () => this.chooseAgentWorkspace());
-    this.btnRevealWorkspace?.addEventListener('click', () => this.revealAgentWorkspace());
-    this.btnClearWorkspace?.addEventListener('click', () => this.clearAgentWorkspace());
+    this.btnFilesChip?.addEventListener('click', () => this.chooseAgentWorkspace());
     this.btnSettingsChooseWorkspace?.addEventListener('click', () => this.chooseAgentWorkspace());
     this.btnSettingsRevealWorkspace?.addEventListener('click', () => this.revealAgentWorkspace());
     this.btnSettingsClearWorkspace?.addEventListener('click', () => this.clearAgentWorkspace());
-    this.agentBrowserList?.addEventListener('click', (e) => this.handleAgentBrowserPick(e));
     this.settingsAgentBrowsers?.addEventListener('click', (e) => this.handleAgentBrowserPick(e));
+
+    // Canvas — created files live beside the chat until closed.
+    this.btnCloseCanvas?.addEventListener('click', () => this.closeCanvas());
+    this.canvasRestoreTab?.addEventListener('click', () => this.reopenCanvas());
+    this.btnCanvasPreview?.addEventListener('click', () => this.toggleCanvasPreview());
+    this.btnCanvasOpenBrowser?.addEventListener('click', () => {
+      if (this.canvasActivePath && window.grauqueApi?.agentOpenFile) {
+        window.grauqueApi.agentOpenFile(this.canvasActivePath).catch(() => {});
+      }
+    });
+    this.btnCanvasReveal?.addEventListener('click', () => {
+      if (this.canvasActivePath && window.grauqueApi?.agentReveal) {
+        window.grauqueApi.agentReveal(this.canvasActivePath).catch(() => {});
+      }
+    });
+    this.canvasTabs?.addEventListener('click', (e) => {
+      const tab = e.target.closest('.canvas-tab');
+      if (!tab) return;
+      const path = tab.getAttribute('data-path');
+      if (path) this.openCanvasFile(path);
+    });
 
     // Close floating menus when clicking elsewhere
     window.addEventListener('click', (e) => {
@@ -707,10 +769,6 @@ class GrauqueApp {
       if (this.modelMenuPop?.classList.contains('open') && !e.target.closest('.model-menu')) {
         this.modelMenuPop.classList.remove('open');
         this.modelMenuBtn?.setAttribute('aria-expanded', 'false');
-      }
-      if ((this.browsePopover?.classList.contains('open') || this.filesPopover?.classList.contains('open')) &&
-          !e.target.closest('#btn-browse-chip') && !e.target.closest('#btn-files-chip')) {
-        this.closeAgentPopovers();
       }
     });
 
@@ -847,9 +905,7 @@ class GrauqueApp {
         e.preventDefault();
         this.openSettings();
       } else if (e.key === 'Escape') {
-        if (this.browsePopover?.classList.contains('open') || this.filesPopover?.classList.contains('open')) {
-          this.closeAgentPopovers();
-        } else if (this.settingsModal?.classList.contains('open')) {
+        if (this.settingsModal?.classList.contains('open')) {
           this.closeSettings();
         } else if (this.quizSetupModal?.classList.contains('open')) {
           this.closeQuizSetup();
@@ -857,6 +913,8 @@ class GrauqueApp {
           this.closeConfirm();
         } else if (this.codePanel?.classList.contains('open')) {
           this.closeCodePanel();
+        } else if (this.canvasPanel?.classList.contains('open')) {
+          this.closeCanvas();
         }
       }
     });
@@ -1135,6 +1193,12 @@ class GrauqueApp {
   }
 
   saveConversations() {
+    // Approval cards are transient UI state — never persisted.
+    for (const chat of this.conversations || []) {
+      for (const message of chat.messages || []) {
+        if (message.pendingApproval) message.pendingApproval = null;
+      }
+    }
     const persist = () => localStorage.setItem('grauque_conversations', JSON.stringify(this.conversations));
     try {
       persist();
@@ -1581,6 +1645,11 @@ class GrauqueApp {
       this.wireAssistantActionButtons(row, idx, msg);
       this.renderSourcesUI(row, msg, idx);
 
+      // A finished agent run keeps its step list under the answer.
+      if (Array.isArray(msg.activity) && msg.activity.length > 0) {
+        this.renderAgentActivity(msg, idx);
+      }
+
       // A quiz lives in the side panel; chat keeps a quiet launcher for it.
       const quizData = this.quizManager.extractQuizData(msg.content);
       if (quizData) {
@@ -1970,7 +2039,7 @@ class GrauqueApp {
   }
 
   async handleSend() {
-    const text = this.chatInput.value.trim();
+    let text = this.chatInput.value.trim();
     const attachedImage = this.currentAttachedImage;
     const attachedPdf = this.currentAttachedPdf;
 
@@ -1979,6 +2048,19 @@ class GrauqueApp {
       this.showToast('Still reading the document — one moment.');
       return;
     }
+
+    // Slash commands typed in full run their action right here.
+    const bareCommand = text.match(/^\/(new|files|browse)$/i);
+    if (bareCommand && !attachedImage && !attachedPdf) {
+      this.chatInput.value = '';
+      this.chatInput.style.height = 'auto';
+      this.runSlashAction(bareCommand[1].toLowerCase());
+      return;
+    }
+
+    // /quiz, /flashcards, /audio, /search expand into the phrasing the
+    // skills already understand.
+    text = this.expandSlashPrompt(text);
 
     // A quiz request opens the setup popup — questions and difficulty first.
     if (!this.quizPromptComposed && text && !attachedImage && !attachedPdf && this.isQuizRequest(text)) {
@@ -2102,6 +2184,7 @@ class GrauqueApp {
       startedAt: Date.now(),
       steps: []
     };
+    const runStartedAt = this.activeRun.startedAt;
     const runEl = (suffix) => {
       if (!this.activeRun || this.activeRun.chatId !== chat.id) return null;
       return document.getElementById(`${suffix}-${assistantIndex}`);
@@ -2238,10 +2321,27 @@ class GrauqueApp {
       // Skills are optional; carry on without one.
     }
 
-    // Local web search — only when the user actually asks for it.
+    // The agent can run tools (web + workspace). When it does, the old
+    // one-shot prefetch is skipped — the model searches and reads itself.
+    const explicitWeb = this.wantsWebSearch(userText);
+    if (explicitWeb && this.settings.webSearchEnabled === false) {
+      // Asking for the web means web tools, even if they were switched off.
+      this.settings.webSearchEnabled = true;
+      if (window.grauqueApi) window.grauqueApi.saveSettings(this.settings);
+      this.renderAgentControls();
+    }
+    const agentTools = window.AgentRuntime?.toolSpecs({
+      webEnabled: this.settings.webSearchEnabled !== false,
+      hasWorkspace: Boolean(this.settings.agentWorkspace)
+    }) || [];
+    const visionBlocked = Boolean(window.GroqClient?.needsVisionFor?.(chat.messages.slice(0, -1)));
+    const modelSupportsTools = String(modelToUse).includes('gpt-oss');
+    const agentActive = agentTools.length > 0 && modelSupportsTools && !visionBlocked;
+
+    // Local web search — the tool-less fallback for vision turns and Grauque Low.
     let webContext = null;
     let webSearchFailed = false;
-    if (this.settings.webSearchEnabled !== false && this.wantsWebSearch(userText) && window.grauqueApi?.webSearch) {
+    if (!agentActive && this.settings.webSearchEnabled !== false && this.wantsWebSearch(userText) && window.grauqueApi?.webSearch) {
       setStatus('Searching the web', 'searching');
       try {
         const query = this.extractSearchQuery(userText);
@@ -2305,6 +2405,19 @@ class GrauqueApp {
       webContext,
       webSearchFailed,
       audioMode,
+      agent: agentActive ? {
+        tools: agentTools,
+        executeTool: this.agentExecutor,
+        onToolCallStart: () => {
+          // A tool call replaces the partial narration on screen.
+          pendingText = '';
+          pendingReasoning = '';
+          const toolBody = bodyEl();
+          if (toolBody) toolBody.innerHTML = '';
+        },
+        maxRounds: 4,
+        maxCalls: 10
+      } : null,
       onStatus: (label) => setStatus(label, 'working'),
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
         if (fullText && statusEl() && statusEl().textContent !== 'Responding') {
@@ -2456,6 +2569,14 @@ class GrauqueApp {
           if (!finalMetrics.stopped) {
             this.queueMemoryLearn(chat.messages.slice(0, assistantIndex), fullText);
           }
+          if (Array.isArray(assistantMsg.activity) && assistantMsg.activity.length > 0) {
+            assistantMsg.activitySummary = window.AgentRuntime?.formatActivitySummary?.(
+              assistantMsg.activity,
+              Date.now() - runStartedAt
+            ) || `Worked · ${assistantMsg.activity.length} steps`;
+            this.renderAgentActivity(assistantMsg, assistantIndex);
+            this.updateCanvasRestoreTab();
+          }
           this.scrollToBottom();
         };
 
@@ -2549,28 +2670,7 @@ class GrauqueApp {
     this.showToast('Snippet downloaded');
   }
 
-  // --- Agent controls: chips, popovers, workspace, browsers ---------------
-
-  toggleAgentPopover(which) {
-    const openingBrowse = which === 'browse' && !this.browsePopover?.classList.contains('open');
-    const openingFiles = which === 'files' && !this.filesPopover?.classList.contains('open');
-    this.closeAgentPopovers();
-    if (openingBrowse) {
-      this.browsePopover?.classList.add('open');
-      this.btnBrowseChip?.setAttribute('aria-expanded', 'true');
-    } else if (openingFiles) {
-      this.renderAgentControls();
-      this.filesPopover?.classList.add('open');
-      this.btnFilesChip?.setAttribute('aria-expanded', 'true');
-    }
-  }
-
-  closeAgentPopovers() {
-    this.browsePopover?.classList.remove('open');
-    this.filesPopover?.classList.remove('open');
-    this.btnBrowseChip?.setAttribute('aria-expanded', 'false');
-    this.btnFilesChip?.setAttribute('aria-expanded', 'false');
-  }
+  // --- Agent controls: chips, workspace, browsers ---------------------------
 
   // Tools ride on the gpt-oss models; Grauque Low is chat-only.
   agentToolsAvailable() {
@@ -2591,7 +2691,6 @@ class GrauqueApp {
     if (!picked) return;
     this.settings.agentWorkspace = picked;
     if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
-    this.closeAgentPopovers();
     this.renderAgentControls();
   }
 
@@ -2620,7 +2719,6 @@ class GrauqueApp {
     } catch (_) {
       this.agentBrowsers = [];
     }
-    this.renderAgentBrowsers(this.agentBrowserList);
     this.renderAgentBrowsers(this.settingsAgentBrowsers);
   }
 
@@ -2644,7 +2742,6 @@ class GrauqueApp {
     if (!row) return;
     this.settings.agentBrowser = row.getAttribute('data-browser') || 'default';
     if (window.grauqueApi) window.grauqueApi.saveSettings(this.settings);
-    this.renderAgentBrowsers(this.agentBrowserList);
     this.renderAgentBrowsers(this.settingsAgentBrowsers);
   }
 
@@ -2661,22 +2758,293 @@ class GrauqueApp {
       chip.title = chipTitle;
     });
     if (this.btnBrowseChip) this.btnBrowseChip.classList.toggle('active', webEnabled && toolsAvailable);
-    if (this.toggleAgentWeb) this.toggleAgentWeb.checked = webEnabled;
-
+    if (this.btnFilesChip) this.btnFilesChip.classList.toggle('active', Boolean(workspace) && toolsAvailable);
     if (this.filesChipLabel) {
       this.filesChipLabel.textContent = workspace ? (workspace.split('/').pop() || 'Files') : 'Files';
     }
-    if (this.btnFilesChip) this.btnFilesChip.classList.toggle('active', Boolean(workspace) && toolsAvailable);
-    if (this.filesPopoverEmpty) this.filesPopoverEmpty.hidden = Boolean(workspace);
-    if (this.filesPopoverActive) this.filesPopoverActive.hidden = !workspace;
-    if (this.filesPopoverName) this.filesPopoverName.textContent = workspace ? (workspace.split('/').pop() || 'Workspace') : '';
-    if (this.filesPopoverPath) this.filesPopoverPath.textContent = workspace;
     if (this.settingsAgentWorkspacePath) {
       this.settingsAgentWorkspacePath.textContent = workspace || 'No folder chosen yet.';
     }
     [this.btnSettingsRevealWorkspace, this.btnSettingsClearWorkspace].forEach((btn) => {
       if (btn) btn.disabled = !workspace;
     });
+  }
+
+  // --- Agent run: approvals, activity, created files ------------------------
+
+  requestWriteApproval(plan) {
+    if (!this.activeRun || !this.approvalGate) return Promise.resolve(false);
+    const msg = this.activeRun.assistantMsg;
+    return this.approvalGate.request(plan, (pending, finish) => {
+      msg.pendingApproval = { ...pending, finish };
+      this.showApprovalCard(msg, this.activeRun.assistantIndex);
+    });
+  }
+
+  showApprovalCard(msg, idx) {
+    const plan = msg?.pendingApproval;
+    if (!plan) return;
+    const row = document.getElementById(`msg-${idx}`);
+    if (!row) return;
+    const body = document.getElementById(`body-${idx}`);
+    if (!body) return;
+
+    let card = document.getElementById(`approval-${idx}`);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'approval-card';
+      card.id = `approval-${idx}`;
+      const actionsBar = document.getElementById(`actions-${idx}`);
+      if (actionsBar?.parentElement) {
+        actionsBar.parentElement.insertBefore(card, actionsBar);
+      } else {
+        body.parentElement.insertBefore(card, body.nextSibling);
+      }
+    }
+
+    const title = plan.isNew ? 'Write' : 'Update';
+    const diffLines = String(plan.diff?.text || '')
+      .split('\n')
+      .slice(2) // drop the unified-diff file headers
+      .filter((line) => line.startsWith('+') || line.startsWith('-') || line.startsWith('@@') || line.trim() === '')
+      .slice(0, 400);
+    const diffHtml = diffLines.map((line) => {
+      const escaped = this.escapeHtml(line) || '&nbsp;';
+      if (line.startsWith('+')) return `<div class="diff-line add">${escaped}</div>`;
+      if (line.startsWith('-')) return `<div class="diff-line del">${escaped}</div>`;
+      if (line.startsWith('@@')) return `<div class="diff-line hunk">${escaped}</div>`;
+      return `<div class="diff-line">${escaped}</div>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="approval-head">
+        <span class="approval-title">${this.escapeHtml(title)} ${this.escapeHtml(plan.path)}</span>
+        <span class="approval-count">+${plan.additions ?? 0} −${plan.deletions ?? 0}</span>
+      </div>
+      ${plan.summary ? `<div class="approval-summary">${this.escapeHtml(plan.summary)}</div>` : ''}
+      <div class="approval-diff">${diffHtml || '<div class="diff-line">No changes to show.</div>'}</div>
+      <div class="approval-actions">
+        <button class="btn-secondary approval-cancel">Cancel</button>
+        <button class="btn-primary approval-allow">Allow</button>
+      </div>
+    `;
+
+    card.querySelector('.approval-cancel')?.addEventListener('click', () => {
+      msg.pendingApproval = null;
+      card.remove();
+      this.approvalGate?.decline();
+    });
+    card.querySelector('.approval-allow')?.addEventListener('click', () => {
+      const finish = msg.pendingApproval?.finish;
+      msg.pendingApproval = null;
+      card.remove();
+      if (typeof finish === 'function') finish(true);
+      else this.approvalGate?.resolve(true);
+    });
+  }
+
+  declineApproval() {
+    this.approvalGate?.decline();
+    if (this.activeRun?.assistantMsg) this.activeRun.assistantMsg.pendingApproval = null;
+    document.querySelectorAll('.approval-card').forEach((card) => card.remove());
+  }
+
+  recordAgentActivity(entry) {
+    if (!entry) return;
+    const msg = this.activeRun?.assistantMsg;
+    if (!msg) return;
+    if (!Array.isArray(msg.activity)) msg.activity = [];
+    msg.activity.push(entry);
+    this.activeRun.steps.push(entry);
+
+    // Sources merge, deduped by URL.
+    if (Array.isArray(entry.sources) && entry.sources.length > 0) {
+      const seen = new Set((msg.sources || []).map((source) => source.url));
+      msg.sources = [...(msg.sources || []), ...entry.sources.filter((source) => source.url && !seen.has(source.url))];
+    }
+
+    // A created file becomes a canvas tab and opens beside the chat.
+    if (entry.kind === 'write' && entry.path) {
+      this.registerAgentFile(msg, entry.path);
+      this.openCanvasFile(entry.path);
+    }
+
+    this.renderAgentActivity(msg, this.activeRun.assistantIndex, true);
+  }
+
+  registerAgentFile(msg, filePath) {
+    if (!Array.isArray(msg.agentFiles)) msg.agentFiles = [];
+    if (!msg.agentFiles.includes(filePath)) msg.agentFiles.push(filePath);
+    if (!this.canvasFiles.includes(filePath)) this.canvasFiles.push(filePath);
+    this.updateCanvasRestoreTab();
+  }
+
+  renderAgentActivity(msg, idx, live = false) {
+    if (!msg || !Array.isArray(msg.activity) || msg.activity.length === 0) return;
+    const row = document.getElementById(`msg-${idx}`);
+    if (!row) return;
+    const body = document.getElementById(`body-${idx}`);
+    if (!body) return;
+
+    let activity = document.getElementById(`agent-activity-${idx}`);
+    if (!activity) {
+      activity = document.createElement('details');
+      activity.className = 'agent-activity';
+      activity.id = `agent-activity-${idx}`;
+      const actionsBar = document.getElementById(`actions-${idx}`);
+      if (actionsBar?.parentElement) {
+        actionsBar.parentElement.insertBefore(activity, actionsBar);
+      } else {
+        body.parentElement.insertBefore(activity, body.nextSibling);
+      }
+    }
+
+    const summary = live
+      ? `Working · ${msg.activity.length} step${msg.activity.length === 1 ? '' : 's'}`
+      : (msg.activitySummary || `Worked · ${msg.activity.length} step${msg.activity.length === 1 ? '' : 's'}`);
+    activity.open = live;
+
+    // Plain text rows, opencode-style: dot, verb, quiet detail.
+    const rows = msg.activity.map((entry) => `
+      <div class="agent-activity-row">
+        <span class="agent-activity-dot" aria-hidden="true"></span>
+        <span class="agent-activity-label">${this.escapeHtml(entry.label || '')}</span>
+        ${entry.detail ? `<span class="agent-activity-detail">${this.escapeHtml(entry.detail)}</span>` : ''}
+        ${entry.kind === 'write' && entry.path ? `
+          <button class="agent-activity-link btn-canvas-open" data-path="${this.escapeHtml(entry.path)}">view</button>` : ''}
+      </div>
+    `).join('');
+
+    activity.innerHTML = `<summary>${this.escapeHtml(summary)}</summary><div class="agent-activity-body">${rows}</div>`;
+
+    activity.querySelectorAll('.btn-canvas-open').forEach((button) => {
+      button.addEventListener('click', () => this.openCanvasFile(button.getAttribute('data-path')));
+    });
+  }
+
+  // --- Canvas: created files beside the chat --------------------------------
+
+  canvasLanguageFor(path) {
+    const ext = String(path || '').split('.').pop().toLowerCase();
+    const map = {
+      js: 'javascript', mjs: 'javascript', jsx: 'javascript',
+      ts: 'typescript', tsx: 'typescript',
+      html: 'markup', htm: 'markup', xml: 'markup', svg: 'markup',
+      css: 'css', scss: 'css',
+      json: 'json', md: 'markdown', markdown: 'markdown',
+      py: 'python', rb: 'ruby', go: 'go', rs: 'rust',
+      java: 'java', kt: 'kotlin', swift: 'swift',
+      c: 'c', h: 'c', cpp: 'cpp', hpp: 'cpp', cs: 'csharp',
+      php: 'php', sql: 'sql', sh: 'bash', bash: 'bash', zsh: 'bash',
+      yml: 'yaml', yaml: 'yaml', toml: 'toml', txt: 'text'
+    };
+    return map[ext] || 'text';
+  }
+
+  isHtmlFile(path) {
+    return /\.html?$/i.test(String(path || ''));
+  }
+
+  async openCanvasFile(filePath) {
+    if (!filePath || !window.grauqueApi?.agentReadFile || !this.canvasBody) return;
+    let content = '';
+    try {
+      const result = await window.grauqueApi.agentReadFile(filePath);
+      content = result && result.ok ? String(result.value?.content || '') : '';
+    } catch (_) {
+      this.showToast('Could not read the file — it may have moved.');
+      return;
+    }
+
+    this.canvasActivePath = filePath;
+    if (this.canvasPanelName) {
+      this.canvasPanelName.textContent = filePath.split('/').pop() || filePath;
+      this.canvasPanelName.title = filePath;
+    }
+
+    // Tabs appear the moment more than one file exists in the run.
+    if (this.canvasFiles.length > 1 && this.canvasTabs) {
+      this.canvasTabs.hidden = false;
+      this.canvasTabs.replaceChildren();
+      for (const path of this.canvasFiles) {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'canvas-tab' + (path === filePath ? ' active' : '');
+        tab.setAttribute('data-path', path);
+        tab.textContent = path.split('/').pop() || path;
+        this.canvasTabs.appendChild(tab);
+      }
+    } else if (this.canvasTabs) {
+      this.canvasTabs.hidden = true;
+    }
+
+    const isHtml = this.isHtmlFile(filePath);
+    if (this.btnCanvasPreview) this.btnCanvasPreview.hidden = !isHtml;
+    if (this.btnCanvasOpenBrowser) this.btnCanvasOpenBrowser.hidden = !isHtml;
+    if (!isHtml) this.canvasPreviewOn = false;
+
+    this.renderCanvasContent(filePath, content);
+    this.canvasPanel?.classList.add('open');
+    this.canvasPanel?.setAttribute('aria-hidden', 'false');
+    if (this.canvasRestoreTab) this.canvasRestoreTab.hidden = true;
+  }
+
+  renderCanvasContent(filePath, content) {
+    if (!this.canvasBody) return;
+    this.canvasBody.replaceChildren();
+
+    if (this.canvasPreviewOn && this.isHtmlFile(filePath)) {
+      const frame = document.createElement('iframe');
+      frame.className = 'canvas-preview-frame';
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms');
+      frame.setAttribute('title', 'Rendered preview');
+      frame.srcdoc = content;
+      this.canvasBody.appendChild(frame);
+      if (this.btnCanvasPreview) this.btnCanvasPreview.classList.add('active');
+      return;
+    }
+
+    if (this.btnCanvasPreview) this.btnCanvasPreview.classList.remove('active');
+
+    const pre = document.createElement('pre');
+    const code = document.createElement('code');
+    const lang = this.canvasLanguageFor(filePath);
+    let highlighted = this.escapeHtml(content);
+    if (window.Prism?.languages?.[lang]) {
+      try { highlighted = window.Prism.highlight(content, window.Prism.languages[lang], lang); } catch (_) {}
+    }
+    code.className = `language-${lang}`;
+    code.innerHTML = highlighted;
+    pre.appendChild(code);
+    this.canvasBody.appendChild(pre);
+  }
+
+  toggleCanvasPreview() {
+    this.canvasPreviewOn = !this.canvasPreviewOn;
+    if (!this.canvasActivePath) return;
+    window.grauqueApi?.agentReadFile(this.canvasActivePath).then((result) => {
+      const content = result && result.ok ? String(result.value?.content || '') : '';
+      this.renderCanvasContent(this.canvasActivePath, content);
+    }).catch(() => {});
+  }
+
+  closeCanvas() {
+    this.canvasPanel?.classList.remove('open');
+    this.canvasPanel?.setAttribute('aria-hidden', 'true');
+    this.canvasBody?.replaceChildren();
+    this.updateCanvasRestoreTab();
+  }
+
+  reopenCanvas() {
+    if (this.canvasActivePath) {
+      this.openCanvasFile(this.canvasActivePath);
+    }
+  }
+
+  updateCanvasRestoreTab() {
+    if (!this.canvasRestoreTab) return;
+    const closed = !this.canvasPanel?.classList.contains('open');
+    this.canvasRestoreTab.hidden = !(closed && this.canvasFiles.length > 0);
   }
 
   // --- Local web search, only when asked ----------------------------------
@@ -2735,6 +3103,94 @@ class GrauqueApp {
     this.groqClient.cancelActiveRequest();
     if (this.activeRun) this.activeRun = null;
     this.setGenerating(false);
+  }
+
+  // --- Slash commands — basic, quiet, above the composer --------------------
+
+  slashMenuOpen() {
+    return Boolean(this.slashMenu && !this.slashMenu.hidden);
+  }
+
+  matchingSlashCommands() {
+    const value = this.chatInput?.value || '';
+    if (!value.startsWith('/')) return [];
+    const term = value.slice(1).split(/\s/)[0].toLowerCase();
+    return this.slashCommands.filter((item) => item.cmd.startsWith(term));
+  }
+
+  updateSlashMenu() {
+    if (!this.slashMenu) return;
+    const matches = this.matchingSlashCommands();
+    if (matches.length === 0) {
+      this.closeSlashMenu();
+      return;
+    }
+    if (this.slashSelected >= matches.length) this.slashSelected = 0;
+
+    this.slashMenu.replaceChildren();
+    matches.forEach((item, index) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'slash-row' + (index === this.slashSelected ? ' selected' : '');
+      row.setAttribute('role', 'option');
+      row.innerHTML = `<span class="slash-cmd">/${this.escapeHtml(item.cmd)}</span><span class="slash-desc">${this.escapeHtml(item.desc)}</span>`;
+      row.addEventListener('click', () => {
+        this.slashSelected = index;
+        this.completeSlashCommand();
+      });
+      this.slashMenu.appendChild(row);
+    });
+
+    this.slashMenu.hidden = false;
+  }
+
+  moveSlashSelection(delta) {
+    const matches = this.matchingSlashCommands();
+    if (matches.length === 0) return;
+    this.slashSelected = (this.slashSelected + delta + matches.length) % matches.length;
+    this.updateSlashMenu();
+  }
+
+  completeSlashCommand() {
+    const matches = this.matchingSlashCommands();
+    const item = matches[this.slashSelected] || matches[0];
+    if (!item || !this.chatInput) return;
+    this.closeSlashMenu();
+    if (item.kind === 'action') {
+      this.chatInput.value = '';
+      this.chatInput.style.height = 'auto';
+      this.runSlashAction(item.cmd);
+      this.chatInput.focus();
+      return;
+    }
+    // Prompt commands complete in place and expand at send time.
+    const rest = (this.chatInput.value || '').replace(/^\/[a-z]*\s*/i, '');
+    this.chatInput.value = `/${item.cmd} ${rest}`.trim() + ' ';
+    this.chatInput.style.height = 'auto';
+    this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
+    this.chatInput.focus();
+  }
+
+  closeSlashMenu() {
+    if (this.slashMenu) this.slashMenu.hidden = true;
+  }
+
+  runSlashAction(cmd) {
+    if (cmd === 'new') this.createNewConversation();
+    if (cmd === 'files') this.chooseAgentWorkspace();
+    if (cmd === 'browse') this.setAgentWebEnabled(this.settings?.webSearchEnabled === false);
+  }
+
+  expandSlashPrompt(text) {
+    const value = String(text || '').trim();
+    const match = value.match(/^\/(quiz|flashcards|audio|search)\s+([\s\S]+)$/i);
+    if (!match) return value;
+    const cmd = match[1].toLowerCase();
+    const rest = match[2].trim();
+    if (cmd === 'quiz') return `Quiz me on ${rest}. 10 questions.`;
+    if (cmd === 'flashcards') return `Make flashcards for ${rest}.`;
+    if (cmd === 'audio') return `Give me an audio overview of ${rest}.`;
+    return `Search the web for ${rest}.`;
   }
 
   // Stopping, deleting, or quitting must never leave a write waiting.
