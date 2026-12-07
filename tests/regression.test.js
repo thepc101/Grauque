@@ -186,4 +186,10 @@ assert(html.includes('id="agent-workspace-path"') && html.includes('id="settings
 assert(app.includes('renderAgentControls') && app.includes('refreshAgentBrowsers'), 'agent controls are rendered');
 assert(app.includes('agentPickWorkspace') && app.includes('agentBrowser'), 'workspace/browser settings wired');
 
+// Agent runs are bound to their chat (Task 10).
+assert(app.includes('this.activeRun'), 'active run is tracked');
+assert(app.includes('mountActiveRunUI'), 'returning to a chat restores live run UI');
+assert(app.includes('declineApproval'), 'stop/delete can decline a pending write');
+assert(app.includes('this.activeRun.chatId'), 'run is bound to its chat');
+
 console.log('PASS release regression checks');

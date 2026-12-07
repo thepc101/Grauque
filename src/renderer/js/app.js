@@ -224,6 +224,9 @@ class GrauqueApp {
     this.renderAgentControls();
     this.refreshAgentBrowsers();
     this.initUpdateUi();
+
+    // Quitting with a write pending must decline it, not strand it.
+    window.addEventListener('beforeunload', () => this.declineApproval());
   }
 
   // ---- In-app updater: quiet pill, live progress, in-app restart prompt ----
@@ -1190,6 +1193,8 @@ class GrauqueApp {
 
     this.clearAttachedPdf();
     this.renderMessages(chat.messages);
+    // A run still streaming in this chat picks its row back up.
+    this.mountActiveRunUI();
     this.renderHistoryList();
     this.updateNavButtons();
 
@@ -1232,6 +1237,8 @@ class GrauqueApp {
 
   deleteConversation(id, event) {
     if (event) event.stopPropagation();
+    // Deleting the chat a run belongs to must not leave a write pending.
+    if (this.activeRun?.chatId === id) this.declineApproval();
     this.conversations = this.conversations.filter(c => c.id !== id);
     this.stateStore?.clearAllForChat(id);
     this.saveConversations();
@@ -2086,22 +2093,39 @@ class GrauqueApp {
 
     this.setGenerating(true);
 
-    const bodyEl = document.getElementById(`body-${assistantIndex}`);
-    const reasoningWrapEl = document.getElementById(`reasoning-wrapper-${assistantIndex}`);
-    const speedEl = document.getElementById(`speed-${assistantIndex}`);
-    const statusEl = document.getElementById(`status-${assistantIndex}`);
-    const orbSlot = document.getElementById(`orb-${assistantIndex}`);
+    // The run is bound to its chat: streaming writes re-query the DOM on each
+    // update, so switching away and back never breaks or duplicates the row.
+    this.activeRun = {
+      chatId: chat.id,
+      assistantIndex,
+      assistantMsg,
+      startedAt: Date.now(),
+      steps: []
+    };
+    const runEl = (suffix) => {
+      if (!this.activeRun || this.activeRun.chatId !== chat.id) return null;
+      return document.getElementById(`${suffix}-${assistantIndex}`);
+    };
+    const bodyEl = () => runEl('body');
+    const reasoningWrapEl = () => runEl('reasoning-wrapper');
+    const speedEl = () => runEl('speed');
+    const statusEl = () => runEl('status');
+    const orbSlot = () => runEl('orb');
 
-    let statusOrb = this.mountStatusOrb(orbSlot, 'reasoning');
+    let statusOrb = this.mountStatusOrb(orbSlot(), 'reasoning');
 
     const setStatus = (label, orbState) => {
-      if (statusEl && typeof label === 'string') statusEl.textContent = label;
-      if (orbState) statusOrb = this.mountStatusOrb(orbSlot, orbState, statusOrb);
+      const status = statusEl();
+      if (status && typeof label === 'string') status.textContent = label;
+      if (orbState) statusOrb = this.mountStatusOrb(orbSlot(), orbState, statusOrb);
     };
 
     // A moment of visible thinking — the orb runs while the model works,
     // and the answer reveals the moment content arrives. No artificial delay.
     let finalized = false;
+    const finishRun = () => {
+      if (this.activeRun && this.activeRun.chatId === chat.id) this.activeRun = null;
+    };
     // Safety net: a stalled stream or tool must never leave the app thinking
     // forever. The client has its own timeout; this catches everything else.
     const watchdog = setTimeout(() => {
@@ -2109,13 +2133,17 @@ class GrauqueApp {
       finalized = true;
       cancelScheduledRender();
       this.groqClient.cancelActiveRequest();
+      finishRun();
       try { statusOrb?.destroy?.(); } catch (_) { /* already gone */ }
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
-      bodyEl.innerHTML = `<div class="empty-response-note"><span>Grauque stopped waiting — the connection stalled. Your API key and settings are fine; try again.</span><button class="empty-response-retry" id="retry-stalled-${assistantIndex}">Ask again</button></div>`;
-      document.getElementById(`retry-stalled-${assistantIndex}`)?.addEventListener('click', () => {
-        if (this.isGenerating) return;
-        this.handleRetryResponse(assistantIndex);
-      });
+      const stalledBody = bodyEl();
+      if (stalledBody) {
+        stalledBody.innerHTML = `<div class="empty-response-note"><span>Grauque stopped waiting — the connection stalled. Your API key and settings are fine; try again.</span><button class="empty-response-retry" id="retry-stalled-${assistantIndex}">Ask again</button></div>`;
+        document.getElementById(`retry-stalled-${assistantIndex}`)?.addEventListener('click', () => {
+          if (this.isGenerating) return;
+          this.handleRetryResponse(assistantIndex);
+        });
+      }
       this.setGenerating(false);
       this.saveConversations();
     }, 140000);
@@ -2149,8 +2177,9 @@ class GrauqueApp {
       if (finalized) return;
       lastRenderTime = performance.now();
 
-      if (pendingReasoning && reasoningWrapEl) {
-        reasoningWrapEl.innerHTML = `
+      const reasoningWrap = reasoningWrapEl();
+      if (pendingReasoning && reasoningWrap) {
+        reasoningWrap.innerHTML = `
           <details class="reasoning-details" open>
             <summary>Thinking</summary>
             <div class="reasoning-content">${this.escapeHtml(pendingReasoning)}</div>
@@ -2158,10 +2187,12 @@ class GrauqueApp {
         `;
       }
 
+      const body = bodyEl();
+      if (!body) return; // The chat is not on screen; state still updates.
       if (pendingText) {
-        bodyEl.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(pendingText)) + '<span class="typing-cursor"></span>';
+        body.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(pendingText)) + '<span class="typing-cursor"></span>';
       } else {
-        bodyEl.innerHTML = '<span class="typing-cursor"></span>';
+        body.innerHTML = '<span class="typing-cursor"></span>';
       }
       this.scrollToBottom();
     };
@@ -2244,6 +2275,7 @@ class GrauqueApp {
       finalized = true;
       clearTimeout(watchdog);
       cancelScheduledRender();
+      finishRun();
       try { statusOrb?.destroy?.(); } catch (_) {}
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
       const message = String(err?.message || err);
@@ -2251,14 +2283,17 @@ class GrauqueApp {
         /rate limit|429|too many requests|quota|credit|billing|insufficient/i.test(message);
       const quota = Boolean(err?.quotaExceeded) ||
         /quota|credit|billing|insufficient/i.test(message);
-      bodyEl.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
-        <strong>${rateLimited ? (quota ? "Groq's usage limit was reached." : "Groq's speed limit for this minute was hit.") : 'Something went wrong.'}</strong>
-        ${rateLimited
-          ? (quota
-            ? ' It resets automatically; if this keeps happening, check your Groq plan.'
-            : ' Grauque retried once — give it a few seconds, then ask again.')
-          : ' ' + this.escapeHtml(message)}
-      </div>`;
+      const failedBody = bodyEl();
+      if (failedBody) {
+        failedBody.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
+          <strong>${rateLimited ? (quota ? "Groq's usage limit was reached." : "Groq's speed limit for this minute was hit.") : 'Something went wrong.'}</strong>
+          ${rateLimited
+            ? (quota
+              ? ' It resets automatically; if this keeps happening, check your Groq plan.'
+              : ' Grauque retried once — give it a few seconds, then ask again.')
+            : ' ' + this.escapeHtml(message)}
+        </div>`;
+      }
       this.setGenerating(false);
       this.saveConversations();
     };
@@ -2272,7 +2307,7 @@ class GrauqueApp {
       audioMode,
       onStatus: (label) => setStatus(label, 'working'),
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
-        if (fullText && statusEl && statusEl.textContent !== 'Responding') {
+        if (fullText && statusEl() && statusEl().textContent !== 'Responding') {
           setStatus('Responding', 'working');
         }
         assistantMsg.content = fullText;
@@ -2282,8 +2317,9 @@ class GrauqueApp {
         scheduleRender();
       },
       onMetrics: (metrics) => {
-        if (speedEl) {
-          speedEl.textContent = `${metrics.tokensPerSec} t/s`;
+        const speed = speedEl();
+        if (speed) {
+          speed.textContent = `${metrics.tokensPerSec} t/s`;
         }
         if (this.liveSpeedLabel) {
           this.liveSpeedLabel.textContent = `${metrics.tokensPerSec} tokens/s`;
@@ -2295,6 +2331,7 @@ class GrauqueApp {
           finalized = true;
           clearTimeout(watchdog);
           cancelScheduledRender();
+          finishRun();
           assistantMsg.content = fullText;
           assistantMsg.reasoning = fullReasoning;
           assistantMsg.metrics = finalMetrics;
@@ -2304,18 +2341,25 @@ class GrauqueApp {
           try { statusOrb?.destroy?.(); } catch (_) {}
           document.getElementById(`status-row-${assistantIndex}`)?.remove();
 
+          // When the chat is not on screen, only state updates; returning
+          // re-renders the finished answer from the message object.
+          const body = bodyEl();
+          const reasoningWrap = reasoningWrapEl();
+
           // Nothing came back — say so plainly instead of an empty bubble.
           if (!fullText || !fullText.trim()) {
-            bodyEl.innerHTML = `
-              <div class="empty-response-note">
-                <span>Grauque couldn't finish this answer — the model spent its whole budget thinking.</span>
-                <button class="empty-response-retry" id="retry-empty-${assistantIndex}">Ask again</button>
-              </div>`;
-            document.getElementById(`retry-empty-${assistantIndex}`)?.addEventListener('click', () => {
-              if (this.isGenerating) return;
-              this.handleRetryResponse(assistantIndex);
-            });
-            this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
+            if (body) {
+              body.innerHTML = `
+                <div class="empty-response-note">
+                  <span>Grauque couldn't finish this answer — the model spent its whole budget thinking.</span>
+                  <button class="empty-response-retry" id="retry-empty-${assistantIndex}">Ask again</button>
+                </div>`;
+              document.getElementById(`retry-empty-${assistantIndex}`)?.addEventListener('click', () => {
+                if (this.isGenerating) return;
+                this.handleRetryResponse(assistantIndex);
+              });
+              this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
+            }
             this.setGenerating(false);
             this.saveConversations();
             return;
@@ -2355,9 +2399,9 @@ class GrauqueApp {
 
           assistantMsg.truncated = Boolean(finalMetrics.truncated);
 
-          if (fullReasoning && reasoningWrapEl) {
+          if (fullReasoning && reasoningWrap) {
             const seconds = Math.max(1, Math.round(parseFloat(finalMetrics.elapsedSec) || 0));
-            reasoningWrapEl.innerHTML = `
+            reasoningWrap.innerHTML = `
               <details class="reasoning-details">
                 <summary>Thought for ${seconds}s</summary>
                 <div class="reasoning-content">${this.escapeHtml(fullReasoning)}</div>
@@ -2378,32 +2422,34 @@ class GrauqueApp {
             assistantMsg.webQuery = webContext.query;
           }
 
-          bodyEl.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(fullText));
+          if (body) {
+            body.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(fullText));
 
-          const quizData = this.quizManager.extractQuizData(fullText);
-          if (quizData) {
-            this.renderQuizLauncher(bodyEl, quizData, `open-quiz-${assistantIndex}`);
-            this.openQuizPanel(quizData);
+            const quizData = this.quizManager.extractQuizData(fullText);
+            if (quizData) {
+              this.renderQuizLauncher(body, quizData, `open-quiz-${assistantIndex}`);
+              this.openQuizPanel(quizData);
+            }
+
+            const flashcardData = this.studentStudio.extractFlashcardData(fullText);
+            if (flashcardData) {
+              const flashcardWidget = this.studentStudio.createFlashcardWidget(flashcardData, `flashcard-widget-${assistantIndex}`);
+              if (flashcardWidget) body.appendChild(flashcardWidget);
+            }
+
+            if (assistantMsg.isAudioOverview && !quizData && !flashcardData) {
+              const audioWidget = this.studentStudio.createAudioOverviewWidget(
+                assistantMsg.audioTitle,
+                fullText,
+                `audio-widget-${assistantIndex}`
+              );
+              if (audioWidget) body.replaceChildren(audioWidget);
+            }
+
+            this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
+            this.renderSourcesUI(row, assistantMsg, assistantIndex);
+            if (!assistantMsg.isAudioOverview) this.decorateCitations(body, assistantMsg.sources);
           }
-
-          const flashcardData = this.studentStudio.extractFlashcardData(fullText);
-          if (flashcardData) {
-            const flashcardWidget = this.studentStudio.createFlashcardWidget(flashcardData, `flashcard-widget-${assistantIndex}`);
-            if (flashcardWidget) bodyEl.appendChild(flashcardWidget);
-          }
-
-          if (assistantMsg.isAudioOverview && !quizData && !flashcardData) {
-            const audioWidget = this.studentStudio.createAudioOverviewWidget(
-              assistantMsg.audioTitle,
-              fullText,
-              `audio-widget-${assistantIndex}`
-            );
-            if (audioWidget) bodyEl.replaceChildren(audioWidget);
-          }
-
-          this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
-          this.renderSourcesUI(row, assistantMsg, assistantIndex);
-          if (!assistantMsg.isAudioOverview) this.decorateCitations(bodyEl, assistantMsg.sources);
 
           this.setGenerating(false);
           this.saveConversations();
@@ -2685,8 +2731,42 @@ class GrauqueApp {
   }
 
   handleStop() {
+    this.declineApproval();
     this.groqClient.cancelActiveRequest();
+    if (this.activeRun) this.activeRun = null;
     this.setGenerating(false);
+  }
+
+  // Stopping, deleting, or quitting must never leave a write waiting.
+  declineApproval() {
+    // Wired to the approval gate in the agent task; a safe no-op until then.
+  }
+
+  // Returning to a chat with a live run re-mounts its quiet status row so
+  // streaming can keep writing to the same per-index element IDs.
+  mountActiveRunUI() {
+    if (!this.activeRun || this.activeRun.chatId !== this.activeConversationId) return;
+    const { assistantIndex, assistantMsg } = this.activeRun;
+    if (document.getElementById(`status-row-${assistantIndex}`)) return;
+    const body = document.getElementById(`body-${assistantIndex}`);
+    if (!body || !body.parentElement) return;
+
+    const statusRow = document.createElement('div');
+    statusRow.className = 'assistant-status';
+    statusRow.id = `status-row-${assistantIndex}`;
+    statusRow.innerHTML = `
+      <span class="status-orb-slot" id="orb-${assistantIndex}"></span>
+      <span class="status-label" id="status-${assistantIndex}">Working</span>
+      <span class="status-speed" id="speed-${assistantIndex}"></span>
+    `;
+    const anchor = document.getElementById(`reasoning-wrapper-${assistantIndex}`) || body;
+    body.parentElement.insertBefore(statusRow, anchor);
+    this.mountStatusOrb(document.getElementById(`orb-${assistantIndex}`), 'reasoning');
+
+    // A pending write approval re-appears exactly where it was.
+    if (assistantMsg?.pendingApproval && typeof this.showApprovalCard === 'function') {
+      this.showApprovalCard(assistantMsg, assistantIndex);
+    }
   }
 
   setGenerating(isGen) {
