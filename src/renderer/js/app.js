@@ -161,8 +161,6 @@ class GrauqueApp {
     // Settings modal
     this.settingsModal = document.getElementById('settings-modal');
     this.btnCloseSettings = document.getElementById('btn-close-settings');
-    this.btnMinimizeSettings = document.getElementById('btn-minimize-settings');
-    this.settingsRestoreTab = document.getElementById('settings-restore-tab');
     this._lastSettingsTab = 'general';
     this.btnCancelSettings = document.getElementById('btn-cancel-settings');
     this.btnSaveSettings = document.getElementById('btn-save-settings');
@@ -886,8 +884,6 @@ class GrauqueApp {
     // Settings modal
     this.btnOpenSettings?.addEventListener('click', () => this.openSettings());
     this.btnCloseSettings?.addEventListener('click', () => this.closeSettings());
-    this.btnMinimizeSettings?.addEventListener('click', () => this.minimizeSettings());
-    this.settingsRestoreTab?.addEventListener('click', () => this.restoreSettings());
     this.btnCancelSettings?.addEventListener('click', () => this.closeSettings());
     this.btnSaveSettings?.addEventListener('click', () => this.handleSaveSettings());
     this.btnFetchModels?.addEventListener('click', () => this.handleFetchLiveModels());
@@ -4000,22 +3996,6 @@ class GrauqueApp {
 
   closeSettings() {
     this.settingsModal.classList.remove('open');
-    if (this.settingsRestoreTab) this.settingsRestoreTab.hidden = true;
-  }
-
-  // Minimized Settings tucks away with a grip to come back — same pattern
-  // the quiz panel uses.
-  minimizeSettings() {
-    this.settingsModal?.classList.remove('open');
-    if (this.settingsRestoreTab) this.settingsRestoreTab.hidden = false;
-  }
-
-  restoreSettings() {
-    if (this.settingsRestoreTab) this.settingsRestoreTab.hidden = true;
-    this.settingsModal?.classList.add('open');
-    // Come back to the tab you left, not the beginning.
-    this.setSettingsTab(this._lastSettingsTab || 'general');
-    this.refreshDataExportState();
   }
 
   async handleTestKey() {
