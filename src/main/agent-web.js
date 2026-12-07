@@ -5,6 +5,7 @@ const dns = require('dns');
 const net = require('net');
 const { isPrivateIp, isSafeHttpUrl } = require('./agent-tools');
 const { cleanHtmlToText } = require('./web-search');
+const { requestText } = require('./http-text');
 
 const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
 const ALLOWED_TYPES = new Set(['text/html', 'application/xhtml+xml', 'text/plain']);
@@ -27,9 +28,20 @@ function defaultLookup(hostname) {
   return dns.promises.lookup(hostname, { all: true });
 }
 
-function defaultFetch(url, options) {
-  const { net: electronNet } = require('electron');
-  return electronNet.fetch(url, options);
+function defaultFetch(url, options = {}) {
+  return requestText(url, {
+    method: options.method || 'GET',
+    headers: options.headers || {},
+    redirect: options.redirect === 'manual' ? 'manual' : 'follow',
+    timeoutMs: DEFAULT_TIMEOUT_MS,
+    signal: options.signal
+  }).then((response) => ({
+    ok: response.status >= 200 && response.status < 300,
+    status: response.status,
+    statusText: response.statusMessage,
+    headers: { get: (name) => response.headers.get(name) },
+    text: async () => response.text
+  }));
 }
 
 function unsafe() {

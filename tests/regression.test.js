@@ -148,6 +148,10 @@ assert(!/mcpManager|mcp:list-tools|mcp:call-tool/.test(main), 'main process has 
 
 // 5. Web search relevance and query cleanup.
 const { sanitizeSearchQuery, scoreResultsRelevance } = require(path.join(root, 'src/main/web-search.js'));
+assert(!read('src/main/web-search.js').includes('net.fetch'), 'web search never builds a Response from a raw status');
+assert(!read('src/main/agent-web.js').includes('net.fetch'), 'page reader never builds a Response from a raw status');
+assert(read('src/main/web-search.js').includes('requestText'), 'web search uses the status-safe reader');
+assert(read('src/main/agent-web.js').includes('requestText'), 'page reader uses the status-safe reader');
 assert.strictEqual(sanitizeSearchQuery('web search codestarters.org'), 'codestarters.org');
 assert.strictEqual(
   scoreResultsRelevance('codestarters.org', [

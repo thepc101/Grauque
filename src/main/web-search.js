@@ -3,7 +3,7 @@
 // DuckDuckGo's HTML results, Yahoo Search organic results, then Mojeek,
 // withrelevance validation so poisoned/static feeds are discarded.
 
-const { net } = require('electron');
+const { requestText } = require('./http-text');
 
 const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15';
 const FETCH_TIMEOUT_MS = 8500;
@@ -99,20 +99,20 @@ function scoreResultsRelevance(query, results) {
   return matchedResults;
 }
 
-async function fetchText(url, { accept = 'text/html,application/xhtml+xml', asBuffer = false } = {}) {
-  const response = await net.fetch(url, {
+async function fetchText(url, { accept = 'text/html,application/xhtml+xml' } = {}) {
+  const response = await requestText(url, {
     headers: {
       'User-Agent': USER_AGENT,
       'Accept': accept,
       'Accept-Language': 'en-US,en;q=0.9'
     },
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    redirect: 'follow'
+    redirect: 'follow',
+    timeoutMs: FETCH_TIMEOUT_MS
   });
-  if (!response.ok) {
+  if (response.status < 200 || response.status >= 300) {
     throw new Error(`HTTP ${response.status}`);
   }
-  return asBuffer ? response.arrayBuffer() : response.text();
+  return response.text;
 }
 
 /* ---------- engines ---------- */
