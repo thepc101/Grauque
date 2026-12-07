@@ -6,7 +6,9 @@ class MemoryManager {
   constructor(app, options = {}) {
     this.app = app;
     this.options = {
-      fetchImpl: options.fetchImpl || globalThis.fetch,
+      // Bare `globalThis.fetch` loses its window binding and throws
+      // "Illegal invocation" in the renderer — always call through a wrapper.
+      fetchImpl: options.fetchImpl || ((...args) => globalThis.fetch(...args)),
       retryDelayMs: options.retryDelayMs ?? 5000,
       timeoutMs: options.timeoutMs ?? 15000,
       model: options.model || 'openai/gpt-oss-20b'
