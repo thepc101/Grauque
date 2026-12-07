@@ -1834,7 +1834,7 @@ code[class*="language-"] {
   gap: 8px;
   width: 100%;
   background: transparent;
-  border: 1px dashed var(--hairline-strong);
+  border: none;
   border-radius: var(--radius-sm);
   color: var(--text-3);
   font-family: inherit;
@@ -1843,12 +1843,12 @@ code[class*="language-"] {
   padding: 8px 10px;
   margin-bottom: 4px;
   cursor: pointer;
-  transition: color 0.12s ease, border-color 0.12s ease;
+  transition: color 0.12s ease, background 0.12s ease;
 }
 
 .project-new-btn:hover {
   color: var(--text);
-  border-color: var(--text-3);
+  background: var(--bg-hover);
 }
 
 #sidebar-projects-list {
