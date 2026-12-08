@@ -5689,3 +5689,15 @@ html.liquid .glass {
   backdrop-filter: url(#liquid-glass) blur(var(--blur, 6px)) saturate(180%);
   -webkit-backdrop-filter: url(#liquid-glass) blur(var(--blur, 6px)) saturate(180%);
 }
+
+/* The glyph field spans the window behind all app content. It never takes
+   pointer events; scatter is a window-level listener with a denylist. */
+.glyph-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  touch-action: none;
+  pointer-events: none;
+  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+}

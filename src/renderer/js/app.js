@@ -4209,4 +4209,6 @@ class GrauqueApp {
 
 document.addEventListener('DOMContentLoaded', () => {
   window.app = new GrauqueApp();
+  // The living ASCII background starts with the app and runs behind it.
+  window.GlyphAnimals?.start();
 });

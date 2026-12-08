@@ -266,6 +266,18 @@
     return (h >>> 0) / 4294967296;
   }
 
+  function hash4(a, b, c, d) {
+    let h = 2166136261;
+    h = Math.imul(h ^ (a | 0), 16777619);
+    h = Math.imul(h ^ (b | 0), 16777619);
+    h = Math.imul(h ^ (c | 0), 16777619);
+    h = Math.imul(h ^ (d | 0), 16777619);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0x5bd1e995);
+    h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  }
+
   const GLYPHS = {
     Plain: '.:;+=*%#',
     Shine: '.:;+=*%#',
@@ -331,6 +343,7 @@
     hueRotate,
     hash2,
     hash3,
+    hash4,
     glyphFor,
     storageGet,
     storageSet,

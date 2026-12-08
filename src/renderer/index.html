@@ -99,6 +99,8 @@
 
     <!-- Main Content Area -->
     <main class="main-content">
+      <!-- Glyph field — the living ASCII background behind everything -->
+      <canvas class="glyph-field" id="glyph-canvas" aria-hidden="true"></canvas>
       <div class="titlebar-spacer"></div>
 
       <!-- Update pill — quiet until a release is waiting, then one white pill -->
@@ -791,6 +793,8 @@
   <script src="js/data-export.js"></script>
   <script src="js/agent-runtime.js"></script>
   <script src="js/groq-client.js"></script>
+  <script src="js/glyph-core.js"></script>
+  <script src="js/glyph-animals.js"></script>
   <script src="js/app.js"></script>
   <!-- Liquid-glass refraction filter (Chromium only; invisible defs) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">

@@ -275,4 +275,14 @@ assert(/feDisplacementMap[^>]*scale="40"/.test(html), 'filter displaces at the b
 assert(/userAgent[^;]{0,120}Chrome\//.test(html), 'Chromium is detected for the displacement filter');
 assert(/\.glass\s*\{[^}]*backdrop-filter:[^}]*var\(--blur/s.test(css), 'glass surfaces take a --blur backdrop');
 
+// v3.1: the glyph field — canvas behind the app, no species switcher.
+assert(/<main class="main-content">\s*(?:<!--[\s\S]*?-->\s*)*<canvas class="glyph-field" id="glyph-canvas" aria-hidden="true"/.test(html), 'glyph canvas is the first child of main and aria-hidden');
+assert(html.indexOf('js/glyph-core.js') < html.indexOf('js/glyph-animals.js') &&
+  html.indexOf('js/glyph-animals.js') < html.indexOf('js/app.js'), 'glyph scripts load before the app');
+assert(!html.includes('id="choices"'), 'no species switcher in the app');
+const glyphAnimals = read('src/renderer/js/glyph-animals.js');
+assert(glyphAnimals.includes('window.GlyphAnimals'), 'engine exposes its API');
+assert(glyphAnimals.includes('window.GlyphCore'), 'engine consumes the pure core');
+assert(glyphAnimals.includes("prefers-reduced-motion"), 'engine honours reduced motion');
+
 console.log('PASS release regression checks');
