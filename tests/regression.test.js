@@ -261,4 +261,18 @@ assert(html.includes('id="branch-select"') && html.includes('id="branch-pop"'), 
 assert(app.includes('selectBranch') && app.includes('createBranchFromInput'), 'branch switching and creation are wired');
 assert(preloadSrc.includes('agentMkdir') && mainProc.includes('agent:mkdir'), 'branch folders are created through the bridge');
 
+// v3.1: glyph home — fonts, glass material, and the refraction filter.
+assert(fs.existsSync(path.join(root, 'src/renderer/fonts/geist.woff2')), 'Geist is bundled');
+assert(fs.existsSync(path.join(root, 'src/renderer/fonts/geistmono.woff2')), 'Geist Mono is bundled');
+const fontBlocks = css.match(/@font-face\s*\{[^}]*\}/g) || [];
+const geistBlock = fontBlocks.find((b) => /font-family:\s*'Geist'/.test(b) && /fonts\/geist\.woff2/.test(b));
+assert(geistBlock && /font-display:\s*swap/.test(geistBlock), 'Geist is self-hosted with swap');
+const monoBlock = fontBlocks.find((b) => /font-family:\s*'Geist Mono'/.test(b) && /fonts\/geistmono\.woff2/.test(b));
+assert(monoBlock && /font-display:\s*swap/.test(monoBlock), 'Geist Mono is self-hosted with swap');
+assert(html.includes('id="liquid-glass"'), 'liquid glass filter is inline');
+assert(/feTurbulence[^>]*baseFrequency="0\.007 0\.011"/.test(html), 'filter uses the brief ripple values');
+assert(/feDisplacementMap[^>]*scale="40"/.test(html), 'filter displaces at the brief scale');
+assert(/userAgent[^;]{0,120}Chrome\//.test(html), 'Chromium is detected for the displacement filter');
+assert(/\.glass\s*\{[^}]*backdrop-filter:[^}]*var\(--blur/s.test(css), 'glass surfaces take a --blur backdrop');
+
 console.log('PASS release regression checks');

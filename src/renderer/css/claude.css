@@ -5612,3 +5612,80 @@ input:checked + .toggle-slider::before {
   background: var(--bg-hover);
   color: var(--text);
 }
+
+/* ===== Glyph home — fonts, tokens, and the glass material (brief §2–3) ===== */
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../fonts/geist.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/geistmono.woff2') format('woff2');
+}
+
+/* Glyph-home tokens are namespaced --ga-* so the app's own tokens stay
+   untouched. --tint/--edge are the brief's root-level glass dials, later
+   driven by the Tweaks "Chat glass" group. */
+html {
+  --ga-bg: #06070c;
+  --ga-text: #e8ebf7;
+  --ga-text-soft: rgba(232, 235, 247, .72);
+  --ga-muted: rgba(232, 235, 247, .4);
+  --ga-glass-glow: rgba(140, 170, 255, .07);
+  --ga-glass-sheen: rgba(255, 255, 255, .1);
+  --ga-glass-shadow: 0 16px 48px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .4);
+  --ga-chip: rgba(255, 255, 255, .05);
+  --ga-chip-hover: rgba(255, 255, 255, .12);
+  --ga-chip-edge: rgba(255, 255, 255, .1);
+  --ga-accent: #7aa2ff;
+  --ga-thumb: rgba(255, 255, 255, .14);
+  --ga-focus: rgba(122, 162, 255, .3);
+  --tint: 0;
+  --edge: .55;
+}
+
+/* The shared frosted surface. In-flow surfaces (the composer) do not use
+   this class directly — they consume the same dials with their own rules,
+   because forcing position:fixed there would break the app layout. */
+.glass {
+  position: fixed;
+  isolation: isolate;
+  --glass-edge: rgba(255, 255, 255, calc(.14 * var(--edge)));
+  --glass-rim: rgba(255, 255, 255, calc(.32 * var(--edge)));
+  --glass-rim-low: rgba(255, 255, 255, calc(.08 * var(--edge)));
+  background: linear-gradient(135deg,
+    rgba(255, 255, 255, calc(.1 * var(--tint))),
+    rgba(255, 255, 255, calc(.03 * var(--tint))));
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 1px 1px 0 var(--glass-rim),
+    inset -1px -1px 0 var(--glass-rim-low),
+    inset 0 0 24px var(--ga-glass-glow),
+    var(--ga-glass-shadow);
+  backdrop-filter: blur(var(--blur, 6px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur, 6px)) saturate(180%);
+  transition: background .4s, border-color .4s, box-shadow .4s;
+}
+
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--ga-glass-sheen), transparent 48%);
+  pointer-events: none;
+}
+
+/* Only Chromium runs an SVG filter inside backdrop-filter. */
+html.liquid .glass {
+  backdrop-filter: url(#liquid-glass) blur(var(--blur, 6px)) saturate(180%);
+  -webkit-backdrop-filter: url(#liquid-glass) blur(var(--blur, 6px)) saturate(180%);
+}
