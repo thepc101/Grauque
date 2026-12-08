@@ -101,9 +101,11 @@ existing capability.
 - `document.body` gets `is-home` when the active chat has no messages.
 - In home state: `.messages-container` stops growing, `.input-area` gets
   `margin: auto 0` so the masthead + composer sit centred; the greeting is
-  time-aware ("Good morning/afternoon/evening", 5–11 / 12–16 / 17–21, else
-  "Still up?"), refreshed every minute; the word-switcher keeps its current
-  options and behaviour ("Ask me **anything**." line under the greeting).
+  time-aware ("Good morning / Good afternoon / Good evening", 5–11 / 12–16 /
+  17–21, else "Still up?"), nameless (the brief's hardcoded name was
+  dropped by the user's decision), refreshed every minute; the
+  word-switcher keeps its current options and behaviour ("Ask me
+  **anything**." line under the greeting).
 - With messages: footer docks bottom as today; a translucent gradient scrim
   (`#06070c` ≈ 78% over the transcript column) keeps replies readable while
   animals pass behind at the edges.
