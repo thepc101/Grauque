@@ -33,6 +33,7 @@ Grauque reads what you type and does the right thing — automatically.
 | **Local web search** | Ask Grauque to search and it queries the web straight from your Mac. No search API key, no middleman. Top pages get read, answers arrive with inline citations and a Sources panel. |
 | **Smart memory** | Grauque learns about you the way ChatGPT does — quietly, from normal conversation. Durable facts stick; say *"remember…"* or *"forget…"* to steer it; the toggle lives in Settings → Data. |
 | **Slash commands** | Type `/` in the composer: `/quiz`, `/flashcards`, `/audio`, `/search`, `/folder`, `/browse`, `/new`. |
+| **Living home** | A flock of ASCII animals drifts behind the home screen — seven species, a fresh one each launch. Pick **Calm**, **Balanced**, or **Lively** in Settings → Home, or switch it off for a still background. |
 | **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
 | **⌥⌥ anywhere** | Tap Option twice, anywhere in macOS. A glass command bar drops down. |
 
@@ -40,7 +41,7 @@ Grauque reads what you type and does the right thing — automatically.
 
 ## The look
 
-A near-black canvas, hairline strokes, glass panels that pick up what's behind them, SF Pro everywhere, and a single living orb — [Thinking Orbs](https://thinkingorbs.com) — as the only moving element. ChatGPT's calm, Apple's materials.
+A near-black canvas, hairline strokes, glass panels that pick up what's behind them, SF Pro everywhere, and a living field of ASCII animals — seven species drawn character by character behind the home screen. ChatGPT's calm, Apple's materials, and a little wildlife.
 
 <p align="center">
   <img src="assets/screenshots/grauque-chat.png" width="860" alt="A PDF chat — the document chip, a question, and an answer grounded in it" style="border-radius: 14px;" /><br>
