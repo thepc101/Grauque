@@ -165,6 +165,7 @@ class GrauqueApp {
     this._lastSettingsTab = 'general';
     this.btnCancelSettings = document.getElementById('btn-cancel-settings');
     this.btnSaveSettings = document.getElementById('btn-save-settings');
+    this.settingsSaveHint = document.getElementById('settings-save-hint');
     this.settingApiKey = document.getElementById('setting-api-key');
     this.btnToggleKeyVisibility = document.getElementById('btn-toggle-key-visibility');
     this.btnTestGroqKey = document.getElementById('btn-test-groq-key');
@@ -4034,6 +4035,17 @@ class GrauqueApp {
     if (this.settingsPaneTitle) this.settingsPaneTitle.textContent = meta[selected].title;
     if (this.settingsPaneSubtitle) this.settingsPaneSubtitle.textContent = meta[selected].subtitle;
     if (selected === 'data') this.refreshDataExportState();
+
+    // Home controls save as they change, so the footer should not pretend a
+    // separate Save is needed. Other panes still use the normal Save flow.
+    const home = selected === 'home';
+    if (this.settingsSaveHint) {
+      this.settingsSaveHint.textContent = home
+        ? 'Home changes save as you go.'
+        : 'Changes apply to new messages.';
+    }
+    if (this.btnSaveSettings) this.btnSaveSettings.textContent = home ? 'Done' : 'Save changes';
+    if (this.btnCancelSettings) this.btnCancelSettings.style.display = home ? 'none' : '';
   }
 
   closeSettings() {

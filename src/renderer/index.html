@@ -582,7 +582,7 @@
 
             <div class="settings-pane" data-settings-pane="home" hidden>
               <section class="settings-section">
-                <div class="settings-section-head">Glyph animals</div>
+                <div class="settings-section-head">Home screen</div>
                 <div class="settings-feature-row">
                   <span class="settings-feature-icon">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -592,7 +592,7 @@
                   </span>
                   <div class="settings-feature-text">
                     <div class="settings-feature-title">Living background</div>
-                    <div class="form-hint">A living ASCII flock behind the home screen. On by default; turn it off for a still, quiet background. Each launch picks a different animal.</div>
+                    <div class="form-hint">A slow flock of ASCII animals behind your chats. On by default; turn it off for a still, quiet background.</div>
                   </div>
                   <label class="toggle-switch">
                     <input type="checkbox" id="setting-glyph-animals" checked />
@@ -602,17 +602,45 @@
               </section>
 
               <section class="settings-section">
-                <div class="settings-section-head">Tweaks</div>
-                <div class="form-hint">Live controls for this launch's animal. Changes save as you adjust them, per species.</div>
-                <div class="glyph-tweaks-bar">
-                  <span class="glyph-tweaks-species" id="glyph-tweaks-species">Moth</span>
-                  <div class="glyph-tweaks-actions">
-                    <button type="button" class="btn-secondary" id="glyph-tweaks-copy">Copy</button>
-                    <button type="button" class="btn-secondary" id="glyph-tweaks-reset">Reset</button>
-                  </div>
+                <div class="settings-section-head">How lively should it feel?</div>
+                <div class="form-hint">Pick a mood. You can fine-tune everything under Advanced.</div>
+                <div class="glyph-moods" id="glyph-moods" role="group" aria-label="Living background mood">
+                  <button type="button" class="glyph-mood" data-glyph-preset="calm" aria-pressed="false">
+                    <span class="glyph-mood-name">Calm</span>
+                    <span class="glyph-mood-note">Slow and sparse</span>
+                  </button>
+                  <button type="button" class="glyph-mood" data-glyph-preset="balanced" aria-pressed="false">
+                    <span class="glyph-mood-name">Balanced</span>
+                    <span class="glyph-mood-note">The natural pace</span>
+                  </button>
+                  <button type="button" class="glyph-mood" data-glyph-preset="lively" aria-pressed="false">
+                    <span class="glyph-mood-name">Lively</span>
+                    <span class="glyph-mood-note">Fast and busy</span>
+                  </button>
                 </div>
-                <div class="glyph-tweaks-host" id="glyph-tweaks-host"></div>
+                <div class="glyph-species-line">
+                  <span>Today's animal</span>
+                  <strong class="glyph-tweaks-species" id="glyph-tweaks-species">Moth</strong>
+                  <span>A new one greets you each launch.</span>
+                </div>
               </section>
+
+              <details class="glyph-advanced">
+                <summary>
+                  <span>Advanced</span>
+                  <span class="glyph-advanced-note">Fine-tune movement, look, and chat glass</span>
+                </summary>
+                <div class="glyph-advanced-body">
+                  <p class="form-hint">These controls belong to this launch's animal and save as you change them.</p>
+                  <div class="glyph-tweaks-bar">
+                    <span class="glyph-tweaks-bar-label">Fine-tuning</span>
+                    <div class="glyph-tweaks-actions">
+                      <button type="button" class="btn-secondary" id="glyph-tweaks-reset">Reset</button>
+                    </div>
+                  </div>
+                  <div class="glyph-tweaks-host" id="glyph-tweaks-host"></div>
+                </div>
+              </details>
             </div>
 
             <div class="settings-pane" data-settings-pane="agents" hidden>
@@ -766,7 +794,7 @@
           </div>
 
           <footer class="settings-footer">
-            <span class="settings-save-hint">Changes apply to new messages.</span>
+            <span class="settings-save-hint" id="settings-save-hint">Changes apply to new messages.</span>
             <button class="btn-secondary" id="btn-cancel-settings">Cancel</button>
             <button class="btn-primary" id="btn-save-settings">Save changes</button>
           </footer>

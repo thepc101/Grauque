@@ -5840,6 +5840,133 @@ body.glyph-off .glyph-hint {
   display: none !important;
 }
 
+/* -------- Settings → Home: moods first, sliders second -------- */
+
+.glyph-moods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.glyph-mood {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgba(205, 216, 255, 0.025);
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.glyph-mood:hover {
+  background: var(--bg-hover);
+  border-color: var(--hairline-strong);
+}
+
+.glyph-mood.active {
+  border-color: rgba(122, 162, 255, 0.55);
+  background: rgba(122, 162, 255, 0.12);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px rgba(122, 162, 255, 0.14);
+}
+
+.glyph-mood-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.glyph-mood-note {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.glyph-mood.active .glyph-mood-note {
+  color: var(--text-2);
+}
+
+.glyph-species-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.glyph-species-line strong {
+  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.glyph-advanced {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.glyph-advanced summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.glyph-advanced summary::-webkit-details-marker {
+  display: none;
+}
+
+.glyph-advanced summary::after {
+  content: '›';
+  margin-left: auto;
+  color: var(--text-3);
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.glyph-advanced[open] summary::after {
+  transform: rotate(-90deg);
+}
+
+.glyph-advanced-note {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.glyph-advanced-body {
+  padding-top: 8px;
+}
+
+.glyph-tweaks-bar-label {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+@media (max-width: 640px) {
+  .glyph-moods {
+    grid-template-columns: 1fr;
+  }
+
+  .glyph-advanced-note {
+    display: none;
+  }
+}
+
 /* -------- Tweaks, now inside Settings → Home -------- */
 
 .glyph-tweaks-bar {

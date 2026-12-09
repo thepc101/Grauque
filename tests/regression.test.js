@@ -305,6 +305,11 @@ assert(html.includes('id="glyph-tweaks-host"'), 'tweaks live inside Settings');
 assert(!html.includes('id="tweaks-opener"') && !glyphAnimals.includes('tweaks-opener'), 'no floating Tweaks button');
 assert(glyphAnimals.includes('glyph-tweaks-host'), 'engine mounts its controls in the settings host');
 assert(!glyphAnimals.includes('wild-tab:tweaks-open'), 'no floating-panel open state');
+assert(html.includes('id="glyph-moods"') && html.includes('data-glyph-preset="calm"') && html.includes('data-glyph-preset="lively"'), 'plain-language moods lead the Home pane');
+assert(glyphAnimals.includes('MOOD_KEYS') && glyphAnimals.includes('applyMood'), 'moods drive the tuning schema');
+assert(html.includes('<details class="glyph-advanced"') && html.includes('id="glyph-tweaks-host"'), 'fine controls live under Advanced');
+assert(html.includes('id="settings-save-hint"') && app.includes('Home changes save as you go.'), 'Home footer explains automatic saving');
+assert(css.includes('.glyph-mood.active'), 'the selected mood is visibly marked');
 
 // v3.1: home stage and reduced motion.
 assert(!html.includes('id="welcome-screen"'), 'old welcome block retired');

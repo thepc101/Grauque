@@ -100,7 +100,19 @@
   }
 
   function loadTuning(key) {
-    return Object.assign(defaultTuning(key), savedTweaks(key));
+    const saved = savedTweaks(key);
+    const tuning = Object.assign(defaultTuning(key), saved);
+    // A mood is a global preference. Apply it to a species that has no
+    // per-animal motion overrides, so picking "Calm" survives tomorrow's
+    // new animal while hand-tuned motion stays exactly where it was left.
+    const hasMotionOverride = MOOD_KEYS.some((k) => Object.prototype.hasOwnProperty.call(saved, k));
+    if (!hasMotionOverride) {
+      const values = moodValues(C.storageGet(MOOD_STORAGE_KEY, null), key);
+      if (values) {
+        for (const k of MOOD_KEYS) tuning[k] = values[k];
+      }
+    }
+    return tuning;
   }
 
   function persistTweaks() {
@@ -1715,6 +1727,62 @@
     }));
   }
 
+  // Plain-language moods sit above the schema sliders so nobody has to tune
+  // twenty-nine numbers to make the background feel right.
+  const MOOD_STORAGE_KEY = 'wild-tab:mood';
+  const MOOD_KEYS = ['density', 'speed', 'sway', 'spread', 'trail'];
+  const MOODS = {
+    calm: { density: 0.8, speed: 0.7, sway: 0.02, spread: 0.03, trail: 0.9 },
+    lively: { density: 1.7, speed: 1.45, sway: 0.08, spread: 0.12, trail: 1.5 }
+  };
+
+  function moodValues(key, speciesKey = state.speciesKey) {
+    if (key === 'balanced') {
+      const def = defaultTuning(speciesKey);
+      const out = {};
+      for (const k of MOOD_KEYS) out[k] = def[k];
+      return out;
+    }
+    return MOODS[key] || null;
+  }
+
+  function detectMood() {
+    for (const key of ['calm', 'balanced', 'lively']) {
+      const values = moodValues(key);
+      if (!values) continue;
+      if (MOOD_KEYS.every((k) => Math.abs(Number(state.tuning[k]) - Number(values[k])) < 1e-9)) {
+        return key;
+      }
+    }
+    return null;
+  }
+
+  function updateMoodButtons(active) {
+    const container = document.getElementById('glyph-moods');
+    if (!container) return;
+    for (const button of container.querySelectorAll('[data-glyph-preset]')) {
+      const on = button.dataset.glyphPreset === active;
+      button.classList.toggle('active', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  function rememberMood() {
+    const mood = detectMood();
+    if (mood) C.storageSet(MOOD_STORAGE_KEY, mood);
+    else C.storageRemove(MOOD_STORAGE_KEY);
+  }
+
+  function applyMood(key) {
+    const values = moodValues(key);
+    if (!values) return;
+    for (const k of MOOD_KEYS) state.tuning[k] = values[k];
+    C.storageSet(MOOD_STORAGE_KEY, key);
+    applyTune();
+    persistTweaks();
+    renderTweaks();
+  }
+
   function buildTweaks() {
     if (state.tweaksBuilt) return;
     const host = document.getElementById('glyph-tweaks-host');
@@ -1722,10 +1790,13 @@
     state.tweaksBuilt = true;
 
     state.tweaksRefs.body = host;
-    state.tweaksRefs.copy = document.getElementById('glyph-tweaks-copy');
     state.tweaksRefs.reset = document.getElementById('glyph-tweaks-reset');
-    state.tweaksRefs.copy?.addEventListener('click', copyTweaks);
     state.tweaksRefs.reset?.addEventListener('click', resetAllTweaks);
+
+    const moods = document.getElementById('glyph-moods');
+    moods?.querySelectorAll('[data-glyph-preset]').forEach((button) => {
+      button.addEventListener('click', () => applyMood(button.dataset.glyphPreset));
+    });
   }
 
   function renderTweaks() {
@@ -1748,6 +1819,7 @@
       body.appendChild(section);
     }
     updateDirectionDisabled();
+    updateMoodButtons(detectMood());
   }
 
   function buildRow(row) {
@@ -1783,6 +1855,7 @@
         applyTune();
         persistTweaks();
         updateDirectionDisabled();
+        updateMoodButtons(detectMood());
       });
       head.appendChild(button);
       wrap.appendChild(head);
@@ -1810,6 +1883,8 @@
       input.style.setProperty('--fill', `${((next - row.min) / (row.max - row.min)) * 100}%`);
       applyTune();
       persistTweaks();
+      if (MOOD_KEYS.includes(row.key)) rememberMood();
+      updateMoodButtons(detectMood());
     });
     input.style.setProperty('--fill', `${((value - row.min) / (row.max - row.min)) * 100}%`);
 
@@ -1846,30 +1921,8 @@
     applyTune();
     persistTweaks();
     updateDirectionDisabled();
-  }
-
-  function copyTweaks() {
-    const def = defaultTuning(state.speciesKey);
-    const diff = {};
-    for (const key of Object.keys(state.tuning)) {
-      if (state.tuning[key] !== def[key]) diff[key] = state.tuning[key];
-    }
-    const text = JSON.stringify(diff, null, 2);
-    const button = state.tweaksRefs.copy;
-    const finish = (ok) => {
-      if (!button) return;
-      button.textContent = ok ? 'Copied' : 'In console';
-      setTimeout(() => { button.textContent = 'Copy'; }, 1400);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => finish(true), () => {
-        console.log('Glyph tweaks:', text);
-        finish(false);
-      });
-    } else {
-      console.log('Glyph tweaks:', text);
-      finish(false);
-    }
+    if (MOOD_KEYS.includes(row.key)) rememberMood();
+    updateMoodButtons(detectMood());
   }
 
   function resetAllTweaks() {
@@ -1892,6 +1945,7 @@
     if (button) button.textContent = 'Reset';
     state.tuning = defaultTuning(state.speciesKey);
     C.storageRemove('wild-tab:tweaks:' + state.speciesKey);
+    C.storageRemove(MOOD_STORAGE_KEY);
     applyTune();
     renderTweaks();
   }
