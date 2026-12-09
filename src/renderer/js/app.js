@@ -3970,6 +3970,7 @@ class GrauqueApp {
 
   // Settings Modal Handlers
   openSettings() {
+    document.body.classList.add('settings-open');
     this.settingApiKey.value = this.settings.apiKey || '';
     this.ensureModelInDropdown(this.settingDefaultModel, this.settings.model || 'openai/gpt-oss-120b');
     this.settingDefaultModel.value = this.settings.model || 'openai/gpt-oss-120b';
@@ -4050,6 +4051,7 @@ class GrauqueApp {
 
   closeSettings() {
     this.settingsModal.classList.remove('open');
+    document.body.classList.remove('settings-open');
   }
 
   async handleTestKey() {

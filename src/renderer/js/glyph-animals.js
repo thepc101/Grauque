@@ -10,14 +10,26 @@
   const STEP_HZ = 60;
   const STEP = 1 / STEP_HZ;
   const MAX_STEPS_PER_FRAME = 4;
-  const SCATTER_RADIUS = 240;
   // Reduced motion keeps the diorama alive, just at a gentle drift instead
   // of a full-speed flock.
   const REDUCED_RATE = 0.3;
-  const DENY = 'button, input, textarea, select, label, a, svg, .input-box-card, ' +
-    '.sidebar, .messages-container, .message-row, .settings-dialog, .modal-dialog, ' +
-    '.code-panel, .canvas-panel, .approval-dock, .slash-menu, .welcome-word-pop, ' +
-    '.update-pill, [contenteditable="true"]';
+  // The drift is slow, so 30fps looks identical and costs half as much.
+  // Chats get a lower rate because the field is mostly covered by the scrim.
+  const HOME_FRAME_MS = 1000 / 30;
+  const CHAT_FRAME_MS = 1000 / 15;
+  // Render the backdrop at CSS resolution. The field is decorative; the app's
+  // real text stays vector-sharp. This cuts canvas pixels to a quarter on
+  // Retina screens, which is where most of the compositor cost was going.
+  const DPR_CAP = 1;
+  // A frame that costs more than this cannot hold 30fps once compositing is
+  // added, so the grid coarsens a step. Below the fast mark for a while, it
+  // walks back toward the tuned density. Hysteresis keeps it from oscillating.
+  const SLOW_FRAME_MS = 22;
+  const FAST_FRAME_MS = 10;
+  const COARSEN_AFTER_MS = 900;
+  const REFINE_AFTER_MS = 6000;
+  const QUALITY_COOLDOWN_MS = 2000;
+  const MAX_CELL_BUMP = 6;
 
   const state = {
     started: false,
@@ -31,12 +43,13 @@
     cols: 0,
     rows: 0,
     fontStack: '"Geist Mono", ui-monospace, Menlo, monospace',
+    lastFillStyle: '',
+    lastGlyphStyle: '',
     speciesKey: null,
     species: null,
     fx: null,
     tuning: {},
     animals: [],
-    pellets: [],
     snow: [],
     trail: null,
     trailNext: null,
@@ -45,6 +58,7 @@
     groupAim: 0,
     raf: 0,
     lastFrameAt: 0,
+    lastRenderAt: 0,
     accumulator: 0,
     visible: true,
     reduced: false,
@@ -52,15 +66,18 @@
     frameMsEma: 16.7,
     frames: 0,
     lastDrawMs: 0,
+    dprCap: DPR_CAP,
+    adaptEnabled: true,
+    cellBump: 0,
+    slowDrawMs: 0,
+    fastDrawMs: 0,
+    qualityAt: 0,
     popTimer: 0,
-    slowFor: 0,
-    glassFallback: false,
     tweaksBuilt: false,
     tweaksRefs: {},
     resetConfirm: false,
     resetTimer: 0,
     media: null,
-    pointerBound: false,
     visibilityBound: false,
     resizeObserver: null,
     intersectionObserver: null
@@ -183,7 +200,6 @@
       heading: aim,
       phase: Math.random() * TAU,
       bias: Math.random() * 2 - 1,
-      startled: 0,
       tilt: 0,
       side: Math.random() < 0.5 ? -1 : 1,
       glideAmt: 0,
@@ -319,10 +335,12 @@
     // next and grow without bound. The field is fixed to the window.
     const width = window.innerWidth;
     const height = window.innerHeight;
-    state.dpr = Math.min(2, window.devicePixelRatio || 1);
+    state.dpr = Math.min(state.dprCap, window.devicePixelRatio || 1);
     const size = C.cellSize(width, state.tuning.detail);
-    state.cw = size.cw;
-    state.ch = size.ch;
+    // Adaptive density only ever makes cells larger, so the tuned look is
+    // the ceiling; on a slow GPU the field gets sparser, never blurrier.
+    state.cw = Math.min(24, size.cw + state.cellBump);
+    state.ch = Math.round(state.cw * 1.45);
     state.cols = Math.max(1, Math.ceil(width / state.cw));
     state.rows = Math.max(1, Math.ceil(height / state.ch));
     state.canvas.width = Math.round(width * state.dpr);
@@ -366,15 +384,14 @@
 
   /* ---------- cell drawing ---------- */
 
-  function cellColour(rgb, fog, animalId, cx, cy) {
-    let colour = rgb;
+  function cellColour(base, fog) {
+    let colour = base;
     if (state.tuning.hue) colour = C.hueRotate(colour, state.tuning.hue);
     if (fog > 0) colour = C.mix(BG, colour, fog);
-    const flicker = (C.hash4(animalId, cx, cy, Math.floor(state.time * 6)) * 2 - 1) * 0.03;
     return [
-      clamp(Math.round(colour[0] * (1 + flicker)), 0, 255),
-      clamp(Math.round(colour[1] * (1 + flicker)), 0, 255),
-      clamp(Math.round(colour[2] * (1 + flicker)), 0, 255)
+      clamp(Math.round(colour[0]), 0, 255),
+      clamp(Math.round(colour[1]), 0, 255),
+      clamp(Math.round(colour[2]), 0, 255)
     ];
   }
 
@@ -385,7 +402,10 @@
     const px = x * state.cw * state.dpr;
     const py = y * state.ch * state.dpr;
     if (fill) {
-      ctx.fillStyle = fill;
+      if (fill !== state.lastFillStyle) {
+        ctx.fillStyle = fill;
+        state.lastFillStyle = fill;
+      }
       ctx.fillRect(
         px + state.dpr,
         py + state.dpr,
@@ -394,7 +414,10 @@
       );
     }
     if (glyph) {
-      ctx.fillStyle = glyphColour;
+      if (glyphColour !== state.lastGlyphStyle) {
+        ctx.fillStyle = glyphColour;
+        state.lastGlyphStyle = glyphColour;
+      }
       ctx.fillText(glyph, px + (state.cw * state.dpr) / 2,
         py + (state.ch * state.dpr) / 2 + state.dpr);
     }
@@ -593,14 +616,6 @@
     shedLocal(a, 0.05, -0.55 * a.wingOpening, rate * 0.45);
   }
 
-  function mothStartle(a, k) {
-    const away = Math.atan2(-(a.y - state.tapY), a.x - state.tapX);
-    a.vx += Math.cos(away) * k * 420 * a.depth;
-    a.vy -= Math.sin(away) * k * 420 * a.depth;
-    a.startled = 0.6 + Math.random() * 0.6;
-    a.gliding = false;
-  }
-
   /* ---------- Rabbit (brief §8) ---------- */
 
   function rabbitEar(u, v, bu, bv, angle, length, width) {
@@ -734,19 +749,6 @@
     a.tilt = clamp(Math.atan2(a.vy, Math.max(1, Math.abs(a.vx))) * 0.35, -0.6, 0.6);
   }
 
-  function rabbitStartle(a, k) {
-    const tune = state.tuning;
-    if (tune.scare <= 0) return;
-    const away = Math.atan2(-(a.y - state.tapY), a.x - state.tapX);
-    a.fleeDir = away + (Math.random() * 2 - 1) * 0.35;
-    a.fleeDur = 1 + 1.5 * k;
-    a.fleeTime = a.fleeDur;
-    a.fleeSpeed = cruise(a) * (2.5 + 3 * k) * tune.scare;
-    a.startled = a.fleeDur;
-    a.alarm = 1;
-    a.rabbitState = 'run';
-  }
-
   /* ---------- Sea turtle (brief §8) ---------- */
 
   function drawTurtle(a, u, v) {
@@ -798,76 +800,13 @@
     const tune = state.tuning;
     const speed = cruise(a) * (0.85 + 0.25 * Math.sin(0.5 * state.time + a.hash * 10));
 
-    let target = null;
-    let best = Infinity;
-    for (const p of state.pellets) {
-      const d = hypot(p.x - a.x, p.y - a.y);
-      if (d < tune.foodRange && d < best) {
-        best = d;
-        target = p;
-      }
-    }
-
-    let aim = aimFor(a) + tune.meander * 0.6 * Math.sin(0.35 * state.time + 1.7 * a.hash * 10);
-    let swimSpeed = speed;
-    if (target) {
-      aim = Math.atan2(-(target.y - a.y), target.x - a.x);
-      swimSpeed = speed * 1.8;
-    }
-    steer(a, aim, swimSpeed, tune.grip * 2.4, dt);
-    faceVelocity(a, dt, target ? 2.6 : 1.5);
+    const aim = aimFor(a) + tune.meander * 0.6 * Math.sin(0.35 * state.time + 1.7 * a.hash * 10);
+    steer(a, aim, speed, tune.grip * 2.4, dt);
+    faceVelocity(a, dt, 1.5);
     a.phase += (1.4 + swimSpeed / 40) * tune.flipperBeat * dt;
 
     const back = localToWorld(a, -0.3, 0);
     shedWorld(back.x, back.y, tune.trail * dt * 1.8);
-  }
-
-  function spawnPellets(x, y) {
-    const count = 7 + Math.floor(Math.random() * 5);
-    for (let i = 0; i < count && state.pellets.length < 60; i++) {
-      const angle = Math.random() * TAU;
-      const radius = Math.random() * 70;
-      const speed = 4 + Math.random() * 10;
-      state.pellets.push({
-        x: x + Math.cos(angle) * radius,
-        y: y + Math.sin(angle) * radius,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        age: 0,
-        life: 14,
-        seed: Math.random() * TAU
-      });
-      stampWorld(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius, 1, 0.5);
-    }
-  }
-
-  function stepPellets(dt) {
-    for (const p of state.pellets) {
-      p.age += dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vx *= Math.exp(-0.8 * dt);
-      p.vy *= Math.exp(-0.8 * dt);
-    }
-    state.pellets = state.pellets.filter((p) => p.age < p.life);
-
-    for (const a of state.animals) {
-      for (let i = state.pellets.length - 1; i >= 0; i--) {
-        const p = state.pellets[i];
-        if (hypot(p.x - a.x, p.y - a.y) < 0.32 * a.span + 6) {
-          state.pellets.splice(i, 1);
-          stampWorld(a.x, a.y, 1, 0.7);
-        }
-      }
-    }
-  }
-
-  function drawPellets() {
-    for (const p of state.pellets) {
-      const fade = p.age > p.life * 0.7 ? (p.life - p.age) / (p.life * 0.3) : 1;
-      const colour = C.mix(BG, [190, 226, 150], 1 - clamp(fade, 0, 1));
-      drawGlyphWorld(p.x, p.y, p.age > p.life * 0.7 ? '.' : 'o', rgb(colour));
-    }
   }
 
   /* ---------- Squid (brief §8) ---------- */
@@ -977,13 +916,6 @@
     a.vy += (wantY - a.vy) * Math.min(1, dt * 2.4);
 
     shedLocal(a, -0.06 - 0.78 * tune.armLength, 0, tune.trail * dt * 0.25);
-  }
-
-  function squidStartle(a, k) {
-    a.phase = 0;
-    a.vx += Math.cos(a.heading) * 260 * k * a.depth;
-    a.vy -= Math.sin(a.heading) * 260 * k * a.depth;
-    a.startled = 0.5;
   }
 
   function initSnow() {
@@ -1144,11 +1076,6 @@
       (0.55 + 0.45 * Math.pow(0.5 + 0.5 * Math.cos(a.phase), 0.8)) * (1 - 0.5 * a.tuck));
   }
 
-  function owlStartle(a, k) {
-    a.owlState = 'swoop';
-    a.owlTimer = 0.25 + 0.3 * k;
-  }
-
   /* ---------- Flying fish (brief §8) ---------- */
 
   function drawFlyingFish(a, u, v) {
@@ -1238,13 +1165,6 @@
     const surface = a.leap ? Math.min(1, s / 0.1, (1 - s) / 0.1) : 0;
     a.extraFog = 0.22 * (1 - clamp(surface, 0, 1));
     a.leapScale = a.leap ? 1 + 0.35 * 4 * s * (1 - s) * tune.leapHeight : 1;
-  }
-
-  function fishStartle(a, k, tapX, tapY) {
-    if (a.leap) return;
-    const away = Math.atan2(-(a.y - tapY), a.x - tapX);
-    a.leapWait = 0;
-    startLeap(a, away, 1 + k);
   }
 
   /* ---------- Eagle (brief §8) ---------- */
@@ -1357,41 +1277,31 @@
     }
   }
 
-  function eagleStartle(a, k) {
-    a.startled = Math.max(a.startled, 0.8);
-    const away = Math.atan2(-(a.y - state.tapY), a.x - state.tapX);
-    a.vx += Math.cos(away) * 180 * k * a.depth;
-    a.vy -= Math.sin(away) * 180 * k * a.depth;
-  }
-
   /* ---------- species registry ---------- */
 
   const FX = {
     moth: {
-      extent: 0.78, motion: mothMotion, probe: drawMoth, decorate: mothDecor,
-      startle: mothStartle
+      extent: 0.78, motion: mothMotion, probe: drawMoth, decorate: mothDecor
     },
     rabbit: {
       extent: 0.56, motion: rabbitMotion, probe: drawRabbit, decorate: rabbitDecor,
-      startle: rabbitStartle, basis: rabbitBasis, scale: rabbitScale, offsetY: rabbitOffsetY
+      basis: rabbitBasis, scale: rabbitScale, offsetY: rabbitOffsetY
     },
     turtle: {
       extent: 0.58, motion: turtleMotion, probe: drawTurtle
     },
     squid: {
-      extent: 1.0, motion: squidMotion, probe: drawSquid, decorate: squidDecor,
-      startle: squidStartle
+      extent: 1.0, motion: squidMotion, probe: drawSquid, decorate: squidDecor
     },
     owl: {
-      extent: 0.66, motion: owlMotion, probe: drawOwl, startle: owlStartle
+      extent: 0.66, motion: owlMotion, probe: drawOwl
     },
     flyingfish: {
       extent: 0.62, motion: fishMotion, probe: drawFlyingFish,
-      startle: fishStartle, scale: (a) => a.leapScale
+      scale: (a) => a.leapScale
     },
     eagle: {
-      extent: 0.68, motion: eagleMotion, probe: drawEagle, decorate: eagleDecor,
-      startle: eagleStartle
+      extent: 0.68, motion: eagleMotion, probe: drawEagle, decorate: eagleDecor
     }
   };
 
@@ -1420,7 +1330,7 @@
   }
 
   function capSpeed(a) {
-    const cap = Math.max(320, cruise(a) * 6) + (a.startled > 0 ? 300 : 0);
+    const cap = Math.max(320, cruise(a) * 6);
     const speed = hypot(a.vx, a.vy);
     if (speed > cap) {
       a.vx = (a.vx / speed) * cap;
@@ -1486,10 +1396,8 @@
       a.x += a.vx * dt;
       a.y += a.vy * dt;
       wrap(a);
-      a.startled = Math.max(0, a.startled - dt);
     }
 
-    if (state.speciesKey === 'turtle') stepPellets(dt);
     if (state.speciesKey === 'squid') stepSnow(dt);
     stepTrails(dt);
 
@@ -1584,7 +1492,7 @@
         if (!centre || coverage < 0.6) {
           const fog = Math.min(1, fogBase + 0.55 - 0.45 * coverage);
           const colour = cellColour(
-            edgeResult ? edgeResult.colour : state.species.trailColor, fog, a.id, cx, cy);
+            edgeResult ? edgeResult.colour : state.species.trailColor, fog);
           const glyphs = coverage >= 0.5 ? ':;' : ".,'`";
           drawCell(cx, cy, glyphs[Math.floor(h * glyphs.length)], null, rgb(colour));
           continue;
@@ -1599,7 +1507,7 @@
         }
         let fog = fogBase;
         if (centre.kind === 'Soft') fog = Math.min(1, 0.62 + 0.38 * fog);
-        const fill = cellColour(colour, fog, a.id, cx, cy);
+        const fill = cellColour(colour, fog);
 
         let glyphColour;
         let fillColour = rgb(fill);
@@ -1650,7 +1558,7 @@
     }
   }
 
-  function drawFrame() {
+  function drawFrame(budget) {
     const ctx = state.ctx;
     const started = performance.now();
     state.drawnCells = 0;
@@ -1659,26 +1567,85 @@
     ctx.font = `600 ${Math.round(state.ch * 0.74 * state.dpr)}px ${state.fontStack}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    state.lastFillStyle = '';
+    state.lastGlyphStyle = '';
+    const afterBg = performance.now();
+    // `budget` is passed only by the live home loop. Direct draws (startup,
+    // settings previews, tests) must not feed the density controller.
+    const homeBudget = budget === HOME_FRAME_MS;
     drawTrails();
     drawSnow();
-    drawPellets();
+    const afterTrails = performance.now();
     const ordered = state.animals.slice().sort((a, b) => a.roll - b.roll);
     for (const a of ordered) drawAnimal(a);
     const elapsed = performance.now() - started;
+    state.timings = {
+      bg: Math.round((afterBg - started) * 10) / 10,
+      trails: Math.round((afterTrails - afterBg) * 10) / 10,
+      animals: Math.round((elapsed - (afterTrails - started)) * 10) / 10,
+      total: Math.round(elapsed * 10) / 10
+    };
     state.frameMsEma = state.frameMsEma * 0.9 + elapsed * 0.1;
     state.lastDrawMs = elapsed;
     state.frames++;
+    if (homeBudget) adaptDensity(performance.now(), elapsed);
   }
 
-  /* ---------- loop, reduced motion, watchdog ---------- */
+  // Cheap machines pay per glyph, so the honest knob is how many cells the
+  // animal covers. Measure the draw, coarsen when it cannot make 30fps, and
+  // creep back to the tuned density once there is comfortable headroom.
+  function adaptDensity(now, elapsed) {
+    if (!state.adaptEnabled || now < state.qualityAt) return;
+    if (elapsed > SLOW_FRAME_MS) {
+      state.slowDrawMs += elapsed;
+      state.fastDrawMs = 0;
+    } else if (elapsed < FAST_FRAME_MS) {
+      state.fastDrawMs += elapsed;
+      state.slowDrawMs = Math.max(0, state.slowDrawMs - elapsed * 2);
+    } else {
+      state.slowDrawMs = Math.max(0, state.slowDrawMs - elapsed);
+      state.fastDrawMs = 0;
+    }
+    if (state.slowDrawMs > COARSEN_AFTER_MS && state.cellBump < MAX_CELL_BUMP) {
+      state.cellBump++;
+      state.slowDrawMs = 0;
+      state.qualityAt = now + QUALITY_COOLDOWN_MS;
+      resize();
+    } else if (state.fastDrawMs > REFINE_AFTER_MS && state.cellBump > 0) {
+      state.cellBump--;
+      state.fastDrawMs = 0;
+      state.qualityAt = now + QUALITY_COOLDOWN_MS;
+      resize();
+    }
+  }
+
+  /* ---------- loop, reduced motion, frame budget ---------- */
+
+  function frameBudget() {
+    // Settings covers the field; drawing behind it is pure waste.
+    if (document.body.classList.contains('settings-open')) return 0;
+    return document.body.classList.contains('state-welcome')
+      ? HOME_FRAME_MS
+      : CHAT_FRAME_MS;
+  }
 
   function tick(now) {
     state.raf = requestAnimationFrame(tick);
-    if (!state.visible || document.hidden) return;
-    if (!state.lastFrameAt) state.lastFrameAt = now;
+    if (!state.visible || document.hidden) {
+      state.lastFrameAt = now;
+      state.lastRenderAt = now;
+      return;
+    }
+    const budget = frameBudget();
+    if (!budget) {
+      state.lastFrameAt = now;
+      state.lastRenderAt = now;
+      return;
+    }
+    if (now - state.lastRenderAt < budget - 1) return;
     const delta = Math.min(0.1, (now - state.lastFrameAt) / 1000 || 0);
     state.lastFrameAt = now;
-    noteFrameTime(delta * 1000);
+    state.lastRenderAt = now;
     state.accumulator += delta * (state.reduced ? REDUCED_RATE : 1);
     let steps = 0;
     while (state.accumulator >= STEP && steps < MAX_STEPS_PER_FRAME) {
@@ -1687,20 +1654,7 @@
       steps++;
     }
     if (state.accumulator > STEP * MAX_STEPS_PER_FRAME) state.accumulator = 0;
-    drawFrame();
-  }
-
-  function noteFrameTime(ms) {
-    if (state.glassFallback) return;
-    if (ms > 24) {
-      state.slowFor += ms;
-    } else {
-      state.slowFor = Math.max(0, state.slowFor - ms * 2);
-    }
-    if (state.slowFor > 2000) {
-      state.glassFallback = true;
-      document.body.classList.add('glass-fallback');
-    }
+    drawFrame(budget);
   }
 
   /* ---------- tweaks panel (brief §9) ---------- */
@@ -1960,6 +1914,8 @@
     }
     if (state.tuning.detail !== state.lastDetail) {
       state.lastDetail = state.tuning.detail;
+      // An explicit density choice starts from the tuned look again.
+      state.cellBump = 0;
       resize();
       adjustPopulation();
     }
@@ -1999,36 +1955,6 @@
     document.documentElement.style.setProperty('--ga-edge', String(tune.glassEdge));
   }
 
-  /* ---------- scatter ---------- */
-
-  function scatter(x, y) {
-    state.tapX = x;
-    state.tapY = y;
-    stampWorld(x, y, 6, 1.4);
-    if (state.speciesKey === 'turtle') {
-      spawnPellets(x, y);
-      return;
-    }
-    for (const a of state.animals) {
-      const dist = hypot(a.x - x, a.y - y);
-      if (dist > SCATTER_RADIUS) continue;
-      const k = 1 - dist / SCATTER_RADIUS;
-      const startle = state.fx.startle;
-      if (startle) startle(a, k, x, y);
-      // Reduced motion still gets a small nudge, never a violent burst.
-      if (state.reduced) {
-        a.vx *= 0.3;
-        a.vy *= 0.3;
-      }
-    }
-  }
-
-  function onPointerDown(event) {
-    if (event.button !== 0) return;
-    if (event.target.closest(DENY)) return;
-    scatter(event.clientX, event.clientY);
-  }
-
   /* ---------- lifecycle ---------- */
 
   function applySpecies(key) {
@@ -2044,7 +1970,6 @@
     state.lastSize = state.tuning.size;
     state.lastFarthest = state.tuning.farthest;
     state.lastFarBias = state.tuning.farBias;
-    state.pellets = [];
     state.time = 0;
     if (state.ctx) {
       resize();
@@ -2079,7 +2004,9 @@
       return;
     }
     if (!state.ctx) {
-      state.ctx = state.canvas.getContext('2d');
+      // Opaque: the field repaints every frame anyway, and an alpha canvas
+      // forces an extra compositing pass on the GPU.
+      state.ctx = state.canvas.getContext('2d', { alpha: false });
       state.bgCanvas = document.createElement('canvas');
       state.bgCtx = state.bgCanvas.getContext('2d');
       const computed = getComputedStyle(state.canvas);
@@ -2097,11 +2024,8 @@
     buildTweaks();
     // A toggle off/on within one launch keeps that launch's species.
     applySpecies(state.speciesKey || C.pickSpecies());
+    document.body.classList.add('glyph-live');
 
-    if (!state.pointerBound) {
-      window.addEventListener('pointerdown', onPointerDown, { passive: true });
-      state.pointerBound = true;
-    }
     if (!state.visibilityBound) {
       document.addEventListener('visibilitychange', onVisibilityChange);
       state.visibilityBound = true;
@@ -2129,6 +2053,7 @@
     }
 
     state.lastFrameAt = performance.now();
+    state.lastRenderAt = state.lastFrameAt;
     state.raf = requestAnimationFrame(tick);
   }
 
@@ -2149,10 +2074,7 @@
     state.resizeObserver?.disconnect();
     state.intersectionObserver?.disconnect();
     state.visible = false;
-    if (state.pointerBound) {
-      window.removeEventListener('pointerdown', onPointerDown);
-      state.pointerBound = false;
-    }
+    document.body.classList.remove('glyph-live');
     if (state.visibilityBound) {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       state.visibilityBound = false;
@@ -2172,20 +2094,31 @@
     debug: {
       drawnCells: () => state.drawnCells,
       animalCount: () => state.animals.length,
-      pelletCount: () => state.pellets.length,
       frameMs: () => Math.round(state.frameMsEma * 10) / 10,
       lastDrawMs: () => Math.round(state.lastDrawMs * 10) / 10,
+      cellBump: () => state.cellBump,
+      cell: () => [state.cw, state.ch],
+      setDprForTesting: (dpr) => {
+        state.dprCap = dpr;
+        resize();
+      },
+      setAdaptForTesting: (on) => {
+        state.adaptEnabled = on;
+        state.cellBump = 0;
+        state.slowDrawMs = 0;
+        state.fastDrawMs = 0;
+        state.qualityAt = 0;
+        resize();
+      },
+      timings: () => state.timings || null,
+      drawOnce: () => drawFrame(),
       frames: () => state.frames,
       visible: () => state.visible,
       trailSum: () => Array.from(state.trail || []).reduce((sum, value) => sum + value, 0),
       positions: () => state.animals.map((a) => ({
         x: Math.round(a.x), y: Math.round(a.y),
         vx: Math.round(a.vx), vy: Math.round(a.vy)
-      })),
-      forceSlow: (ms = 25, frames = 90) => {
-        for (let i = 0; i < frames; i++) noteFrameTime(ms);
-        return state.glassFallback;
-      }
+      }))
     }
   };
 })();

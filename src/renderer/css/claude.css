@@ -5637,8 +5637,8 @@ html.liquid .glass {
   -webkit-backdrop-filter: url(#liquid-glass) blur(var(--blur, 6px)) saturate(180%);
 }
 
-/* The glyph field spans the window behind all app content. It never takes
-   pointer events; scatter is a window-level listener with a denylist. */
+/* The glyph field spans the window behind all app content. It is purely
+   decorative: it never takes pointer events, so clicks pass through. */
 .glyph-field {
   position: fixed;
   inset: 0;
@@ -5667,7 +5667,8 @@ body:not(.state-welcome) .messages-container {
   background: linear-gradient(180deg, rgba(6, 7, 12, 0.58), rgba(6, 7, 12, 0.86));
 }
 
-/* Home centring: the transcript collapses, the footer takes the middle. */
+/* Home centring: the transcript collapses, the greeting takes the middle,
+   and the composer stays docked to the bottom edge. */
 body.state-welcome .messages-container {
   flex: 0 0 auto;
   overflow: visible;
@@ -5677,9 +5678,11 @@ body.state-welcome .messages-container {
 body.state-welcome .input-area {
   position: relative;
   z-index: 1;
-  margin-top: auto;
+  flex: 1;
+  margin-top: 0;
   margin-bottom: 0;
   padding-top: 0;
+  justify-content: flex-end;
 }
 
 .glyph-masthead {
@@ -5693,6 +5696,8 @@ body.state-welcome .input-area {
 
 body.state-welcome .glyph-masthead {
   display: flex;
+  margin-top: auto;
+  margin-bottom: auto;
   animation: mastheadIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -5770,27 +5775,6 @@ body.state-welcome .glyph-masthead {
   text-decoration-thickness: 1.5px;
 }
 
-.glyph-hint {
-  display: none;
-  position: absolute;
-  left: 16px;
-  bottom: 10px;
-  z-index: 20;
-  margin: 0;
-  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
-  font-weight: 600;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  color: var(--ga-muted);
-  user-select: none;
-  -webkit-user-select: none;
-  pointer-events: none;
-}
-
-body.state-welcome .glyph-hint {
-  display: block;
-}
-
 /* The composer becomes the brief's glass card. */
 .input-box-card.composer {
   position: relative;
@@ -5814,11 +5798,6 @@ body.state-welcome .glyph-hint {
   transition: background 0.4s, border-color 0.4s, box-shadow 0.4s;
 }
 
-html.liquid .input-box-card.composer {
-  backdrop-filter: url(#liquid-glass) blur(var(--blur, 7px)) saturate(180%);
-  -webkit-backdrop-filter: url(#liquid-glass) blur(var(--blur, 7px)) saturate(180%);
-}
-
 .input-box-card.composer:focus-within {
   border-color: rgba(122, 162, 255, calc(0.3 * var(--edge, 0.55)));
   box-shadow:
@@ -5828,15 +5807,15 @@ html.liquid .input-box-card.composer {
     var(--ga-glass-shadow);
 }
 
-/* When the watchdog sees stutter, displacement drops to plain blur. */
-body.glass-fallback .input-box-card.composer {
-  backdrop-filter: blur(var(--blur, 7px)) saturate(180%);
-  -webkit-backdrop-filter: blur(var(--blur, 7px)) saturate(180%);
+/* The diorama is expensive to blur: skip the sidebar's backdrop filter while
+   it is live. The sidebar is already 82% opaque, so the change is invisible. */
+body.glyph-live .sidebar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* Settings → Home can turn the whole diorama off. */
-body.glyph-off .glyph-field,
-body.glyph-off .glyph-hint {
+body.glyph-off .glyph-field {
   display: none !important;
 }
 
@@ -6141,11 +6120,6 @@ body.glyph-off .glyph-hint {
 }
 
 @media (max-width: 720px) {
-  .glyph-hint {
-    top: 58px;
-    bottom: auto;
-    left: 16px;
-  }
   .input-box-card.composer {
     border-radius: min(var(--composer-radius, 24px), 20px);
   }

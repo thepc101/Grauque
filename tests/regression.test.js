@@ -285,15 +285,15 @@ assert(glyphAnimals.includes('window.GlyphAnimals'), 'engine exposes its API');
 assert(glyphAnimals.includes('window.GlyphCore'), 'engine consumes the pure core');
 assert(glyphAnimals.includes("prefers-reduced-motion"), 'engine honours reduced motion');
 
-// v3.1: flock, trails, scatter, and every species.
-assert(glyphAnimals.includes('closest('), 'scatter uses a target denylist');
-assert(glyphAnimals.includes('.input-box-card') && glyphAnimals.includes('.message-row'), 'composer and transcript are denied a scatter');
+// v3.1: flock, trails, and every species. Scatter is intentionally gone.
+assert(!glyphAnimals.includes('scatter(') && !glyphAnimals.includes('onPointerDown'), 'click-to-scatter is gone');
+assert(!html.includes('glyph-hint'), 'no scatter hint remains');
 assert(glyphAnimals.includes('populationTarget'), 'flock population comes from the core');
 assert(glyphAnimals.includes('trail'), 'trail energy field exists');
 for (const fn of ['drawMoth', 'drawRabbit', 'drawTurtle', 'drawSquid', 'drawOwl', 'drawFlyingFish', 'drawEagle']) {
   assert(glyphAnimals.includes(fn), `${fn} exists`);
 }
-assert(glyphAnimals.includes('pellet'), 'turtle feeding pellets exist');
+assert(!glyphAnimals.includes('pellet'), 'turtle pellet feeding is gone with scatter');
 
 // v3.1: tweaks panel — schema-driven, persistent, resettable.
 assert(glyphAnimals.includes('COMMON_GROUPS'), 'tweaks build from the core schema');
@@ -314,17 +314,25 @@ assert(css.includes('.glyph-mood.active'), 'the selected mood is visibly marked'
 // v3.1: home stage and reduced motion.
 assert(!html.includes('id="welcome-screen"'), 'old welcome block retired');
 assert(html.includes('id="glyph-masthead"') && html.includes('id="glyph-greeting"'), 'masthead and greeting exist');
-assert(html.includes('id="glyph-hint"'), 'click-to-scatter hint exists');
 assert(html.includes('glyph-avatar'), 'logo mark exists');
 assert(!/\.glyph-avatar::before/.test(css), 'avatar is just the logo, not a striped grille');
 assert(app.includes('Good morning.') && app.includes('Still up?'), 'nameless greeting is time-aware');
 assert(css.includes('body.state-welcome'), 'home state drives the layout');
-assert(/body\.state-welcome\s+\.input-area[^{]*\{[^}]*margin-top:\s*auto/s.test(css), 'home state pins the composer to the bottom');
+assert(/body\.state-welcome\s+\.input-area[^{]*\{[^}]*flex:\s*1[^}]*justify-content:\s*flex-end/s.test(css), 'home state fills the stage and docks the composer');
+assert(/body\.state-welcome\s+\.glyph-masthead[^{]*\{[^}]*margin-top:\s*auto[^}]*margin-bottom:\s*auto/s.test(css), 'greeting centres between the top and the composer');
 assert(css.includes('glyph-greeting') && css.includes('text-shadow'), 'greeting carries its legibility shadow');
 assert(/\.glyph-field\s*\{[^}]*width:\s*100vw[^}]*height:\s*100vh/s.test(css), 'glyph field has a stable viewport-sized CSS box');
 assert(glyphAnimals.includes('    prepare,'), 'prepare is part of the engine API');
 assert(glyphAnimals.includes('window.innerWidth') && glyphAnimals.includes('window.innerHeight'), 'canvas sizing comes from the window, not its own feedback loop');
 assert(glyphAnimals.includes('REDUCED_RATE'), 'reduced motion drifts gently instead of freezing');
-assert(glyphAnimals.includes('glass-fallback'), 'frame watchdog falls back to blur');
+
+// v3.2: performance budget and cheaper glass.
+assert(glyphAnimals.includes('const DPR_CAP = 1;'), 'field renders at CSS resolution');
+assert(glyphAnimals.includes('HOME_FRAME_MS') && glyphAnimals.includes('CHAT_FRAME_MS'), 'home and chat have capped frame rates');
+assert(glyphAnimals.includes("alpha: false"), 'field canvas is opaque');
+assert(glyphAnimals.includes('adaptDensity') && glyphAnimals.includes('MAX_CELL_BUMP'), 'the field coarsens itself when frames run long');
+assert(app.includes("classList.add('settings-open')") && glyphAnimals.includes("contains('settings-open')"), 'the field pauses behind Settings');
+assert(css.includes('body.glyph-live .sidebar'), 'sidebar drops its backdrop filter while the field is live');
+assert(!/html\.liquid\s+\.input-box-card\.composer/.test(css), 'composer skips the expensive displacement filter');
 
 console.log('PASS release regression checks');

@@ -103,21 +103,15 @@
         fog: 0.64, density: 1.4, speed: 1.4, spread: 0, sway: 0,
         farthest: 0.33, farBias: 1.3, grip: 2.65, separation: 780,
         trail: 3, trailFade: 0.4, shimmer: 0.35, sparkle: 0.08,
-        meander: 0.4, flipperBeat: 1, foodRange: 200
+        meander: 0.4, flipperBeat: 1
       },
-      groups: [
-        {
-          name: 'Swimming',
-          rows: [
-            slider('Meander', 'meander', 0, 2, 0.05, 0.4),
-            slider('Flipper beat', 'flipperBeat', 0.2, 3, 0.05, 1)
-          ]
-        },
-        {
-          name: 'Feeding',
-          rows: [slider('Food range', 'foodRange', 20, 600, 10, 200)]
-        }
-      ]
+      groups: [{
+        name: 'Swimming',
+        rows: [
+          slider('Meander', 'meander', 0, 2, 0.05, 0.4),
+          slider('Flipper beat', 'flipperBeat', 0.2, 3, 0.05, 1)
+        ]
+      }]
     },
     squid: {
       label: 'Squid', scale: 1.55, area: 95000, speed: 55, trailColor: [255, 140, 196], direction: 131,

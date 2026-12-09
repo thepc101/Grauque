@@ -84,7 +84,7 @@ assert(trailEq(G.SPECIES.eagle.trailColor, [200, 204, 226]), 'eagle trail colour
 const d = (key) => Object.assign({}, G.SHARED_DEFAULTS, G.SPECIES[key].defaults);
 assert(d('moth').flutter === 0 && d('moth').glide === 2.75 && d('moth').flapRate === 1, 'moth flight defaults');
 assert(d('rabbit').scare === 0.6 && d('rabbit').burst === 1 && d('rabbit').pause === 1, 'rabbit hopping defaults');
-assert(d('turtle').meander === 0.4 && d('turtle').foodRange === 200, 'turtle defaults');
+assert(d('turtle').meander === 0.4 && d('turtle').foodRange === undefined, 'turtle defaults');
 assert(d('squid').pulseRate === 1 && d('squid').pulsePower === 1 && d('squid').armLength === 1, 'squid defaults');
 assert(d('owl').hover === 1.3 && d('owl').cruising === 0.5 && d('owl').swoopSpeed === 1.3, 'owl defaults');
 assert(d('flyingfish').howOften === 1 && d('flyingfish').leapLength === 0.6 && d('flyingfish').leapHeight === 1, 'flying fish defaults');
@@ -96,7 +96,7 @@ const rows = (s, name) => (G.SPECIES[s].groups.find((g) => g.name === name) || {
 assert(rows('moth', 'Flight') === 'Flutter,Glide,Flap rate', 'moth Flight rows');
 assert(rows('rabbit', 'Hopping') === 'Burst length,Pause length,Hop speed,Scare', 'rabbit rows');
 assert(rows('turtle', 'Swimming') === 'Meander,Flipper beat', 'turtle swimming rows');
-assert(rows('turtle', 'Feeding') === 'Food range', 'turtle feeding rows');
+assert(rows('turtle', 'Feeding').length === 0, 'turtle feeding rows are gone with scatter');
 assert(rows('squid', 'Swimming') === 'Pulse rate,Pulse power,Pulse glow,Arm length', 'squid rows');
 assert(rows('owl', 'Flight') === 'Hover time,Cruising,Swoop speed,Wingbeat', 'owl rows');
 assert(rows('flyingfish', 'Leaping') === 'How often,Leap length,Leap height', 'flying fish rows');
