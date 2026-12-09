@@ -110,22 +110,28 @@
         </button>
       </div>
 
-      <!-- Message Feed -->
-      <section class="messages-container" id="messages-container">
-        <!-- Empty State / Welcome -->
-        <div class="welcome-screen" id="welcome-screen">
-          <div class="welcome-mark">
-            <svg data-orb="idle" data-orb-size="34" aria-label="Grauque is ready"></svg>
-          </div>
-          <h1 class="welcome-title">Ask me <span class="welcome-word-wrap"><button class="welcome-word" id="welcome-word" aria-haspopup="listbox" aria-expanded="false">anything</button><span class="welcome-word-pop" id="welcome-word-pop" role="listbox" aria-label="What to ask"><button role="option" data-word="anything" data-prompt="">Anything</button><button role="option" data-word="a quiz" data-prompt="Quiz me on ">A quiz</button><button role="option" data-word="for flashcards" data-prompt="Make flashcards for ">Flashcards</button><button role="option" data-word="for an audio overview" data-prompt="Give me an audio overview of ">An audio overview</button><button role="option" data-word="about the web" data-prompt="Search the web for ">The web</button></span></span>.</h1>
-        </div>
-      </section>
+      <!-- The diorama's only chrome -->
+      <p class="glyph-hint" id="glyph-hint" aria-hidden="true">click to scatter</p>
+
+      <!-- Message Feed (empty in home state; the masthead lives above the composer) -->
+      <section class="messages-container" id="messages-container"></section>
 
       <!-- Composer -->
       <footer class="input-area">
+        <!-- Home-only masthead: marble avatar, time-aware greeting, choice word -->
+        <div class="glyph-masthead" id="glyph-masthead">
+          <div class="glyph-avatar" aria-hidden="true">
+            <svg data-orb="idle" data-orb-size="34"></svg>
+          </div>
+          <div class="glyph-masthead-copy">
+            <h1 class="glyph-greeting" id="glyph-greeting">Good morning.</h1>
+            <p class="glyph-ask">Ask me <span class="welcome-word-wrap"><button class="welcome-word" id="welcome-word" aria-haspopup="listbox" aria-expanded="false">anything</button><span class="welcome-word-pop" id="welcome-word-pop" role="listbox" aria-label="What to ask"><button role="option" data-word="anything" data-prompt="">Anything</button><button role="option" data-word="a quiz" data-prompt="Quiz me on ">A quiz</button><button role="option" data-word="for flashcards" data-prompt="Make flashcards for ">Flashcards</button><button role="option" data-word="for an audio overview" data-prompt="Give me an audio overview of ">An audio overview</button><button role="option" data-word="about the web" data-prompt="Search the web for ">The web</button></span></span>.</p>
+          </div>
+        </div>
+
         <!-- Permission requests dock above the message bar, never inside the transcript -->
         <div class="approval-dock" id="approval-dock"></div>
-        <div class="input-box-card" id="input-box-card">
+        <div class="input-box-card composer" id="input-box-card">
           <!-- Image attachment preview -->
           <div class="image-preview-strip" id="image-preview-strip" style="display:none;">
             <div class="preview-thumb-container">
@@ -458,6 +464,14 @@
             </svg>
             <span>General</span>
           </button>
+          <button type="button" class="settings-nav-item" data-settings-tab="home">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5"></path>
+              <path d="M5 9.5V21h14V9.5"></path>
+              <path d="M9.5 21v-6h5v6"></path>
+            </svg>
+            <span>Home</span>
+          </button>
           <button type="button" class="settings-nav-item" data-settings-tab="agents">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="6" cy="6" r="3"></circle>
@@ -564,6 +578,41 @@
                   </div>
                 </div>
               </details>
+            </div>
+
+            <div class="settings-pane" data-settings-pane="home" hidden>
+              <section class="settings-section">
+                <div class="settings-section-head">Glyph animals</div>
+                <div class="settings-feature-row">
+                  <span class="settings-feature-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path>
+                      <circle cx="12" cy="12" r="4"></circle>
+                    </svg>
+                  </span>
+                  <div class="settings-feature-text">
+                    <div class="settings-feature-title">Living background</div>
+                    <div class="form-hint">A living ASCII flock behind the home screen. On by default; turn it off for a still, quiet background. Each launch picks a different animal.</div>
+                  </div>
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="setting-glyph-animals" checked />
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="settings-section">
+                <div class="settings-section-head">Tweaks</div>
+                <div class="form-hint">Live controls for this launch's animal. Changes save as you adjust them, per species.</div>
+                <div class="glyph-tweaks-bar">
+                  <span class="glyph-tweaks-species" id="glyph-tweaks-species">Moth</span>
+                  <div class="glyph-tweaks-actions">
+                    <button type="button" class="btn-secondary" id="glyph-tweaks-copy">Copy</button>
+                    <button type="button" class="btn-secondary" id="glyph-tweaks-reset">Reset</button>
+                  </div>
+                </div>
+                <div class="glyph-tweaks-host" id="glyph-tweaks-host"></div>
+              </section>
             </div>
 
             <div class="settings-pane" data-settings-pane="agents" hidden>

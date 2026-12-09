@@ -68,7 +68,8 @@ class GrauqueApp {
     this.modelMenuPop = document.getElementById('model-menu-pop');
     this.modelMenuLabel = document.getElementById('model-menu-label');
     this.messagesContainer = document.getElementById('messages-container');
-    this.welcomeScreen = document.getElementById('welcome-screen');
+    this.glyphGreeting = document.getElementById('glyph-greeting');
+    this.settingGlyphAnimals = document.getElementById('setting-glyph-animals');
     this.welcomeWord = document.getElementById('welcome-word');
     this.welcomeWordPop = document.getElementById('welcome-word-pop');
 
@@ -231,6 +232,11 @@ class GrauqueApp {
 
   async init() {
     await this.loadSettings();
+    // The living background starts only after the saved preference is known;
+    // it is on by default for every install.
+    this.updateGreeting();
+    this.greetingTimer = setInterval(() => this.updateGreeting(), 60000);
+    this.applyGlyphAnimalsSetting();
     // Read before loadConversations() picks a default chat — that selection
     // would otherwise overwrite the saved pointer.
     const savedLastChat = this.stateStore ? this.stateStore.getLastChat() : null;
@@ -398,7 +404,8 @@ class GrauqueApp {
         model: 'openai/gpt-oss-120b',
         temperature: 0.7,
         maxTokens: 4096,
-        theme: 'dark'
+        theme: 'dark',
+        glyphAnimals: true
       };
     }
 
@@ -419,6 +426,34 @@ class GrauqueApp {
     }
 
     this.applySettingsToUI();
+  }
+
+  // Nameless, time-aware greeting — refreshed every minute.
+  updateGreeting() {
+    const el = this.glyphGreeting || document.getElementById('glyph-greeting');
+    if (!el) return;
+    const hour = new Date().getHours();
+    el.textContent = hour >= 5 && hour <= 11 ? 'Good morning.'
+      : hour <= 16 ? 'Good afternoon.'
+        : hour <= 21 ? 'Good evening.' : 'Still up?';
+  }
+
+  // Home-screen glyph animals: on by default, toggled from Settings → Home.
+  applyGlyphAnimalsSetting() {
+    const enabled = this.settings.glyphAnimals !== false;
+    if (this.settingGlyphAnimals) this.settingGlyphAnimals.checked = enabled;
+    document.body.classList.toggle('glyph-off', !enabled);
+    if (!window.GlyphAnimals) return;
+    // Prepare the species and the Settings → Home controls even when the
+    // living background is switched off. This is decorative chrome: if it
+    // ever fails, the rest of the app must still start.
+    try {
+      window.GlyphAnimals.prepare();
+      if (enabled) window.GlyphAnimals.start();
+      else window.GlyphAnimals.stop();
+    } catch (err) {
+      console.warn('[Grauque] Glyph animals unavailable:', err);
+    }
   }
 
   applySettingsToUI() {
@@ -907,6 +942,12 @@ class GrauqueApp {
 
     this.settingMaxTokens?.addEventListener('input', (e) => {
       this.labelTokensVal.textContent = e.target.value;
+    });
+
+    this.settingGlyphAnimals?.addEventListener('change', () => {
+      this.settings.glyphAnimals = this.settingGlyphAnimals.checked;
+      this.applyGlyphAnimalsSetting();
+      if (window.grauqueApi) window.grauqueApi.saveSettings(this.settings);
     });
 
     this.btnRequestAx?.addEventListener('click', async () => {
@@ -1856,13 +1897,7 @@ class GrauqueApp {
     this.messagesContainer.innerHTML = '';
     const isEmpty = !messages || messages.length === 0;
     document.body.classList.toggle('state-welcome', isEmpty);
-    if (isEmpty) {
-      this.messagesContainer.appendChild(this.welcomeScreen);
-      this.welcomeScreen.style.display = 'flex';
-      return;
-    }
-
-    this.welcomeScreen.style.display = 'none';
+    if (isEmpty) return;
 
     messages.forEach((msg, idx) => {
       const precedingUserText = [...messages.slice(0, idx)]
@@ -2453,7 +2488,6 @@ class GrauqueApp {
     chat.updatedAt = Date.now();
     this.saveConversations();
     this.renderHistoryList();
-    this.welcomeScreen.style.display = 'none';
     this.appendMessageElement(userMsg, chat.messages.length - 1);
     this.scrollToBottom();
 
@@ -3946,6 +3980,7 @@ class GrauqueApp {
     this.settingEnableDoubleOpt.checked = this.settings.enableDoubleOption !== false;
     this.settingEnableOptSpace.checked = this.settings.enableOptionSpace !== false;
     if (this.settingEnableWebSearch) this.settingEnableWebSearch.checked = this.settings.webSearchEnabled !== false;
+    if (this.settingGlyphAnimals) this.settingGlyphAnimals.checked = this.settings.glyphAnimals !== false;
 
     this.apiTestBadge.textContent = '';
     this.setSettingsTab('general');
@@ -3960,6 +3995,10 @@ class GrauqueApp {
       general: {
         title: 'General',
         subtitle: 'Your key, model, and how Grauque writes.'
+      },
+      home: {
+        title: 'Home',
+        subtitle: 'The living background, and how its animals move.'
       },
       agents: {
         title: 'Agents',
@@ -4092,6 +4131,7 @@ class GrauqueApp {
     this.settings.enableDoubleOption = this.settingEnableDoubleOpt.checked;
     this.settings.enableOptionSpace = this.settingEnableOptSpace.checked;
     if (this.settingEnableWebSearch) this.settings.webSearchEnabled = this.settingEnableWebSearch.checked;
+    if (this.settingGlyphAnimals) this.settings.glyphAnimals = this.settingGlyphAnimals.checked;
     this.settings.theme = 'dark';
 
     if (window.grauqueApi) {
@@ -4209,6 +4249,4 @@ class GrauqueApp {
 
 document.addEventListener('DOMContentLoaded', () => {
   window.app = new GrauqueApp();
-  // The living ASCII background starts with the app and runs behind it.
-  window.GlyphAnimals?.start();
 });

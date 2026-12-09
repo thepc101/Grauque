@@ -31,6 +31,8 @@ const defaultSettings = {
   enableOptionSpace: true,
   enableMemory: true,
   webSearchEnabled: true,
+  // The living ASCII home background is on from the first install.
+  glyphAnimals: true,
   agentWorkspace: '',
   agentBrowser: 'default',
   memories: [],

@@ -6,20 +6,20 @@
 
 :root,
 [data-theme="dark"] {
-  --bg-scrim: rgba(33, 33, 33, 0.94);
-  --bg-bubble: #303030;
-  --bg-elevated: rgba(48, 48, 48, 0.85);
-  --bg-hover: rgba(255, 255, 255, 0.05);
-  --bg-active: rgba(255, 255, 255, 0.09);
-  --glass: rgba(38, 38, 40, 0.72);
-  --glass-strong: rgba(42, 42, 45, 0.88);
+  --bg-scrim: rgba(6, 7, 12, 0.96);
+  --bg-bubble: #1a1d2a;
+  --bg-elevated: rgba(22, 25, 38, 0.9);
+  --bg-hover: rgba(205, 216, 255, 0.06);
+  --bg-active: rgba(205, 216, 255, 0.1);
+  --glass: rgba(15, 18, 28, 0.72);
+  --glass-strong: rgba(18, 21, 33, 0.9);
   --glass-blur: blur(32px) saturate(1.8);
-  --hairline: rgba(255, 255, 255, 0.08);
-  --hairline-strong: rgba(255, 255, 255, 0.14);
-  --inset-light: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --text: #ececec;
-  --text-2: #b4b4b4;
-  --text-3: #8f8f8f;
+  --hairline: rgba(205, 216, 255, 0.09);
+  --hairline-strong: rgba(205, 216, 255, 0.15);
+  --inset-light: inset 0 1px 0 rgba(205, 216, 255, 0.07);
+  --text: #e8ebf7;
+  --text-2: #b3b9cc;
+  --text-3: #8b92a8;
   --success: #34d399;
   --success-dim: rgba(52, 211, 153, 0.12);
   --danger: #e5484d;
@@ -119,7 +119,7 @@ summary:focus-visible {
 
 .sidebar {
   width: 260px;
-  background: rgba(23, 23, 23, 0.78);
+  background: rgba(9, 11, 18, 0.82);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-right: 1px solid var(--hairline);
@@ -454,60 +454,7 @@ summary:focus-visible {
   gap: 18px;
 }
 
-/* -------- Welcome — a mark above a light title, with a choice word -------- */
-
-.welcome-screen {
-  max-width: 640px;
-  margin: auto;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 12px 16px;
-}
-
-.welcome-mark {
-  color: var(--text-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
-  animation: markIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes markIn {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.welcome-title {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  color: var(--text);
-  text-wrap: balance;
-  animation: titleIn 0.16s ease both;
-}
-
-@keyframes titleIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
+/* -------- Welcome choice — the word that opens a small menu -------- */
 
 .welcome-word-wrap {
   position: relative;
@@ -539,7 +486,7 @@ summary:focus-visible {
   top: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(42, 42, 45, 0.95);
+  background: rgba(17, 20, 31, 0.96);
   backdrop-filter: blur(40px) saturate(1.8);
   -webkit-backdrop-filter: blur(40px) saturate(1.8);
   border: 1px solid var(--hairline-strong);
@@ -1031,7 +978,7 @@ code[class*="language-"] {
    ========================================================================== */
 
 .code-block-container {
-  background: #0d0d0d;
+  background: #0b0d14;
   border: none;
   border-radius: 12px;
   margin: 14px 0;
@@ -1104,7 +1051,7 @@ code[class*="language-"] {
   right: 0;
   bottom: 0;
   width: min(560px, 46vw);
-  background: #1c1c1e;
+  background: #0e1018;
   border-left: 1px solid var(--hairline-strong);
   z-index: 90;
   display: flex;
@@ -1521,7 +1468,7 @@ code[class*="language-"] {
   right: 0;
   bottom: 0;
   width: min(620px, 50vw);
-  background: #1c1c1e;
+  background: #0e1018;
   border-left: 1px solid var(--hairline-strong);
   z-index: 88;
   display: flex;
@@ -1703,7 +1650,7 @@ code[class*="language-"] {
   left: 0;
   z-index: 80;
   width: 236px;
-  background: #1e1e20;
+  background: #131623;
   border: 1px solid var(--hairline-strong);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   border-radius: 11px;
@@ -2001,7 +1948,7 @@ code[class*="language-"] {
   max-width: 300px;
   max-height: 176px;
   overflow-y: auto;
-  background: #1e1e20;
+  background: #131623;
   border: 1px solid var(--hairline-strong);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   border-radius: 11px;
@@ -2066,7 +2013,7 @@ code[class*="language-"] {
 .input-box-card {
   width: 100%;
   position: relative;
-  background: rgba(42, 42, 44, 0.92);
+  background: rgba(19, 22, 34, 0.92);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: none;
@@ -2121,7 +2068,7 @@ code[class*="language-"] {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #1a1a1a;
+  background: #131623;
   color: var(--text-2);
   border: 1px solid var(--hairline-strong);
   font-size: 11px;
@@ -2341,7 +2288,7 @@ code[class*="language-"] {
   bottom: calc(100% + 8px);
   right: 0;
   min-width: 250px;
-  background: rgba(42, 42, 45, 0.95);
+  background: rgba(17, 20, 31, 0.96);
   backdrop-filter: blur(40px) saturate(1.8);
   -webkit-backdrop-filter: blur(40px) saturate(1.8);
   border: 1px solid var(--hairline-strong);
@@ -3778,7 +3725,7 @@ input:checked + .toggle-slider::before {
   align-items: center;
   gap: 6px;
   padding: 9px 13px;
-  background: rgba(42, 42, 45, 0.94);
+  background: rgba(17, 20, 31, 0.96);
   backdrop-filter: blur(40px) saturate(1.8);
   -webkit-backdrop-filter: blur(40px) saturate(1.8);
   border: 1px solid var(--hairline-strong);
@@ -4189,7 +4136,7 @@ input:checked + .toggle-slider::before {
   width: 178px;
   z-index: 10002;
   padding: 5px;
-  background: rgba(44, 44, 47, 0.97);
+  background: rgba(19, 22, 34, 0.97);
   backdrop-filter: blur(36px) saturate(1.7);
   -webkit-backdrop-filter: blur(36px) saturate(1.7);
   border: 1px solid var(--hairline-strong);
@@ -4257,7 +4204,7 @@ input:checked + .toggle-slider::before {
 
 /* Full-screen settings — ChatGPT-style */
 .settings-overlay {
-  background: #212121;
+  background: #08090f;
 }
 
 /* The top bar zone: draggable, and clear of the traffic lights */
@@ -4282,7 +4229,7 @@ input:checked + .toggle-slider::before {
   border: none;
   border-radius: 0;
   box-shadow: none;
-  background: #212121;
+  background: #08090f;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   animation: none;
@@ -4317,7 +4264,7 @@ input:checked + .toggle-slider::before {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  background: #1a1a1c;
+  background: #0d0f17;
   border-right: 1px solid var(--hairline);
 }
 
@@ -5695,9 +5642,465 @@ html.liquid .glass {
 .glyph-field {
   position: fixed;
   inset: 0;
+  width: 100vw;
+  height: 100vh;
   z-index: 0;
   display: block;
   touch-action: none;
   pointer-events: none;
   font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+}
+
+/* ==========================================================================
+   Glyph home — the living ASCII diorama behind the chat
+   ========================================================================== */
+
+/* The field is a quiet wordless backdrop: the app's real chrome stays on
+   top. Negative z keeps every normal-flow surface above it. */
+.glyph-field {
+  z-index: -1;
+}
+
+/* Docked chats get a dark scrim over the transcript column so animals at the
+   edges never hurt legibility. Home stays wide open. */
+body:not(.state-welcome) .messages-container {
+  background: linear-gradient(180deg, rgba(6, 7, 12, 0.58), rgba(6, 7, 12, 0.86));
+}
+
+/* Home centring: the transcript collapses, the footer takes the middle. */
+body.state-welcome .messages-container {
+  flex: 0 0 auto;
+  overflow: visible;
+  padding: 0;
+}
+
+body.state-welcome .input-area {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+  margin-bottom: 0;
+  padding-top: 0;
+}
+
+.glyph-masthead {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 28px;
+  pointer-events: none;
+}
+
+body.state-welcome .glyph-masthead {
+  display: flex;
+  animation: mastheadIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes mastheadIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.glyph-avatar {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.glyph-avatar svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.5));
+}
+
+.glyph-masthead-copy {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+/* A small, soft pool only under the greeting — the flock stays visible
+   everywhere else, including behind the composer's glass. */
+.glyph-masthead-copy::before {
+  content: '';
+  position: absolute;
+  inset: -24px -160px;
+  z-index: -1;
+  background: radial-gradient(ellipse at center,
+    rgba(6, 7, 12, 0.78) 0%,
+    rgba(6, 7, 12, 0.45) 48%,
+    rgba(6, 7, 12, 0) 74%);
+  pointer-events: none;
+}
+
+.glyph-greeting {
+  margin: 0;
+  white-space: nowrap;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Geist", system-ui, sans-serif;
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #e8e8e8;
+  text-shadow: 0 0 8px var(--ga-bg), 0 0 28px var(--ga-bg);
+}
+
+.glyph-ask {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist", system-ui, sans-serif;
+  font-size: 14.5px;
+  font-weight: 400;
+  color: var(--ga-text-soft);
+  pointer-events: auto;
+  text-shadow: 0 0 6px var(--ga-bg), 0 0 18px var(--ga-bg);
+}
+
+.glyph-ask .welcome-word {
+  color: var(--ga-text);
+  text-decoration-color: rgba(232, 235, 247, 0.45);
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1.5px;
+}
+
+.glyph-hint {
+  display: none;
+  position: absolute;
+  left: 16px;
+  bottom: 10px;
+  z-index: 20;
+  margin: 0;
+  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--ga-muted);
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+body.state-welcome .glyph-hint {
+  display: block;
+}
+
+/* The composer becomes the brief's glass card. */
+.input-box-card.composer {
+  position: relative;
+  width: 100%;
+  max-width: min(var(--composer-width, 720px), 100%);
+  margin: 0 auto;
+  border-radius: var(--composer-radius, 24px);
+  border: 1px solid rgba(255, 255, 255, calc(0.14 * var(--edge, 0.55)));
+  background:
+    linear-gradient(135deg,
+      rgba(255, 255, 255, calc(0.1 * var(--tint, 0))),
+      rgba(255, 255, 255, calc(0.03 * var(--tint, 0)))),
+    rgba(10, 12, 20, 0.72);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, calc(0.32 * var(--edge, 0.55))),
+    inset -1px -1px 0 rgba(255, 255, 255, calc(0.08 * var(--edge, 0.55))),
+    inset 0 0 24px var(--ga-glass-glow),
+    var(--ga-glass-shadow);
+  backdrop-filter: blur(var(--blur, 7px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur, 7px)) saturate(180%);
+  transition: background 0.4s, border-color 0.4s, box-shadow 0.4s;
+}
+
+html.liquid .input-box-card.composer {
+  backdrop-filter: url(#liquid-glass) blur(var(--blur, 7px)) saturate(180%);
+  -webkit-backdrop-filter: url(#liquid-glass) blur(var(--blur, 7px)) saturate(180%);
+}
+
+.input-box-card.composer:focus-within {
+  border-color: rgba(122, 162, 255, calc(0.3 * var(--edge, 0.55)));
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, calc(0.32 * var(--edge, 0.55))),
+    inset -1px -1px 0 rgba(255, 255, 255, calc(0.08 * var(--edge, 0.55))),
+    0 0 0 3px rgba(122, 162, 255, calc(0.12 * var(--edge, 0.55))),
+    var(--ga-glass-shadow);
+}
+
+/* When the watchdog sees stutter, displacement drops to plain blur. */
+body.glass-fallback .input-box-card.composer {
+  backdrop-filter: blur(var(--blur, 7px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--blur, 7px)) saturate(180%);
+}
+
+/* Settings → Home can turn the whole diorama off. */
+body.glyph-off .glyph-field,
+body.glyph-off .glyph-hint {
+  display: none !important;
+}
+
+/* -------- Tweaks, now inside Settings → Home -------- */
+
+.glyph-tweaks-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+
+.glyph-tweaks-species {
+  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.glyph-tweaks-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.glyph-tweaks-actions .btn-secondary {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.glyph-tweaks-actions .btn-secondary.confirm {
+  background: rgba(229, 72, 77, 0.14);
+  border-color: rgba(229, 72, 77, 0.5);
+  color: #ff8b8e;
+}
+
+.glyph-tweaks-host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The settings page is wide enough for two calm columns of controls. */
+@media (min-width: 1100px) {
+  .glyph-tweaks-host {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}
+
+.glyph-tweaks-host .tweaks-group {
+  padding: 14px 16px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: rgba(205, 216, 255, 0.025);
+}
+
+.glyph-tweaks-host .tweaks-group-name {
+  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+  font-weight: 600;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  padding: 0 0 8px;
+}
+
+.glyph-tweaks-host .tweak-row {
+  padding: 6px 0;
+}
+
+.glyph-tweaks-host .tweak-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.glyph-tweaks-host .tweak-label {
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glyph-tweaks-host .tweak-value {
+  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.glyph-tweaks-host .tweak-row input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.glyph-tweaks-host .tweak-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    var(--ga-accent) 0 var(--fill, 50%),
+    rgba(205, 216, 255, 0.14) var(--fill, 50%) 100%);
+}
+
+.glyph-tweaks-host .tweak-row input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.glyph-tweaks-host .tweak-row.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.glyph-tweaks-host .tweak-toggle-row .tweak-head {
+  margin-bottom: 0;
+}
+
+.glyph-tweaks-host .tweak-toggle {
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(205, 216, 255, 0.14);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.18s;
+  flex: 0 0 auto;
+}
+
+.glyph-tweaks-host .tweak-toggle[aria-checked="true"] {
+  background: var(--ga-accent);
+}
+
+.glyph-tweaks-host .tweak-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform 0.18s;
+}
+
+.glyph-tweaks-host .tweak-toggle[aria-checked="true"] .tweak-knob {
+  transform: translateX(12px);
+}
+
+/* -------- Home responsiveness (brief §5, mapped to the app column) -------- */
+
+@media (max-width: 920px) {
+  .glyph-greeting {
+    font-size: clamp(22px, 6vw, 28px);
+  }
+}
+
+@media (max-width: 720px) {
+  .glyph-hint {
+    top: 58px;
+    bottom: auto;
+    left: 16px;
+  }
+  .input-box-card.composer {
+    border-radius: min(var(--composer-radius, 24px), 20px);
+  }
+}
+
+@media (max-width: 640px) {
+  .glyph-avatar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .glyph-avatar svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  .glyph-masthead {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .glyph-greeting {
+    font-size: 24px;
+  }
+
+  .glyph-ask {
+    font-size: 13.5px;
+  }
+}
+
+@media (max-width: 520px) {
+  .glyph-greeting {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 380px) {
+  .glyph-greeting {
+    font-size: 20px;
+  }
+
+  .glyph-ask {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 640px) and (min-height: 521px) and (max-height: 700px) {
+  .glyph-avatar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .glyph-masthead {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+}
+
+@media (max-height: 520px) {
+  .glyph-avatar {
+    display: none;
+  }
+
+  .glyph-masthead {
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .glyph-greeting {
+    font-size: 22px;
+  }
+
+  .input-box-card.composer {
+    padding: 12px 10px 10px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glyph-masthead,
+  .glyph-avatar,
+  .input-box-card.composer {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -11,8 +11,8 @@ const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 assert.deepStrictEqual(duplicates, [], `duplicate DOM ids: ${duplicates.join(', ')}`);
 assert.strictEqual((html.match(/id="settings-modal"/g) || []).length, 1, 'one settings modal');
-assert.strictEqual((html.match(/data-settings-pane=/g) || []).length, 5, 'five settings panes');
-assert.strictEqual((html.match(/data-settings-tab=/g) || []).length, 5, 'five settings tabs');
+assert.strictEqual((html.match(/data-settings-pane=/g) || []).length, 6, 'six settings panes');
+assert.strictEqual((html.match(/data-settings-tab=/g) || []).length, 6, 'six settings tabs');
 assert(html.includes('data-settings-pane="agents"') && html.includes('data-settings-pane="skills"'), 'agents and skills have their own tabs');
 assert(html.includes('settings-overlay'), 'settings opens full screen');
 assert(html.includes('id="setting-enable-web-search"'), 'web search toggle exists');
@@ -284,5 +284,42 @@ const glyphAnimals = read('src/renderer/js/glyph-animals.js');
 assert(glyphAnimals.includes('window.GlyphAnimals'), 'engine exposes its API');
 assert(glyphAnimals.includes('window.GlyphCore'), 'engine consumes the pure core');
 assert(glyphAnimals.includes("prefers-reduced-motion"), 'engine honours reduced motion');
+
+// v3.1: flock, trails, scatter, and every species.
+assert(glyphAnimals.includes('closest('), 'scatter uses a target denylist');
+assert(glyphAnimals.includes('.input-box-card') && glyphAnimals.includes('.message-row'), 'composer and transcript are denied a scatter');
+assert(glyphAnimals.includes('populationTarget'), 'flock population comes from the core');
+assert(glyphAnimals.includes('trail'), 'trail energy field exists');
+for (const fn of ['drawMoth', 'drawRabbit', 'drawTurtle', 'drawSquid', 'drawOwl', 'drawFlyingFish', 'drawEagle']) {
+  assert(glyphAnimals.includes(fn), `${fn} exists`);
+}
+assert(glyphAnimals.includes('pellet'), 'turtle feeding pellets exist');
+
+// v3.1: tweaks panel — schema-driven, persistent, resettable.
+assert(glyphAnimals.includes('COMMON_GROUPS'), 'tweaks build from the core schema');
+assert(glyphAnimals.includes('wild-tab:tweaks:'), 'tweaks persist per species');
+assert(glyphAnimals.includes('dblclick'), 'double-click resets a row');
+assert(glyphAnimals.includes('Reset all?'), 'reset asks for confirmation');
+assert(html.includes('data-settings-tab="home"') && html.includes('data-settings-pane="home"'), 'Home settings tab exists');
+assert(html.includes('id="glyph-tweaks-host"'), 'tweaks live inside Settings');
+assert(!html.includes('id="tweaks-opener"') && !glyphAnimals.includes('tweaks-opener'), 'no floating Tweaks button');
+assert(glyphAnimals.includes('glyph-tweaks-host'), 'engine mounts its controls in the settings host');
+assert(!glyphAnimals.includes('wild-tab:tweaks-open'), 'no floating-panel open state');
+
+// v3.1: home stage and reduced motion.
+assert(!html.includes('id="welcome-screen"'), 'old welcome block retired');
+assert(html.includes('id="glyph-masthead"') && html.includes('id="glyph-greeting"'), 'masthead and greeting exist');
+assert(html.includes('id="glyph-hint"'), 'click-to-scatter hint exists');
+assert(html.includes('glyph-avatar'), 'logo mark exists');
+assert(!/\.glyph-avatar::before/.test(css), 'avatar is just the logo, not a striped grille');
+assert(app.includes('Good morning.') && app.includes('Still up?'), 'nameless greeting is time-aware');
+assert(css.includes('body.state-welcome'), 'home state drives the layout');
+assert(/body\.state-welcome\s+\.input-area[^{]*\{[^}]*margin-top:\s*auto/s.test(css), 'home state pins the composer to the bottom');
+assert(css.includes('glyph-greeting') && css.includes('text-shadow'), 'greeting carries its legibility shadow');
+assert(/\.glyph-field\s*\{[^}]*width:\s*100vw[^}]*height:\s*100vh/s.test(css), 'glyph field has a stable viewport-sized CSS box');
+assert(glyphAnimals.includes('    prepare,'), 'prepare is part of the engine API');
+assert(glyphAnimals.includes('window.innerWidth') && glyphAnimals.includes('window.innerHeight'), 'canvas sizing comes from the window, not its own feedback loop');
+assert(glyphAnimals.includes('REDUCED_RATE'), 'reduced motion drifts gently instead of freezing');
+assert(glyphAnimals.includes('glass-fallback'), 'frame watchdog falls back to blur');
 
 console.log('PASS release regression checks');
