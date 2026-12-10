@@ -1,6 +1,7 @@
 class MarkdownRenderer {
   constructor() {
     this.katexCache = new Map();
+    this.prismCache = new Map();
     this.md = window.markdownit({
       html: false, // safer
       xhtmlOut: true,
@@ -29,10 +30,19 @@ class MarkdownRenderer {
         let highlighted = '';
         const validLang = lang && window.Prism && window.Prism.languages[lang];
         if (validLang) {
-          try {
-            highlighted = window.Prism.highlight(str, window.Prism.languages[lang], lang);
-          } catch (e) {
-            highlighted = this.escapeHtml(str);
+          const cacheKey = `${lang}:${str}`;
+          highlighted = this.prismCache.get(cacheKey);
+          if (highlighted === undefined) {
+            try {
+              highlighted = window.Prism.highlight(str, window.Prism.languages[lang], lang);
+            } catch (e) {
+              highlighted = this.escapeHtml(str);
+            }
+            if (this.prismCache.size > 200) {
+              const firstKey = this.prismCache.keys().next().value;
+              this.prismCache.delete(firstKey);
+            }
+            this.prismCache.set(cacheKey, highlighted);
           }
         } else {
           highlighted = this.escapeHtml(str);

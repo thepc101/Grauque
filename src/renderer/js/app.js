@@ -1043,12 +1043,22 @@ class GrauqueApp {
           this.closeWorkspacePop();
         } else if (this.branchPop?.classList.contains('open')) {
           this.closeBranchPop();
+        } else if (this.modelMenuPop?.classList.contains('open')) {
+          this.modelMenuPop.classList.remove('open');
+          this.modelMenuBtn?.setAttribute('aria-expanded', 'false');
+        } else if (this.welcomeWordPop?.classList.contains('open')) {
+          this.welcomeWordPop.classList.remove('open');
+          this.welcomeWord?.setAttribute('aria-expanded', 'false');
+        } else if (this.confirmModal?.classList.contains('open')) {
+          this.closeConfirm();
+        } else if (this.updateRestartModal?.classList.contains('open')) {
+          this.hideUpdateRestartModal();
+        } else if (this.memoryModal?.classList.contains('open')) {
+          this.closeMemoryModal();
         } else if (this.settingsModal?.classList.contains('open')) {
           this.closeSettings();
         } else if (this.quizSetupModal?.classList.contains('open')) {
           this.closeQuizSetup();
-        } else if (this.confirmModal?.classList.contains('open')) {
-          this.closeConfirm();
         } else if (this.codePanel?.classList.contains('open')) {
           this.closeCodePanel();
         } else if (this.canvasPanel?.classList.contains('open')) {
@@ -1201,12 +1211,12 @@ class GrauqueApp {
       if (!filePath) {
         const arrayBuf = await file.arrayBuffer();
         const bytes = new Uint8Array(arrayBuf);
-        let binary = '';
-        const len = bytes.byteLength;
-        for (let i = 0; i < len; i++) {
-          binary += String.fromCharCode(bytes[i]);
+        const chunks = [];
+        const CHUNK = 0x8000;
+        for (let i = 0; i < bytes.byteLength; i += CHUNK) {
+          chunks.push(String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK)));
         }
-        fileData = btoa(binary);
+        fileData = btoa(chunks.join(''));
       }
 
       if (window.grauqueApi && window.grauqueApi.parsePdf) {
@@ -1396,6 +1406,14 @@ class GrauqueApp {
     if (!chat) return;
 
     this.clearAttachedPdf();
+    this.closeSlashMenu();
+    this.closeCanvas();
+    this.canvasFiles = [];
+    for (const m of chat.messages || []) {
+      for (const f of m.agentFiles || []) {
+        if (!this.canvasFiles.includes(f)) this.canvasFiles.push(f);
+      }
+    }
     this.renderMessages(chat.messages);
     // A run still streaming in this chat picks its row back up.
     this.mountActiveRunUI();
@@ -1406,6 +1424,9 @@ class GrauqueApp {
     if (this.chatInput) {
       this.chatInput.value = this.stateStore ? this.stateStore.loadDraft(id) : '';
       this.chatInput.style.height = 'auto';
+      if (this.chatInput.value) {
+        this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
+      }
     }
   }
 
@@ -1687,7 +1708,7 @@ class GrauqueApp {
     }
     if (this.searchFilterQuery && this.searchFilterQuery.trim()) {
       const q = this.searchFilterQuery.trim().toLowerCase();
-      filtered = this.conversations.filter(chat => {
+      filtered = filtered.filter(chat => {
         if (chat.title && chat.title.toLowerCase().includes(q)) return true;
         if (Array.isArray(chat.messages) && chat.messages.some(m => m.content && typeof m.content === 'string' && m.content.toLowerCase().includes(q))) return true;
         return false;
@@ -1865,11 +1886,23 @@ class GrauqueApp {
     input.className = 'history-rename-input';
     input.value = oldTitle;
 
+    // Enter commits and rebuilds the list, which removes the focused input
+    // and fires blur synchronously. Without this guard that nested blur
+    // commit rebuilds the list a second time mid-removal and throws.
+    let renameSettled = false;
     const commitRename = () => {
+      if (renameSettled) return;
+      renameSettled = true;
       const val = input.value.trim();
       chat.title = val || oldTitle;
       chat.updatedAt = Date.now();
       this.saveConversations();
+      this.renderHistoryList();
+    };
+
+    const cancelRename = () => {
+      if (renameSettled) return;
+      renameSettled = true;
       this.renderHistoryList();
     };
 
@@ -1879,7 +1912,7 @@ class GrauqueApp {
         commitRename();
       } else if (e.key === 'Escape') {
         e.preventDefault();
-        this.renderHistoryList();
+        cancelRename();
       }
     });
 
@@ -1912,6 +1945,7 @@ class GrauqueApp {
   }
 
   appendMessageElement(msg, idx, precedingUserText = '') {
+    document.body.classList.remove('state-welcome');
     const row = document.createElement('div');
     row.className = `message-row ${msg.role}`;
     row.id = `msg-${idx}`;
@@ -1988,14 +2022,19 @@ class GrauqueApp {
         `;
       }
 
+      const isLiveStreamingRow = Boolean(
+        this.activeRun &&
+        this.activeRun.chatId === this.activeConversationId &&
+        idx === this.activeRun.assistantIndex
+      );
       const formattedContent = this.mdRenderer.render(this.stripStructuredBlocks(msg.content));
 
       row.innerHTML = `
         <div class="assistant-container">
           <div class="assistant-content-wrapper">
-            ${reasoningHtml}
-            <div class="assistant-body" id="body-${idx}">${formattedContent}</div>
-            <div class="assistant-actions-bar" id="actions-${idx}">
+            <div id="reasoning-wrapper-${idx}">${reasoningHtml}</div>
+            <div class="assistant-body" id="body-${idx}">${formattedContent}${isLiveStreamingRow ? '<span class="typing-cursor"></span>' : ''}</div>
+            ${isLiveStreamingRow ? '' : `<div class="assistant-actions-bar" id="actions-${idx}">
               ${msg.truncated ? `<button class="msg-action-btn btn-continue-response" data-idx="${idx}" title="Continue the response that reached its output limit"><span>Continue</span></button>` : ''}
               <button class="msg-action-btn btn-copy-response" data-idx="${idx}" title="Copy response">
                 <span>Copy</span>
@@ -2006,10 +2045,15 @@ class GrauqueApp {
               <button class="msg-action-btn btn-retry-response" data-idx="${idx}" title="Regenerate this response">
                 <span>Retry</span>
               </button>
-            </div>
+            </div>`}
           </div>
         </div>
       `;
+
+      if (isLiveStreamingRow) {
+        this.messagesContainer.appendChild(row);
+        return;
+      }
 
       this.wireAssistantActionButtons(row, idx, msg);
       this.renderSourcesUI(row, msg, idx);
@@ -2418,6 +2462,7 @@ class GrauqueApp {
     const attachedImage = this.currentAttachedImage;
     const attachedPdf = this.currentAttachedPdf;
 
+    this.closeSlashMenu();
     if ((!text && !attachedImage && !attachedPdf) || this.isGenerating) return;
     if (this.isPdfParsing) {
       this.showToast('Still reading the document — one moment.');
@@ -2425,11 +2470,18 @@ class GrauqueApp {
     }
 
     // Slash commands typed in full run their action right here.
-    const bareCommand = text.match(/^\/(new|files|browse)$/i);
+    const bareCommand = text.match(/^\/(new|folder|files|browse)$/i);
     if (bareCommand && !attachedImage && !attachedPdf) {
       this.chatInput.value = '';
       this.chatInput.style.height = 'auto';
       this.runSlashAction(bareCommand[1].toLowerCase());
+      return;
+    }
+
+    if (/^\/quiz$/i.test(text) && !attachedImage && !attachedPdf) {
+      this.chatInput.value = '';
+      this.chatInput.style.height = 'auto';
+      this.openQuizSetup('', '');
       return;
     }
 
@@ -2448,7 +2500,8 @@ class GrauqueApp {
     if (!apiKey) {
       this.continueResponseTarget = null;
       this.openSettings();
-      alert('Please enter your Groq API key in Settings to begin.');
+      this.showToast('Add your Groq API key in Settings to begin.');
+      requestAnimationFrame(() => this.settingApiKey?.focus());
       return;
     }
 
@@ -2543,6 +2596,7 @@ class GrauqueApp {
         </div>
       </div>
     `;
+    document.body.classList.remove('state-welcome');
     this.messagesContainer.appendChild(row);
     this.scrollToBottom();
 
@@ -2550,13 +2604,15 @@ class GrauqueApp {
 
     // The run is bound to its chat: streaming writes re-query the DOM on each
     // update, so switching away and back never breaks or duplicates the row.
-    this.activeRun = {
+    const runState = {
       chatId: chat.id,
       assistantIndex,
       assistantMsg,
       startedAt: Date.now(),
-      steps: []
+      steps: [],
+      cancelled: false
     };
+    this.activeRun = runState;
     const runStartedAt = this.activeRun.startedAt;
     const runEl = (suffix) => {
       // Bind to the visible chat, not the live run: finalize() clears activeRun
@@ -2609,8 +2665,9 @@ class GrauqueApp {
     let renderTimer = null;
     let pendingText = '';
     let pendingReasoning = '';
+    let lastRenderedText = '';
+    let lastRenderedReasoning = '';
     let lastRenderTime = 0;
-    const RENDER_THROTTLE_MS = 32;
 
     const cancelScheduledRender = () => {
       renderPending = false;
@@ -2633,37 +2690,50 @@ class GrauqueApp {
       lastRenderTime = performance.now();
 
       const reasoningWrap = reasoningWrapEl();
-      if (pendingReasoning && reasoningWrap) {
-        reasoningWrap.innerHTML = `
-          <details class="reasoning-details" open>
-            <summary>Thinking</summary>
-            <div class="reasoning-content">${this.escapeHtml(pendingReasoning)}</div>
-          </details>
-        `;
+      if (pendingReasoning && reasoningWrap && pendingReasoning !== lastRenderedReasoning) {
+        lastRenderedReasoning = pendingReasoning;
+        let contentEl = reasoningWrap.querySelector('.reasoning-content');
+        if (!contentEl) {
+          reasoningWrap.innerHTML = `
+            <details class="reasoning-details" open>
+              <summary>Thinking</summary>
+              <div class="reasoning-content"></div>
+            </details>
+          `;
+          contentEl = reasoningWrap.querySelector('.reasoning-content');
+        }
+        if (contentEl) contentEl.textContent = pendingReasoning;
       }
 
       const body = bodyEl();
       if (!body) return; // The chat is not on screen; state still updates.
-      if (pendingText) {
-        body.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(pendingText)) + '<span class="typing-cursor"></span>';
-      } else {
-        body.innerHTML = '<span class="typing-cursor"></span>';
+      if (pendingText !== lastRenderedText) {
+        lastRenderedText = pendingText;
+        if (pendingText) {
+          body.innerHTML = this.mdRenderer.render(this.stripStructuredBlocks(pendingText)) + '<span class="typing-cursor"></span>';
+        } else {
+          body.innerHTML = '<span class="typing-cursor"></span>';
+        }
       }
-      this.scrollToBottom();
+      const scroller = this.messagesContainer;
+      if (scroller && (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140)) {
+        this.scrollToBottom();
+      }
     };
 
     const scheduleRender = () => {
       if (renderPending || finalized) return;
       const now = performance.now();
       const elapsed = now - lastRenderTime;
+      const throttleMs = pendingText.length > 5000 ? 75 : 32;
       renderPending = true;
-      if (elapsed >= RENDER_THROTTLE_MS) {
+      if (elapsed >= throttleMs) {
         renderFrame = requestAnimationFrame(updateRender);
       } else {
         renderTimer = setTimeout(() => {
           renderTimer = null;
           renderFrame = requestAnimationFrame(updateRender);
-        }, RENDER_THROTTLE_MS - elapsed);
+        }, throttleMs - elapsed);
       }
     };
 
@@ -2769,6 +2839,35 @@ class GrauqueApp {
       this.saveConversations();
     };
 
+    const finalizeStoppedBeforeContent = () => {
+      if (finalized) return;
+      finalized = true;
+      clearTimeout(watchdog);
+      cancelScheduledRender();
+      finishRun();
+      document.getElementById(`status-row-${assistantIndex}`)?.remove();
+      const stoppedBody = bodyEl();
+      if (stoppedBody) {
+        stoppedBody.innerHTML = `
+          <div class="empty-response-note">
+            <span>Stopped.</span>
+            <button class="empty-response-retry" id="retry-empty-${assistantIndex}">Ask again</button>
+          </div>`;
+        document.getElementById(`retry-empty-${assistantIndex}`)?.addEventListener('click', () => {
+          if (this.isGenerating) return;
+          this.handleRetryResponse(assistantIndex);
+        });
+        this.renderAssistantActionBar(row, assistantIndex, assistantMsg);
+      }
+      this.setGenerating(false);
+      this.saveConversations();
+    };
+
+    if (runState.cancelled) {
+      finalizeStoppedBeforeContent();
+      return;
+    }
+
     await this.groqClient.streamChat({
       messages: chat.messages.slice(0, -1),
       model: modelToUse,
@@ -2832,9 +2931,12 @@ class GrauqueApp {
           // Nothing came back — say so plainly instead of an empty bubble.
           if (!fullText || !fullText.trim()) {
             if (body) {
+              const reasonText = finalMetrics?.stopped
+                ? 'Stopped.'
+                : 'Grauque couldn\'t finish this answer — the model spent its whole budget thinking.';
               body.innerHTML = `
                 <div class="empty-response-note">
-                  <span>Grauque couldn't finish this answer — the model spent its whole budget thinking.</span>
+                  <span>${reasonText}</span>
                   <button class="empty-response-retry" id="retry-empty-${assistantIndex}">Ask again</button>
                 </div>`;
               document.getElementById(`retry-empty-${assistantIndex}`)?.addEventListener('click', () => {
@@ -3022,6 +3124,7 @@ class GrauqueApp {
 
   openCodePanelFromMessage(msg, idx) {
     if (!this.codePanel || !this.codePanelBody) return;
+    this.closeCanvas();
     const blocks = this.extractCodeBlocks(msg?.content);
     if (blocks.length === 0) return;
 
@@ -3432,6 +3535,7 @@ class GrauqueApp {
     if (!isHtml) this.canvasPreviewOn = false;
 
     this.renderCanvasContent(filePath, content);
+    this.closeCodePanel();
     this.canvasPanel?.classList.add('open');
     this.canvasPanel?.setAttribute('aria-hidden', 'false');
   }
@@ -3533,6 +3637,7 @@ class GrauqueApp {
   }
 
   handleStop() {
+    if (this.activeRun) this.activeRun.cancelled = true;
     this.declineApproval();
     this.groqClient.cancelActiveRequest();
     if (this.activeRun) this.activeRun = null;
@@ -3613,7 +3718,7 @@ class GrauqueApp {
 
   runSlashAction(cmd) {
     if (cmd === 'new') this.createNewConversation();
-    if (cmd === 'folder') this.chooseAgentWorkspace();
+    if (cmd === 'folder' || cmd === 'files') this.chooseAgentWorkspace();
     if (cmd === 'browse') this.setAgentWebEnabled(this.settings?.webSearchEnabled === false);
   }
 
@@ -3627,11 +3732,6 @@ class GrauqueApp {
     if (cmd === 'flashcards') return `Make flashcards for ${rest}.`;
     if (cmd === 'audio') return `Give me an audio overview of ${rest}.`;
     return `Search the web for ${rest}.`;
-  }
-
-  // Stopping, deleting, or quitting must never leave a write waiting.
-  declineApproval() {
-    // Wired to the approval gate in the agent task; a safe no-op until then.
   }
 
   // Returning to a chat with a live run re-mounts its quiet status row so
@@ -3690,7 +3790,8 @@ class GrauqueApp {
     const apiKey = (this.settings.apiKey || '').trim();
     if (!apiKey) {
       this.openSettings();
-      alert('Please enter your Groq API key in Settings to use Voice Dictation.');
+      this.showToast('Add your Groq API key in Settings to use Voice Dictation.');
+      requestAnimationFrame(() => this.settingApiKey?.focus());
       return;
     }
 
@@ -3731,7 +3832,7 @@ class GrauqueApp {
       this.mediaRecorder.start(250);
     } catch (err) {
       console.error('[Grauque] Microphone recording error:', err);
-      alert(`Could not start microphone recording: ${err.message || err}. Please ensure microphone permission is granted in macOS System Settings > Privacy & Security > Microphone.`);
+      this.showToast(`Microphone unavailable — allow access in System Settings > Privacy > Microphone.`);
       this.resetVoiceUI();
     }
   }
@@ -3769,7 +3870,7 @@ class GrauqueApp {
           }
         } catch (transcribeErr) {
           console.error('[Grauque] Transcription error:', transcribeErr);
-          alert(`Voice transcription error: ${transcribeErr.message || transcribeErr}`);
+          this.showToast(`Voice transcription failed: ${transcribeErr.message || transcribeErr}`);
         }
         resolve();
       };
@@ -4087,7 +4188,7 @@ class GrauqueApp {
   async handleFetchLiveModels() {
     const key = this.settingApiKey.value.trim();
     if (!key) {
-      alert('Please enter your Groq API key first.');
+      this.apiTestBadge.innerHTML = '<span style="color:#ef4444;">Please enter an API key first.</span>';
       return;
     }
     this.btnFetchModels.textContent = 'Fetching...';
@@ -4098,13 +4199,13 @@ class GrauqueApp {
         const result = await window.grauqueApi.testGroqKey(key);
         if (result.success && Array.isArray(result.models)) {
           this.updateModelDropdowns(result.models);
-          alert(`Successfully fetched ${result.models.length} active models from Groq.`);
+          this.apiTestBadge.innerHTML = `<span style="color:#10b981; font-weight:600;">Refreshed (${result.models.length} models)</span>`;
         } else {
-          alert('Failed to fetch models: ' + (result.error || 'Unknown error'));
+          this.apiTestBadge.innerHTML = `<span style="color:#ef4444;">Failed: ${this.escapeHtml(result.error || 'Unknown error')}</span>`;
         }
       }
     } catch (e) {
-      alert('Error fetching models: ' + e.message);
+      this.apiTestBadge.innerHTML = `<span style="color:#ef4444;">Error: ${this.escapeHtml(e.message)}</span>`;
     } finally {
       this.btnFetchModels.textContent = 'Refresh list';
       this.btnFetchModels.disabled = false;

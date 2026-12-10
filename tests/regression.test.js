@@ -335,4 +335,12 @@ assert(app.includes("classList.add('settings-open')") && glyphAnimals.includes("
 assert(css.includes('body.glyph-live .sidebar'), 'sidebar drops its backdrop filter while the field is live');
 assert(!/html\.liquid\s+\.input-box-card\.composer/.test(css), 'composer skips the expensive displacement filter');
 
+// v3.2 audit: bug fixes and performance caches.
+assert(!glyphAnimals.includes('swimSpeed'), 'turtleMotion has no undefined swimSpeed reference');
+assert((app.match(/^\s*declineApproval\s*\(\)\s*\{/gm) || []).length === 1, 'real declineApproval is not shadowed by an old stub');
+assert(/appendMessageElement\([^)]*\)\s*\{[\s\S]{0,120}classList\.remove\('state-welcome'\)/.test(app), 'sending a first message exits welcome state');
+assert(/bareCommand\s*=\s*text\.match\(\/\^\\\/\(new\|folder\|files\|browse\)\$\/i\)/.test(app), '/folder slash command executes locally');
+assert(/stopDoubleOptionListener\(\);\s*\n\s*if\s*\(currentSettings\.enableDoubleOption/.test(mainProc), 'disabling Double-tap Option stops the listener');
+assert(read('src/renderer/js/markdown-renderer.js').includes('prismCache'), 'MarkdownRenderer caches Prism highlights');
+
 console.log('PASS release regression checks');

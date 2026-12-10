@@ -1476,6 +1476,7 @@ code[class*="language-"] {
   transform: translateX(100%);
   visibility: hidden;
   transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.24s;
+  will-change: transform;
 }
 
 .canvas-panel.open {
@@ -3700,17 +3701,23 @@ input:checked + .toggle-slider::before {
   overflow: hidden;
   z-index: 60;
   transform: translateX(calc(100% + 14px));
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  visibility: hidden;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.28s;
   pointer-events: none;
+  will-change: transform;
 }
 
 .quiz-panel.open {
   transform: translateX(0);
+  visibility: visible;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s;
   pointer-events: auto;
 }
 
 .quiz-panel.minimized {
   transform: translateX(calc(100% + 24px));
+  visibility: hidden;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.28s;
   pointer-events: none;
 }
 
@@ -5698,6 +5705,7 @@ body.state-welcome .glyph-masthead {
   display: flex;
   margin-top: auto;
   margin-bottom: auto;
+  padding-top: 80px;
   animation: mastheadIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -5720,7 +5728,6 @@ body.state-welcome .glyph-masthead {
   width: 44px;
   height: 44px;
   display: block;
-  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.5));
 }
 
 .glyph-masthead-copy {
@@ -6178,6 +6185,12 @@ body.glyph-off .glyph-field {
   }
 }
 
+@media (max-height: 620px) {
+  body.state-welcome .glyph-masthead {
+    padding-top: 24px;
+  }
+}
+
 @media (max-height: 520px) {
   .glyph-avatar {
     display: none;
@@ -6186,6 +6199,10 @@ body.glyph-off .glyph-field {
   .glyph-masthead {
     gap: 8px;
     margin-bottom: 14px;
+  }
+
+  body.state-welcome .glyph-masthead {
+    padding-top: 0;
   }
 
   .glyph-greeting {

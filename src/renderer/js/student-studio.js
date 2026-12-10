@@ -293,29 +293,31 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       </div>
     `;
 
-    setTimeout(() => {
-      this.bindDeckEvents(deckId);
-    }, 10);
+    this.bindDeckEvents(deckId, wrap);
 
     return wrap;
   }
 
-  bindDeckEvents(deckId) {
+  bindDeckEvents(deckId, root = null) {
     const state = this.activeDecks.get(deckId);
     if (!state) return;
 
-    const scene = document.getElementById(`${deckId}-scene`);
-    const flipper = document.getElementById(`${deckId}-flipper`);
-    const btnFlip = document.getElementById(`${deckId}-btn-flip`);
-    const widget = scene?.closest('.flashcard-deck-widget');
-    const btnPrev = document.getElementById(`${deckId}-btn-prev`);
-    const btnNext = document.getElementById(`${deckId}-btn-next`);
-    const btnShuffle = document.getElementById(`${deckId}-btn-shuffle`);
-    const btnFilter = document.getElementById(`${deckId}-btn-filter`);
-    const btnQuiz = document.getElementById(`${deckId}-btn-quiz`);
-    const btnAnki = document.getElementById(`${deckId}-btn-anki`);
-    const rateAgain = document.getElementById(`${deckId}-rate-again`);
-    const rateEasy = document.getElementById(`${deckId}-rate-easy`);
+    const byId = (suffix) => (root
+      ? root.querySelector(`[id="${deckId}-${suffix}"]`)
+      : document.getElementById(`${deckId}-${suffix}`));
+
+    const scene = byId('scene');
+    const flipper = byId('flipper');
+    const btnFlip = byId('btn-flip');
+    const widget = root || scene?.closest('.flashcard-deck-widget');
+    const btnPrev = byId('btn-prev');
+    const btnNext = byId('btn-next');
+    const btnShuffle = byId('btn-shuffle');
+    const btnFilter = byId('btn-filter');
+    const btnQuiz = byId('btn-quiz');
+    const btnAnki = byId('btn-anki');
+    const rateAgain = byId('rate-again');
+    const rateEasy = byId('rate-easy');
 
     const persistDeck = () => {
       const store = this.app && this.app.stateStore ? this.app.stateStore : null;
@@ -351,11 +353,11 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
         state.currentIndex = 0;
       }
       const card = state.cards[state.currentIndex] || state.allCards[0];
-      const textFront = document.getElementById(`${deckId}-text-front`);
-      const textBack = document.getElementById(`${deckId}-text-back`);
-      const catFront = document.getElementById(`${deckId}-cat-front`);
-      const counter = document.getElementById(`${deckId}-counter`);
-      const progress = document.getElementById(`${deckId}-progress`);
+      const textFront = byId('text-front');
+      const textBack = byId('text-back');
+      const catFront = byId('cat-front');
+      const counter = byId('counter');
+      const progress = byId('progress');
 
       if (textFront) textFront.textContent = card.front;
       if (textBack) textBack.textContent = card.back;
@@ -363,8 +365,8 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       if (counter) counter.textContent = `${state.currentIndex + 1} / ${state.cards.length}`;
       if (progress) progress.style.width = `${((state.currentIndex + 1) / state.cards.length) * 100}%`;
 
-      const statMastered = document.getElementById(`${deckId}-stat-mastered`);
-      const statReview = document.getElementById(`${deckId}-stat-review`);
+      const statMastered = byId('stat-mastered');
+      const statReview = byId('stat-review');
       if (statMastered) statMastered.textContent = state.mastered.size;
       if (statReview) statReview.textContent = state.needsReview.size;
 
@@ -585,9 +587,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       </div>
     `;
 
-    setTimeout(() => {
-      this.bindAudioWidgetEvents(audioId, summaryScript, cleanTitle);
-    }, 10);
+    this.bindAudioWidgetEvents(audioId, summaryScript, cleanTitle, container);
 
     return container;
   }
@@ -620,19 +620,22 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
     return null;
   }
 
-  bindAudioWidgetEvents(audioId, scriptText, titleText = 'audio-overview') {
-    const playBtn = document.getElementById(`${audioId}-play`);
-    const playIcon = document.getElementById(`${audioId}-play-icon`);
-    const playLabel = document.getElementById(`${audioId}-play-label`);
-    const backBtn = document.getElementById(`${audioId}-back`);
-    const fwdBtn = document.getElementById(`${audioId}-fwd`);
-    const downloadBtn = document.getElementById(`${audioId}-download`);
-    const quizBtn = document.getElementById(`${audioId}-quiz`);
-    const scrubber = document.getElementById(`${audioId}-scrubber`);
-    const currentEl = document.getElementById(`${audioId}-current`);
-    const durationEl = document.getElementById(`${audioId}-duration`);
-    const pulseEl = document.getElementById(`${audioId}-pulse`);
-    const speedButtons = document.querySelectorAll(`#${audioId} .audio-speed-btn`);
+  bindAudioWidgetEvents(audioId, scriptText, titleText = 'audio-overview', root = null) {
+    const byId = (suffix) => (root
+      ? root.querySelector(`[id="${audioId}-${suffix}"]`)
+      : document.getElementById(`${audioId}-${suffix}`));
+    const playBtn = byId('play');
+    const playIcon = byId('play-icon');
+    const playLabel = byId('play-label');
+    const backBtn = byId('back');
+    const fwdBtn = byId('fwd');
+    const downloadBtn = byId('download');
+    const quizBtn = byId('quiz');
+    const scrubber = byId('scrubber');
+    const currentEl = byId('current');
+    const durationEl = byId('duration');
+    const pulseEl = byId('pulse');
+    const speedButtons = (root || document).querySelectorAll(`#${audioId} .audio-speed-btn`);
 
     let audio = null;
     let currentRate = 1.0;

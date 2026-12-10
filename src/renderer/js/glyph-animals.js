@@ -43,8 +43,12 @@
     cols: 0,
     rows: 0,
     fontStack: '"Geist Mono", ui-monospace, Menlo, monospace',
-    lastFillStyle: '',
-    lastGlyphStyle: '',
+    currentFillStyle: '',
+    cellW: 9,
+    cellH: 13,
+    trailActive: false,
+    trailPalette: null,
+    trailPaletteKey: '',
     speciesKey: null,
     species: null,
     fx: null,
@@ -275,8 +279,9 @@
     const cx = Math.floor(x / state.cw);
     const cy = Math.floor(y / state.ch);
     if (cx < 0 || cy < 0 || cx >= state.cols || cy >= state.rows) return;
-    const i = trailIndex(cx, cy);
+    const i = cy * state.cols + cx;
     state.trail[i] = Math.min(1.6, state.trail[i] + amount);
+    state.trailActive = true;
   }
 
   function stampWorld(x, y, radiusCells, amount) {
@@ -292,10 +297,11 @@
         const dist = Math.hypot(dx, dy * 1.4);
         if (dist > r + 0.001) continue;
         const weight = r === 0 ? 1 : 1 - dist / (r + 0.5);
-        const i = trailIndex(cx, cy);
+        const i = cy * state.cols + cx;
         state.trail[i] = Math.min(1.6, state.trail[i] + amount * Math.max(0.1, weight));
       }
     }
+    state.trailActive = true;
   }
 
   function shedLocal(a, u, v, amount) {
@@ -305,12 +311,13 @@
   }
 
   function stepTrails(dt) {
-    if (!state.trail) return;
+    if (!state.trail || !state.trailActive) return;
     const src = state.trail;
     const dst = state.trailNext;
     const cols = state.cols;
     const rows = state.rows;
     const decay = Math.exp(-dt * state.tuning.trailFade);
+    let anyActive = false;
     for (let y = 0; y < rows; y++) {
       const row = y * cols;
       const up = y > 0 ? row - cols : row;
@@ -320,11 +327,18 @@
         const right = x < cols - 1 ? x + 1 : x;
         const sum = src[row + x] * 4 + src[row + left] + src[row + right] +
           src[up + x] + src[down + x];
-        dst[row + x] = (sum / 8) * decay;
+        const next = (sum / 8) * decay;
+        if (next > 0.004) {
+          dst[row + x] = next;
+          anyActive = true;
+        } else {
+          dst[row + x] = 0;
+        }
       }
     }
     state.trail = dst;
     state.trailNext = src;
+    state.trailActive = anyActive;
   }
 
   /* ---------- canvas sizing and cached background ---------- */
@@ -341,6 +355,8 @@
     // the ceiling; on a slow GPU the field gets sparser, never blurrier.
     state.cw = Math.min(24, size.cw + state.cellBump);
     state.ch = Math.round(state.cw * 1.45);
+    state.cellW = state.cw * state.dpr;
+    state.cellH = state.ch * state.dpr;
     state.cols = Math.max(1, Math.ceil(width / state.cw));
     state.rows = Math.max(1, Math.ceil(height / state.ch));
     state.canvas.width = Math.round(width * state.dpr);
@@ -349,6 +365,7 @@
     state.bgCanvas.height = state.canvas.height;
     state.trail = new Float32Array(state.cols * state.rows);
     state.trailNext = new Float32Array(state.cols * state.rows);
+    state.trailActive = false;
     paintBackground();
   }
 
@@ -384,42 +401,71 @@
 
   /* ---------- cell drawing ---------- */
 
-  function cellColour(base, fog) {
-    let colour = base;
-    if (state.tuning.hue) colour = C.hueRotate(colour, state.tuning.hue);
-    if (fog > 0) colour = C.mix(BG, colour, fog);
-    return [
-      clamp(Math.round(colour[0]), 0, 255),
-      clamp(Math.round(colour[1]), 0, 255),
-      clamp(Math.round(colour[2]), 0, 255)
-    ];
+  const LUM_WX = 0.213 / 0.7495718778;
+  const LUM_WY = 0.715 / 0.7495718778;
+  const LUM_WZ = 0.072 / 0.7495718778;
+  const _hueCache = { deg: 0, cos: 1, sin: 0 };
+  const _rgbScratch = [0, 0, 0];
+  const SUB_OFFSETS = [[0.25, 0.30], [0.75, 0.30], [0.25, 0.72], [0.75, 0.72]];
+
+  function syncHueCache() {
+    const deg = state.tuning.hue || 0;
+    if (deg !== _hueCache.deg) {
+      _hueCache.deg = deg;
+      const rad = (deg * Math.PI) / 180;
+      _hueCache.cos = Math.cos(rad);
+      _hueCache.sin = Math.sin(rad);
+    }
+  }
+
+  function cellColourInto(out, r, g, b, fog) {
+    if (_hueCache.deg) {
+      const cos = _hueCache.cos;
+      const sin = _hueCache.sin;
+      const dot = LUM_WX * r + LUM_WY * g + LUM_WZ * b;
+      const oneMinusCos = 1 - cos;
+      const cr = LUM_WY * b - LUM_WZ * g;
+      const cg = LUM_WZ * r - LUM_WX * b;
+      const cb = LUM_WX * g - LUM_WY * r;
+      r = clamp(Math.round(r * cos + cr * sin + LUM_WX * dot * oneMinusCos), 0, 255);
+      g = clamp(Math.round(g * cos + cg * sin + LUM_WY * dot * oneMinusCos), 0, 255);
+      b = clamp(Math.round(b * cos + cb * sin + LUM_WZ * dot * oneMinusCos), 0, 255);
+    }
+    if (fog > 0) {
+      const f = fog > 1 ? 1 : fog;
+      r = Math.round(r + (BG[0] - r) * f);
+      g = Math.round(g + (BG[1] - g) * f);
+      b = Math.round(b + (BG[2] - b) * f);
+    }
+    out[0] = clamp(Math.round(r), 0, 255);
+    out[1] = clamp(Math.round(g), 0, 255);
+    out[2] = clamp(Math.round(b), 0, 255);
   }
 
   const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+  const rgbScalars = (r, g, b) => `rgb(${clamp(Math.round(r), 0, 255)},${clamp(Math.round(g), 0, 255)},${clamp(Math.round(b), 0, 255)})`;
+
+  function setFillStyle(ctx, style) {
+    if (style !== state.currentFillStyle) {
+      ctx.fillStyle = style;
+      state.currentFillStyle = style;
+    }
+  }
 
   function drawCell(x, y, glyph, fill, glyphColour) {
     const ctx = state.ctx;
-    const px = x * state.cw * state.dpr;
-    const py = y * state.ch * state.dpr;
+    const cellW = state.cellW;
+    const cellH = state.cellH;
+    const dpr = state.dpr;
+    const px = x * cellW;
+    const py = y * cellH;
     if (fill) {
-      if (fill !== state.lastFillStyle) {
-        ctx.fillStyle = fill;
-        state.lastFillStyle = fill;
-      }
-      ctx.fillRect(
-        px + state.dpr,
-        py + state.dpr,
-        state.cw * state.dpr - state.dpr,
-        state.ch * state.dpr - state.dpr
-      );
+      setFillStyle(ctx, fill);
+      ctx.fillRect(px + dpr, py + dpr, cellW - dpr, cellH - dpr);
     }
     if (glyph) {
-      if (glyphColour !== state.lastGlyphStyle) {
-        ctx.fillStyle = glyphColour;
-        state.lastGlyphStyle = glyphColour;
-      }
-      ctx.fillText(glyph, px + (state.cw * state.dpr) / 2,
-        py + (state.ch * state.dpr) / 2 + state.dpr);
+      setFillStyle(ctx, glyphColour);
+      ctx.fillText(glyph, px + cellW * 0.5, py + cellH * 0.5 + dpr);
     }
     state.drawnCells++;
   }
@@ -741,8 +787,9 @@
       const cx = Math.floor(foot.x / state.cw);
       const cy = Math.floor((foot.y + 0.02 * a.span) / state.ch);
       if (cx >= 0 && cy >= 0 && cx < state.cols && cy < state.rows) {
-        state.trail[trailIndex(cx, cy)] = Math.min(1.6,
-          state.trail[trailIndex(cx, cy)] + 0.5 * a.depth * tune.trail);
+        const idx = cy * state.cols + cx;
+        state.trail[idx] = Math.min(1.6, state.trail[idx] + 0.5 * a.depth * tune.trail);
+        if (tune.trail > 0) state.trailActive = true;
       }
     }
     a.alarm = Math.max(0, a.alarm - dt * 0.7);
@@ -803,7 +850,7 @@
     const aim = aimFor(a) + tune.meander * 0.6 * Math.sin(0.35 * state.time + 1.7 * a.hash * 10);
     steer(a, aim, speed, tune.grip * 2.4, dt);
     faceVelocity(a, dt, 1.5);
-    a.phase += (1.4 + swimSpeed / 40) * tune.flipperBeat * dt;
+    a.phase += (1.4 + speed / 40) * tune.flipperBeat * dt;
 
     const back = localToWorld(a, -0.3, 0);
     shedWorld(back.x, back.y, tune.trail * dt * 1.8);
@@ -863,9 +910,10 @@
         const p = localToWorld(a, u, v);
         if (seg > 0) {
           const fade = 1 - 0.55 * t;
-          const colour = [232 * fade + BG[0] * (1 - fade), 104 * fade + BG[1] * (1 - fade),
-            168 * fade + BG[2] * (1 - fade)];
-          drawLineWorld(prevX, prevY, p.x, p.y, rgb(colour.map(Math.round)), 0.55);
+          const r = Math.round(232 * fade + BG[0] * (1 - fade));
+          const g = Math.round(104 * fade + BG[1] * (1 - fade));
+          const b = Math.round(168 * fade + BG[2] * (1 - fade));
+          drawLineWorld(prevX, prevY, p.x, p.y, `rgb(${r},${g},${b})`, 0.55);
         }
         prevX = p.x;
         prevY = p.y;
@@ -947,13 +995,16 @@
 
   function drawSnow() {
     if (!state.snow.length) return;
-    const colour = state.tuning.hue
+    const base = state.tuning.hue
       ? C.hueRotate([255, 176, 214], state.tuning.hue)
       : [255, 176, 214];
     for (const p of state.snow) {
       const twinkle = 0.55 + 0.45 * Math.sin(state.time * 2 + p.phase);
-      const c = C.mix(BG, colour, 0.55 + 0.3 * twinkle);
-      drawGlyphWorld(p.x, p.y, p.star ? '*' : '.', rgb(c));
+      const t = 0.55 + 0.3 * twinkle;
+      const r = Math.round(base[0] + (BG[0] - base[0]) * t);
+      const g = Math.round(base[1] + (BG[1] - base[1]) * t);
+      const b = Math.round(base[2] + (BG[2] - base[2]) * t);
+      drawGlyphWorld(p.x, p.y, p.star ? '*' : '.', `rgb(${r},${g},${b})`);
     }
   }
 
@@ -1410,34 +1461,58 @@
 
   /* ---------- rendering ---------- */
 
+  function ensureTrailPalette(base) {
+    const key = `${base[0]},${base[1]},${base[2]}`;
+    if (state.trailPalette && state.trailPaletteKey === key) return state.trailPalette;
+    const palette = new Array(24);
+    for (let s = 1; s <= 6; s++) {
+      for (let q = 0; q < 4; q++) {
+        const twinkle = 0.75 + 0.25 * (q / 3);
+        const alpha = 0.85 * (s / 6) * twinkle;
+        palette[(s - 1) * 4 + q] = `rgba(${base[0]},${base[1]},${base[2]},${alpha.toFixed(3)})`;
+      }
+    }
+    state.trailPalette = palette;
+    state.trailPaletteKey = key;
+    return palette;
+  }
+
   function drawTrails() {
-    if (!state.trail) return;
+    if (!state.trail || !state.trailActive) return;
     const base = state.tuning.hue
       ? C.hueRotate(state.species.trailColor, state.tuning.hue)
       : state.species.trailColor;
+    const palette = ensureTrailPalette(base);
     const dot = Math.max(2, Math.round(0.19 * state.cw)) * state.dpr;
+    const dotBig = dot * 1.45;
+    const halfDot = dot * 0.5;
+    const halfDotBig = dotBig * 0.5;
+    const cellW = state.cellW;
+    const cellH = state.cellH;
+    const cols = state.cols;
+    const rows = state.rows;
+    const trail = state.trail;
     const ctx = state.ctx;
-    for (let cy = 0; cy < state.rows; cy++) {
-      for (let cx = 0; cx < state.cols; cx++) {
-        const e = state.trail[trailIndex(cx, cy)];
+    const t5 = 5 * state.time;
+    for (let cy = 0; cy < rows; cy++) {
+      const rowOffset = cy * cols;
+      const py = cy * cellH + cellH * 0.6;
+      for (let cx = 0; cx < cols; cx++) {
+        const e = trail[rowOffset + cx];
         if (e < 0.06) continue;
         const step = clamp(Math.ceil(e * 6), 1, 6);
-        const twinkle = 0.75 + 0.25 * Math.sin(5 * state.time +
-          C.hash2(cx, cy) * 40);
-        const alpha = 0.85 * (step / 6) * twinkle;
-        ctx.fillStyle = `rgba(${base[0]},${base[1]},${base[2]},${alpha.toFixed(3)})`;
-        const size = e > 0.6 ? dot * 1.45 : dot;
-        ctx.fillRect(
-          cx * state.cw * state.dpr + state.cw * state.dpr * 0.5 - size / 2,
-          cy * state.ch * state.dpr + state.ch * state.dpr * 0.6 - size / 2,
-          size,
-          size
-        );
+        const tw = 0.5 + 0.5 * Math.sin(t5 + C.hash2(cx, cy) * 40);
+        const q = Math.min(3, (tw * 4) | 0);
+        setFillStyle(ctx, palette[(step - 1) * 4 + q]);
+        const big = e > 0.6;
+        const size = big ? dotBig : dot;
+        const half = big ? halfDotBig : halfDot;
+        ctx.fillRect(cx * cellW + cellW * 0.5 - half, py - half, size, size);
       }
     }
   }
 
-  function drawAnimal(a) {
+  function drawAnimal(a, sparkleBucket) {
     const fx = state.fx;
     const scale = fx.scale ? fx.scale(a) : 1;
     const span = a.span * scale;
@@ -1455,13 +1530,21 @@
 
     if (fx.decorate) fx.decorate(a);
 
-    const sub = [[0.25, 0.30], [0.75, 0.30], [0.25, 0.72], [0.75, 0.72]];
+    const cw = state.cw;
+    const ch = state.ch;
+    const halfCw = cw * 0.5;
+    const halfCh = ch * 0.5;
+    const sparkle = state.tuning.sparkle;
+    const shimmer = state.tuning.shimmer;
+    const time22 = 2.2 * state.time + a.tilt + 2 * a.heading;
+    const fallbackTrail = state.species.trailColor;
+
     for (let cy = minY; cy <= maxY; cy++) {
+      const baseDy = cy * ch + halfCh - oy;
       for (let cx = minX; cx <= maxX; cx++) {
-        const dx = cx * state.cw + state.cw / 2 - ox;
-        const dy = cy * state.ch + state.ch / 2 - oy;
-        const u = (dx * b.ux + dy * b.uy) / span;
-        const v = (dx * b.vx + dy * b.vy) / span;
+        const dx = cx * cw + halfCw - ox;
+        const u = (dx * b.ux + baseDy * b.uy) / span;
+        const v = (dx * b.vx + baseDy * b.vy) / span;
 
         const centre = fx.probe(a, u, v);
         let hits = 0;
@@ -1470,11 +1553,10 @@
         // When the centre is solid, coverage is already >= 1 and the edge
         // branch below can never run, so probing the corners is pure waste.
         if (!centre) {
-          for (const [fx1, fy1] of sub) {
-            // fx1/fy1 are quarter-cell offsets around the cell centre: the
-            // centre is at (cx + .5) and these points sit at .25/.75.
-            const su = (cx + fx1) * state.cw - ox;
-            const sv = (cy + fy1) * state.ch - oy;
+          for (let sIdx = 0; sIdx < 4; sIdx++) {
+            const subPt = SUB_OFFSETS[sIdx];
+            const su = (cx + subPt[0]) * cw - ox;
+            const sv = (cy + subPt[1]) * ch - oy;
             const hit = fx.probe(a,
               (su * b.ux + sv * b.uy) / span,
               (su * b.vx + sv * b.vy) / span);
@@ -1491,68 +1573,61 @@
 
         if (!centre || coverage < 0.6) {
           const fog = Math.min(1, fogBase + 0.55 - 0.45 * coverage);
-          const colour = cellColour(
-            edgeResult ? edgeResult.colour : state.species.trailColor, fog);
+          const ec = edgeResult ? edgeResult.colour : fallbackTrail;
+          cellColourInto(_rgbScratch, ec[0], ec[1], ec[2], fog);
           const glyphs = coverage >= 0.5 ? ':;' : ".,'`";
-          drawCell(cx, cy, glyphs[Math.floor(h * glyphs.length)], null, rgb(colour));
+          drawCell(cx, cy, glyphs[Math.floor(h * glyphs.length)], null, rgb(_rgbScratch));
           continue;
         }
 
-        let colour = centre.colour;
+        let r0 = centre.colour[0];
+        let g0 = centre.colour[1];
+        let b0 = centre.colour[2];
         if (centre.kind === 'Shine') {
-          const sh = state.tuning.shimmer;
-          const f = 1 - 0.4 * sh + sh * Math.sin(2.2 * state.time + 9 * u + 6 * v +
-            a.tilt + 2 * a.heading);
-          colour = [colour[0] * f, colour[1] * f, colour[2] * f];
+          const f = 1 - 0.4 * shimmer + shimmer * Math.sin(time22 + 9 * u + 6 * v);
+          r0 *= f;
+          g0 *= f;
+          b0 *= f;
         }
         let fog = fogBase;
         if (centre.kind === 'Soft') fog = Math.min(1, 0.62 + 0.38 * fog);
-        const fill = cellColour(colour, fog);
+        cellColourInto(_rgbScratch, r0, g0, b0, fog);
+        const fr = _rgbScratch[0];
+        const fg = _rgbScratch[1];
+        const fb = _rgbScratch[2];
 
         let glyphColour;
-        let fillColour = rgb(fill);
+        let fillColour = rgb(_rgbScratch);
         if (centre.kind === 'Dark') {
-          glyphColour = rgb([
-            Math.min(255, fill[0] * 1.7 + 34),
-            Math.min(255, fill[1] * 1.7 + 30),
-            Math.min(255, fill[2] * 1.7 + 30)
-          ]);
+          glyphColour = rgbScalars(fr * 1.7 + 34, fg * 1.7 + 30, fb * 1.7 + 30);
         } else if (centre.kind === 'Fur') {
-          glyphColour = rgb([
-            Math.min(255, fill[0] * 1.6 + 44),
-            Math.min(255, fill[1] * 1.6 + 40),
-            Math.min(255, fill[2] * 1.6 + 36)
-          ]);
+          glyphColour = rgbScalars(fr * 1.6 + 44, fg * 1.6 + 40, fb * 1.6 + 36);
         } else if (centre.kind === 'Light') {
-          glyphColour = rgb([fill[0] * 0.4, fill[1] * 0.4, fill[2] * 0.4]);
+          glyphColour = rgbScalars(fr * 0.4, fg * 0.4, fb * 0.4);
         } else if (centre.kind === 'Bright') {
-          fillColour = rgb([fill[0] * 0.58, fill[1] * 0.58, fill[2] * 0.58]);
-          glyphColour = rgb([
-            Math.min(255, fill[0] * 1.05 + 50),
-            Math.min(255, fill[1] * 1.05 + 50),
-            Math.min(255, fill[2] * 1.05 + 50)
-          ]);
+          fillColour = rgbScalars(fr * 0.58, fg * 0.58, fb * 0.58);
+          glyphColour = rgbScalars(fr * 1.05 + 50, fg * 1.05 + 50, fb * 1.05 + 50);
         } else if (centre.kind === 'Soft') {
-          glyphColour = rgb(fill);
+          glyphColour = fillColour;
         } else if (centre.kind === 'Line') {
           fillColour = null;
-          glyphColour = rgb(fill);
+          glyphColour = rgb(_rgbScratch);
         } else {
-          glyphColour = rgb([fill[0] * 0.42, fill[1] * 0.42, fill[2] * 0.42]);
+          glyphColour = rgbScalars(fr * 0.42, fg * 0.42, fb * 0.42);
         }
 
         const sparkleRate = centre.kind === 'Shine' ? 1
           : (centre.kind === 'Plain' || centre.kind === 'Soft' || centre.kind === 'Bright' ? 0.33 : 0);
-        if (sparkleRate > 0 && state.tuning.sparkle > 0 &&
-          C.hash4(cx, cy, 0, Math.floor(state.time * 2.4)) < state.tuning.sparkle * sparkleRate) {
-          const roll = C.hash4(cx, cy, 1, Math.floor(state.time * 2.4));
+        if (sparkleRate > 0 && sparkle > 0 &&
+          C.hash4(cx, cy, 0, sparkleBucket) < sparkle * sparkleRate) {
+          const roll = C.hash4(cx, cy, 1, sparkleBucket);
           glyphColour = roll < 0.34 ? '#eaf6ff' : roll < 0.67 ? '#dff4ff' : '#d8f6ff';
         }
 
         let glyph;
         if (centre.glyph) glyph = centre.glyph;
         else if (centre.glyphs) glyph = centre.glyphs[Math.floor(h * centre.glyphs.length)];
-        else glyph = C.glyphFor(centre.kind, C.luminance(fill) / 255, h);
+        else glyph = C.glyphFor(centre.kind, (0.2126 * fr + 0.7152 * fg + 0.0722 * fb) / 255, h);
         drawCell(cx, cy, glyph, fillColour, glyphColour);
       }
     }
@@ -1562,13 +1637,13 @@
     const ctx = state.ctx;
     const started = performance.now();
     state.drawnCells = 0;
+    syncHueCache();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(state.bgCanvas, 0, 0);
     ctx.font = `600 ${Math.round(state.ch * 0.74 * state.dpr)}px ${state.fontStack}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    state.lastFillStyle = '';
-    state.lastGlyphStyle = '';
+    state.currentFillStyle = '';
     const afterBg = performance.now();
     // `budget` is passed only by the live home loop. Direct draws (startup,
     // settings previews, tests) must not feed the density controller.
@@ -1576,8 +1651,9 @@
     drawTrails();
     drawSnow();
     const afterTrails = performance.now();
+    const sparkleBucket = Math.floor(state.time * 2.4);
     const ordered = state.animals.slice().sort((a, b) => a.roll - b.roll);
-    for (const a of ordered) drawAnimal(a);
+    for (let i = 0; i < ordered.length; i++) drawAnimal(ordered[i], sparkleBucket);
     const elapsed = performance.now() - started;
     state.timings = {
       bg: Math.round((afterBg - started) * 10) / 10,
@@ -1629,19 +1705,25 @@
       : CHAT_FRAME_MS;
   }
 
-  function tick(now) {
+  function wake() {
+    if (!state.started || state.raf) return;
+    if (!state.visible || document.hidden || !frameBudget()) return;
+    state.lastFrameAt = performance.now();
+    state.lastRenderAt = state.lastFrameAt;
     state.raf = requestAnimationFrame(tick);
-    if (!state.visible || document.hidden) {
-      state.lastFrameAt = now;
-      state.lastRenderAt = now;
+  }
+
+  function tick(now) {
+    if (!state.started || !state.visible || document.hidden) {
+      state.raf = 0;
       return;
     }
     const budget = frameBudget();
     if (!budget) {
-      state.lastFrameAt = now;
-      state.lastRenderAt = now;
+      state.raf = 0;
       return;
     }
+    state.raf = requestAnimationFrame(tick);
     if (now - state.lastRenderAt < budget - 1) return;
     const delta = Math.min(0.1, (now - state.lastFrameAt) / 1000 || 0);
     state.lastFrameAt = now;
@@ -1934,22 +2016,33 @@
     if (state.started) drawFrame();
   }
 
+  let glassRefs = null;
+
+  function getGlassRefs() {
+    if (glassRefs && glassRefs.card?.isConnected) return glassRefs;
+    const filter = document.getElementById('liquid-glass');
+    glassRefs = {
+      card: document.getElementById('input-box-card'),
+      area: document.querySelector('.input-area'),
+      disp: filter?.querySelector('feDisplacementMap') || null,
+      turb: filter?.querySelector('feTurbulence') || null
+    };
+    return glassRefs;
+  }
+
   function applyGlass() {
     const tune = state.tuning;
-    const card = document.getElementById('input-box-card');
-    if (card) {
-      card.style.setProperty('--blur', `${tune.glassBlur}px`);
-      card.style.setProperty('--tint', String(tune.glassTint));
-      card.style.setProperty('--edge', String(tune.glassEdge));
-      card.style.setProperty('--composer-radius', `${tune.glassRadius}px`);
+    const refs = getGlassRefs();
+    if (refs.card) {
+      refs.card.style.setProperty('--blur', `${tune.glassBlur}px`);
+      refs.card.style.setProperty('--tint', String(tune.glassTint));
+      refs.card.style.setProperty('--edge', String(tune.glassEdge));
+      refs.card.style.setProperty('--composer-radius', `${tune.glassRadius}px`);
     }
-    const area = document.querySelector('.input-area');
-    if (area) area.style.setProperty('--composer-width', `${tune.glassWidth}px`);
-    const filter = document.getElementById('liquid-glass');
-    if (filter) {
-      filter.querySelector('feDisplacementMap')?.setAttribute('scale', String(tune.glassRefraction));
-      filter.querySelector('feTurbulence')?.setAttribute(
-        'baseFrequency', `${tune.glassRipple} ${(tune.glassRipple * 1.5).toFixed(4)}`);
+    if (refs.area) refs.area.style.setProperty('--composer-width', `${tune.glassWidth}px`);
+    if (refs.disp) refs.disp.setAttribute('scale', String(tune.glassRefraction));
+    if (refs.turb) {
+      refs.turb.setAttribute('baseFrequency', `${tune.glassRipple} ${(tune.glassRipple * 1.5).toFixed(4)}`);
     }
     document.documentElement.style.setProperty('--ga-tint', String(tune.glassTint));
     document.documentElement.style.setProperty('--ga-edge', String(tune.glassEdge));
@@ -2044,9 +2137,17 @@
     if (!state.intersectionObserver && 'IntersectionObserver' in window) {
       state.intersectionObserver = new IntersectionObserver((entries) => {
         state.visible = entries.some((entry) => entry.isIntersecting);
+        if (state.visible) wake();
       });
     }
     state.intersectionObserver?.observe(state.canvas);
+
+    if (!state.classObserver && 'MutationObserver' in window) {
+      state.classObserver = new MutationObserver(() => {
+        if (!document.body.classList.contains('settings-open')) wake();
+      });
+    }
+    state.classObserver?.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
     if (document.fonts && document.fonts.load) {
       try { await document.fonts.load('600 16px "Geist Mono"'); } catch (_) { /* fonts optional */ }
@@ -2054,17 +2155,18 @@
 
     state.lastFrameAt = performance.now();
     state.lastRenderAt = state.lastFrameAt;
-    state.raf = requestAnimationFrame(tick);
+    if (state.visible && !document.hidden && frameBudget()) {
+      state.raf = requestAnimationFrame(tick);
+    }
   }
 
   function onVisibilityChange() {
-    if (!document.hidden) state.lastFrameAt = performance.now();
+    if (!document.hidden) wake();
   }
 
   function onReducedChange(event) {
     state.reduced = event.matches;
-    state.lastFrameAt = performance.now();
-    if (state.started && !state.raf) state.raf = requestAnimationFrame(tick);
+    wake();
   }
 
   function stop() {
@@ -2073,6 +2175,7 @@
     state.started = false;
     state.resizeObserver?.disconnect();
     state.intersectionObserver?.disconnect();
+    state.classObserver?.disconnect();
     state.visible = false;
     document.body.classList.remove('glyph-live');
     if (state.visibilityBound) {

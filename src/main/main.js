@@ -282,8 +282,8 @@ function registerShortcuts() {  globalShortcut.unregisterAll();
     }
   }
 
+  stopDoubleOptionListener();
   if (currentSettings.enableDoubleOption !== false) {
-    stopDoubleOptionListener();
     startDoubleOptionListener(() => {
       showQuickPrompt();
     });
