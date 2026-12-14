@@ -32,6 +32,9 @@
   const COARSEN_AFTER_MS = 900;
   const REFINE_AFTER_MS = 6000;
   const QUALITY_COOLDOWN_MS = 2000;
+  // Launch, font loading, and the first paints are transiently slow; they
+  // say nothing about steady-state headroom, so never coarsen for them.
+  const ADAPT_WARMUP_MS = 2000;
   const MAX_CELL_BUMP = 8;
 
   const state = {
@@ -1706,7 +1709,7 @@
     state.cellBump = 0;
     state.slowDrawMs = 0;
     state.fastDrawMs = 0;
-    state.qualityAt = 0;
+    state.qualityAt = performance.now() + ADAPT_WARMUP_MS;
     state.lastIntervalMs = 0;
   }
 

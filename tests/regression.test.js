@@ -332,6 +332,7 @@ assert(glyphAnimals.includes('HOME_FRAME_MS') && glyphAnimals.includes('CHAT_FRA
 const startBody = glyphAnimals.slice(glyphAnimals.indexOf('async function start()'), glyphAnimals.indexOf('function onVisibilityChange'));
 assert(!startBody.includes('state.raf = requestAnimationFrame'), 'start never races an existing loop');
 assert(startBody.includes('wake();'), 'start joins the existing loop instead of scheduling a duplicate');
+assert(/ADAPT_WARMUP_MS/.test(glyphAnimals) && /qualityAt = performance\.now\(\) \+ ADAPT_WARMUP_MS/.test(glyphAnimals), 'adaptation ignores startup transients');
 assert(glyphAnimals.includes("alpha: false"), 'field canvas is opaque');
 assert(glyphAnimals.includes('adaptDensity') && glyphAnimals.includes('MAX_CELL_BUMP'), 'the field coarsens itself when frames run long');
 assert(app.includes("classList.add('settings-open')") && glyphAnimals.includes("contains('settings-open')"), 'the field pauses behind Settings');
