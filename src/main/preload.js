@@ -61,6 +61,7 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   agentTerminal: (payload) => ipcRenderer.invoke('agent:terminal', payload),
   agentTerminalApply: (payload) => ipcRenderer.invoke('agent:terminal-apply', payload),
   agentTerminalDiscard: (payload) => ipcRenderer.invoke('agent:terminal-discard', payload),
+  agentPublish: (payload) => ipcRenderer.invoke('agent:publish', payload),
 
   // Native macOS speech synthesis (returns data URL for HTML5 <audio>)
   synthesizeSpeech: (options) => ipcRenderer.invoke('tts:synthesize', options),

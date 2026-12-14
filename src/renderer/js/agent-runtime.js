@@ -123,11 +123,19 @@
         ),
         functionTool(
           'terminal',
-          'Run one limited terminal command inside the workspace. Allowed: pwd, ls [-a], cat <file>, cd [folder], and git status, diff, log, branch, show, remote. git add, commit, and push are allowed but need user approval. No shell syntax, pipes, redirection, or arbitrary programs. Paths are relative to the terminal cwd returned by the previous call.',
+          'Run one limited terminal command inside the workspace. Allowed: pwd, ls [-a], cat <file>, cd [folder], and git status, diff, log, branch, show, remote, clone. git add, commit, push, and clone need user approval. No shell syntax, pipes, redirection, or arbitrary programs. Paths are relative to the terminal cwd returned by the previous call.',
           {
-            command: { type: 'string', description: 'One command, for example: git status --short or cd src.' }
+            command: { type: 'string', description: 'One command, for example: git status --short, git clone https://github.com/owner/repo.git, or cd src.' }
           },
           ['command']
+        ),
+        functionTool(
+          'publish',
+          'Stage every workspace change, commit with a message, and push to origin in one approval. Check status and diff first.',
+          {
+            message: { type: 'string', description: 'Short commit message, for example: Add login page.' }
+          },
+          ['message']
         )
       );
     }
@@ -143,6 +151,19 @@
       const body = String(result?.output || '').trim();
       const exit = Number.isFinite(result?.exitCode) ? result.exitCode : 0;
       return truncate(`$ ${command}\n${cwd}\n${body || '(no output)'}\nexit ${exit}`, MAX_TERMINAL_CHARS);
+    }
+
+    async function applyTerminalPlan(plan) {
+      const approved = await approve(plan);
+      if (!approved) {
+        try {
+          unwrap(await api.agentTerminalDiscard({ id: plan.id }));
+        } catch {
+          // The plan may already be gone; the decline still stands.
+        }
+        return null;
+      }
+      return unwrap(await api.agentTerminalApply({ id: plan.id }));
     }
 
     async function stageWrite(planPromise) {
@@ -310,16 +331,10 @@
 
           if (result && result.kind === 'plan') {
             const plan = result.plan;
-            const approved = await approve(plan);
-            if (!approved) {
-              try {
-                unwrap(await api.agentTerminalDiscard({ id: plan.id }));
-              } catch {
-                // The plan may already be gone; the decline still stands.
-              }
+            const applied = await applyTerminalPlan(plan);
+            if (!applied) {
               return `The user declined to run: ${command}`;
             }
-            const applied = unwrap(await api.agentTerminalApply({ id: plan.id }));
             notify({
               kind: 'terminal',
               label: `Ran ${command}`,
@@ -334,6 +349,23 @@
             detail: `in ${result.cwd || '/'}`
           });
           return formatTerminal(result, command);
+        }
+
+        case 'publish': {
+          const message = String(input.message || '').trim();
+          if (!message) throw new Error('publish needs a message.');
+          const result = unwrap(await api.agentPublish({ message }));
+          if (result && result.kind === 'plan') {
+            const applied = await applyTerminalPlan(result.plan);
+            if (!applied) return `The user declined to publish: ${message}`;
+            notify({
+              kind: 'terminal',
+              label: `Published ${message}`,
+              detail: `in ${applied.cwd || '/'}`
+            });
+            return formatTerminal(applied, result.plan.command || 'git add -A && git commit && git push');
+          }
+          return formatTerminal(result, 'publish');
         }
 
         default:

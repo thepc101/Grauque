@@ -180,6 +180,9 @@ assert(preloadSrc.includes('agentTerminal') && mainProc.includes("agent:terminal
 assert(mainProc.includes("workspace-terminal"), 'terminal engine is main-owned');
 assert(read('src/main/workspace-terminal.js').includes('execFile') && !read('src/main/workspace-terminal.js').includes('shell: true'), 'terminal never uses a shell');
 assert(read('src/renderer/js/agent-runtime.js').includes("'terminal'"), 'agent tool schema includes the terminal');
+assert(read('src/main/workspace-terminal.js').includes("'clone'") && read('src/renderer/js/agent-runtime.js').includes("'publish'"), 'clone and one-approval publish are wired');
+assert(preloadSrc.includes('agentPublish') && mainProc.includes("agent:publish"), 'publish bridge exists');
+assert(read('src/main/workspace-terminal.js').includes('isCloneUrl') && /MUTATING_GIT = new Set\(\['add', 'commit', 'push', 'clone'\]\)/.test(read('src/main/workspace-terminal.js')), 'clone is approval-gated and URL-checked');
 assert(mainProc.includes('agentWorkspace') && mainProc.includes('agentBrowser'), 'agent settings defaults exist');
 assert(mainProc.includes('loadSettings().agentWorkspace'), 'file IPC reads the saved workspace');
 assert(!mainProc.includes('agent:shell'), 'no shell IPC');

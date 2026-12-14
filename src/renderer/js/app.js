@@ -3350,8 +3350,8 @@ class GrauqueApp {
     }
 
     const isTerminal = plan.kind === 'terminal';
-    const title = isTerminal ? 'Run' : plan.isNew ? 'Write' : 'Update';
-    const target = isTerminal ? plan.command : plan.path;
+    const title = isTerminal ? (plan.title || 'Run') : plan.isNew ? 'Write' : 'Update';
+    const target = isTerminal ? (plan.title ? '' : plan.command) : plan.path;
     const diffLines = isTerminal
       ? String(plan.preview || plan.command || '').split('\n')
       : String(plan.diff?.text || '')
@@ -3369,10 +3369,10 @@ class GrauqueApp {
 
     card.innerHTML = `
       <div class="approval-head">
-        <span class="approval-title">${this.escapeHtml(title)} ${this.escapeHtml(target)}</span>
+        <span class="approval-title">${this.escapeHtml(title)}${target ? ` ${this.escapeHtml(target)}` : ''}</span>
         ${isTerminal ? '' : `<span class="approval-count">+${plan.additions ?? 0} −${plan.deletions ?? 0}</span>`}
       </div>
-      ${plan.summary ? `<div class="approval-summary">${this.escapeHtml(plan.summary)}</div>` : ''}
+      ${plan.summary && plan.summary !== title ? `<div class="approval-summary">${this.escapeHtml(plan.summary)}</div>` : ''}
       <details class="approval-diff-details">
         <summary>${isTerminal ? 'View command' : 'View changes'}</summary>
         <div class="approval-diff">${diffHtml || '<div class="diff-line">No changes to show.</div>'}</div>

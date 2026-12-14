@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
+const { execFile, execFileSync } = require('child_process');
 const { AgentToolError, listFiles, readFile, resolveInside } = require('./agent-tools');
 
 const MAX_COMMAND_CHARS = 500;
@@ -13,10 +13,11 @@ const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
 const MAX_COMMIT_MESSAGE_CHARS = 2000;
 const READ_TIMEOUT_MS = 15000;
 const WRITE_TIMEOUT_MS = 30000;
+const CLONE_TIMEOUT_MS = 120000;
 const PLAN_TTL_MS = 10 * 60 * 1000;
 
 const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'branch', 'show', 'remote']);
-const MUTATING_GIT = new Set(['add', 'commit', 'push']);
+const MUTATING_GIT = new Set(['add', 'commit', 'push', 'clone']);
 const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]*$/;
 const SAFE_REMOTE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const SHELL_CHARS = new Set([';', '&', '|', '<', '>', '`', '$', '(', ')']);
@@ -243,6 +244,52 @@ function parsePushArgs(args) {
   if (refs.length > 2) throw badArgument('git push takes at most a remote and a branch.');
 }
 
+// Clone only accepts real git transports. file:// and ext:: can read local
+// paths outside the workspace, so they are never allowed.
+function isCloneUrl(value) {
+  const url = String(value || '');
+  if (!url || url.length > 500 || /[\0\r\n\s]/.test(url) || url.startsWith('-')) return false;
+  if (/^https:\/\//i.test(url)) {
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === 'https:' && !parsed.username && !parsed.password && Boolean(parsed.hostname);
+    } catch {
+      return false;
+    }
+  }
+  if (/^ssh:\/\//i.test(url)) {
+    try {
+      return Boolean(new URL(url).hostname);
+    } catch {
+      return false;
+    }
+  }
+  return /^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[A-Za-z0-9._~/-]+$/.test(url);
+}
+
+function cloneFolderName(url) {
+  const cleaned = String(url).replace(/\/+$/, '').replace(/\.git$/i, '');
+  const base = cleaned.split(/[/:]/).filter(Boolean).pop() || 'repository';
+  const safe = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^\.+/, '').slice(0, 80);
+  return safe || 'repository';
+}
+
+function parseCloneArgs(rootReal, cwdAbsolute, args) {
+  if (args.length < 1 || args.length > 2) {
+    throw badArgument('git clone takes a repository URL and an optional folder.');
+  }
+  const url = String(args[0] || '');
+  if (!isCloneUrl(url)) {
+    throw badArgument('Clone only supports https://, ssh://, or git@host:folder URLs.');
+  }
+  const folder = args[1] == null || args[1] === '' ? cloneFolderName(url) : String(args[1]);
+  if (folder.startsWith('-') || /[\0\r\n]/.test(folder)) throw badArgument('That clone folder is not valid.');
+  if (folder === '.' || folder === './') throw badArgument('Name a folder for the clone.');
+  const target = resolveFromCwd(rootReal, cwdAbsolute, folder);
+  if (!target.relative) throw badArgument('Name a folder for the clone.');
+  return { sub: 'clone', url, dest: path.relative(cwdAbsolute, target.absolute) };
+}
+
 function parseGit(rootReal, cwdAbsolute, args) {
   const [sub, ...rest] = args;
   if (!sub) throw badArgument('Add a git command, for example: git status --short.');
@@ -261,6 +308,17 @@ function parseGit(rootReal, cwdAbsolute, args) {
     case 'add': parseAddArgs(rootReal, cwdAbsolute, rest); break;
     case 'commit': parseCommitArgs(rest); break;
     case 'push': parsePushArgs(rest); break;
+    case 'clone': {
+      const clone = parseCloneArgs(rootReal, cwdAbsolute, rest);
+      return {
+        op: 'git',
+        sub: 'clone',
+        url: clone.url,
+        dest: clone.dest,
+        args: [clone.url, clone.dest],
+        mutating: true
+      };
+    }
     default: break;
   }
 
@@ -352,11 +410,16 @@ function capOutput(raw) {
   return { text, truncated };
 }
 
-function runGit(root, cwdAbsolute, args, timeout) {
+function gitEnv() {
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', PAGER: 'cat', LC_ALL: 'C' };
   delete env.GIT_DIR;
   delete env.GIT_WORK_TREE;
   delete env.GIT_INDEX_FILE;
+  return env;
+}
+
+function runGit(root, cwdAbsolute, args, timeout) {
+  const env = gitEnv();
 
   return new Promise((resolve) => {
     execFile('git', ['--no-pager', ...args], {
@@ -388,7 +451,15 @@ function describePlan(parsed) {
     return `Commit: ${message}`;
   }
   if (parsed.sub === 'push') return 'Push to remote';
+  if (parsed.sub === 'clone') return 'Clone repository';
   return `git ${parsed.sub}`;
+}
+
+function planTitle(parsed) {
+  if (parsed.sub === 'clone') return 'Clone repository';
+  if (parsed.sub === 'push') return 'Push to remote';
+  if (parsed.sub === 'add') return 'Stage changes';
+  return describePlan(parsed);
 }
 
 function stagePlan(root, command, parsed) {
@@ -401,6 +472,7 @@ function stagePlan(root, command, parsed) {
     command,
     sub: parsed.sub,
     args: parsed.args,
+    title: planTitle(parsed),
     summary: describePlan(parsed),
     preview: `$ ${command}\n(cwd: ${displayCwd(ctx.relative)})`,
     createdAt: Date.now()
@@ -415,6 +487,7 @@ function publicPlan(plan) {
     kind: 'terminal',
     command: plan.command,
     path: plan.command,
+    title: plan.title || plan.command,
     summary: plan.summary,
     preview: plan.preview,
     additions: 0,
@@ -481,7 +554,88 @@ async function runCommand(root, rawCommand) {
   return { kind: 'output', ...result };
 }
 
-async function applyPlan(id, root) {
+function normalizePublishMessage(value) {
+  const message = String(value == null ? '' : value).replace(/\r\n/g, '\n').trim();
+  if (!message) throw badArgument('Publish needs a commit message.');
+  if (message.length > MAX_COMMIT_MESSAGE_CHARS) throw badArgument('That commit message is too long.');
+  return (message.split('\n').find((line) => line.trim()) || '').trim();
+}
+
+// One approval for the everyday git flow: stage everything, commit, push.
+function planPublish(root, options = {}) {
+  const ctx = cwdFor(root);
+  const message = normalizePublishMessage(options.message);
+  const quoted = JSON.stringify(message);
+  const command = `git add -A && git commit -m ${quoted} && git push -u origin HEAD`;
+  const lines = [
+    '$ git add -A',
+    `$ git commit -m ${quoted}`,
+    '$ git push -u origin HEAD',
+    `(cwd: ${displayCwd(ctx.relative)})`
+  ];
+  try {
+    const status = execFileSync('git', ['--no-pager', 'status', '--short'], {
+      cwd: ctx.absolute,
+      timeout: 5000,
+      encoding: 'utf8',
+      maxBuffer: MAX_BUFFER_BYTES,
+      env: gitEnv()
+    });
+    const { text } = capOutput(status);
+    lines.push('', text ? `Changes to publish:\n${text}` : 'No changes yet; publish will push any existing commits.');
+  } catch {
+    lines.push('', 'Git status is unavailable; publish will report the error.');
+  }
+
+  const plan = {
+    id: `term_${crypto.randomUUID()}`,
+    kind: 'terminal',
+    action: 'publish',
+    root: ctx.root,
+    cwdRelative: ctx.relative,
+    command,
+    title: 'Commit & push',
+    summary: `Commit & push: ${message}`,
+    preview: lines.join('\n'),
+    message,
+    createdAt: Date.now()
+  };
+  plans.set(plan.id, plan);
+  return publicPlan(plan);
+}
+
+async function runPublish(plan, cwdAbsolute) {
+  const sections = [];
+  const add = await runGit(plan.root, cwdAbsolute, ['add', '-A'], WRITE_TIMEOUT_MS);
+  sections.push({ label: '$ git add -A', result: add });
+  if (add.exitCode !== 0) return publishResult(plan, sections, add.exitCode);
+
+  const commitArgs = ['commit', '-m', plan.message];
+  const commit = await runGit(plan.root, cwdAbsolute, commitArgs, WRITE_TIMEOUT_MS);
+  sections.push({ label: `$ git commit -m ${JSON.stringify(plan.message)}`, result: commit });
+  const nothingToCommit = commit.exitCode !== 0 &&
+    /nothing to commit|no changes added|empty commit/i.test(commit.output);
+  if (commit.exitCode !== 0 && !nothingToCommit) return publishResult(plan, sections, commit.exitCode);
+
+  const push = await runGit(plan.root, cwdAbsolute, ['push', '-u', 'origin', 'HEAD'], WRITE_TIMEOUT_MS);
+  sections.push({ label: '$ git push -u origin HEAD', result: push });
+  return publishResult(plan, sections, push.exitCode);
+}
+
+function publishResult(plan, sections, exitCode) {
+  const { text, truncated } = capOutput(
+    sections.map(({ label, result }) => `${label}\n${result.output}`).join('\n\n')
+  );
+  return {
+    command: plan.command,
+    cwd: displayCwd(plan.cwdRelative),
+    output: text,
+    exitCode,
+    truncated: truncated || sections.some(({ result }) => result.truncated)
+  };
+}
+
+function takePlan(id, root) {
   const plan = plans.get(String(id || ''));
   if (!plan) throw new AgentToolError('PLAN_MISSING', 'That command approval is no longer available.');
   if (Date.now() - plan.createdAt > PLAN_TTL_MS) {
@@ -505,7 +659,23 @@ async function applyPlan(id, root) {
   }
 
   plans.delete(plan.id);
-  const result = await runGit(plan.root, cwdAbsolute, [plan.sub, ...plan.args], WRITE_TIMEOUT_MS);
+  return { plan, cwdAbsolute };
+}
+
+async function applyPlan(id, root) {
+  const { plan, cwdAbsolute } = takePlan(id, root);
+  if (plan.action === 'publish') return runPublish(plan, cwdAbsolute);
+
+  const timeout = plan.sub === 'clone' ? CLONE_TIMEOUT_MS : WRITE_TIMEOUT_MS;
+  const result = await runGit(plan.root, cwdAbsolute, [plan.sub, ...plan.args], timeout);
+  if (plan.sub === 'clone' && result.exitCode === 0) {
+    try {
+      const cloned = path.resolve(cwdAbsolute, plan.args[1]);
+      sessions.set(plan.root, relativeCwd(plan.root, cloned));
+    } catch {
+      // The clone still succeeded; only the remembered folder is skipped.
+    }
+  }
   return {
     command: plan.command,
     cwd: displayCwd(plan.cwdRelative),
@@ -526,6 +696,7 @@ module.exports = {
   tokenize,
   parseTokens,
   runCommand,
+  planPublish,
   applyPlan,
   discardPlan,
   __resetForTests,

@@ -78,6 +78,30 @@ const terminal = require('../src/main/workspace-terminal');
     const bound = await terminal.runCommand(root, 'git add readme.txt');
     await assert.rejects(terminal.applyPlan(bound.plan.id, other), (error) => error.code === 'WORKSPACE_CHANGED');
 
+    const clone = await terminal.runCommand(root, 'git clone https://github.com/octocat/Hello-World.git');
+    assert.strictEqual(clone.kind, 'plan');
+    assert.strictEqual(clone.plan.summary, 'Clone repository');
+    assert(terminal.discardPlan(clone.plan.id));
+    await assert.rejects(terminal.runCommand(root, 'git clone file:///etc'), (error) => error.code === 'BAD_ARGUMENT');
+    await assert.rejects(terminal.runCommand(root, 'git clone https://github.com/x/y ../escape'), (error) => error.code === 'OUTSIDE_WORKSPACE');
+
+    const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-remote-'));
+    try {
+      execFileSync('git', ['init', '--bare', '-q'], { cwd: bare });
+      execFileSync('git', ['remote', 'add', 'origin', bare], { cwd: root });
+      fs.writeFileSync(path.join(root, 'publish.txt'), 'publish me\n');
+      const publish = terminal.planPublish(root, { message: 'publish smoke' });
+      assert.strictEqual(publish.kind, 'terminal');
+      assert.strictEqual(publish.summary, 'Commit & push: publish smoke');
+      assert(publish.preview.includes('git add -A'));
+      const published = await terminal.applyPlan(publish.id, root);
+      assert.strictEqual(published.exitCode, 0, published.output);
+      const remoteLog = execFileSync('git', ['--git-dir', bare, 'log', '--oneline'], { encoding: 'utf8' });
+      assert(remoteLog.includes('publish smoke'));
+    } finally {
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
+
     terminal.__resetForTests();
     console.log('workspace-terminal: ok');
   } finally {

@@ -510,6 +510,13 @@ ipcMain.handle('agent:terminal-discard', (_event, payload = {}) => {
   return agentResult(() => workspaceTerminal.discardPlan(typeof payload === 'string' ? payload : payload.id));
 });
 
+ipcMain.handle('agent:publish', (_event, payload = {}) => {
+  return agentResult(() => workspaceTerminal.planPublish(
+    getAgentWorkspace(),
+    { message: typeof payload === 'string' ? payload : payload.message }
+  ));
+});
+
 ipcMain.handle('agent:open-file', (_event, payload = {}) => {
   return agentResultAsync(async () => {
     const relative = typeof payload === 'string' ? payload : payload.path;

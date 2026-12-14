@@ -6,8 +6,8 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
 (async () => {
   const names = (options) => toolSpecs(options).map((tool) => tool.function.name);
   assert.deepStrictEqual(names({ webEnabled: true, hasWorkspace: false }), ['web_search', 'read_url', 'open_url']);
-  assert.deepStrictEqual(names({ webEnabled: false, hasWorkspace: true }), ['list_files', 'read_file', 'open_file', 'write_file', 'edit_file', 'terminal']);
-  assert.strictEqual(names({ webEnabled: true, hasWorkspace: true }).length, 9);
+  assert.deepStrictEqual(names({ webEnabled: false, hasWorkspace: true }), ['list_files', 'read_file', 'open_file', 'write_file', 'edit_file', 'terminal', 'publish']);
+  assert.strictEqual(names({ webEnabled: true, hasWorkspace: true }).length, 10);
 
   const calls = [];
   const activity = [];
@@ -26,7 +26,22 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
       return { ok: true, value: { kind: 'output', command, cwd: '/', output: 'clean', exitCode: 0 } };
     },
     agentTerminalApply: async ({ id }) => ({ ok: true, value: { command: 'git add .', cwd: '/', output: 'staged', exitCode: 0 } }),
-    agentTerminalDiscard: async ({ id }) => { calls.push(`terminal-discard:${id}`); return { ok: true, value: true }; }
+    agentTerminalDiscard: async ({ id }) => { calls.push(`terminal-discard:${id}`); return { ok: true, value: true }; },
+    agentPublish: async ({ message }) => ({
+      ok: true,
+      value: {
+        kind: 'plan',
+        plan: {
+          id: 'pub_1',
+          kind: 'terminal',
+          command: `git add -A && git commit -m "${message}" && git push -u origin HEAD`,
+          path: 'Commit & push',
+          title: 'Commit & push',
+          summary: `Commit & push: ${message}`,
+          preview: '$ git add -A\n$ git commit -m "release"'
+        }
+      }
+    })
   };
   const executor = createToolExecutor({ api, requestApproval: async () => false, onActivity: (entry) => activity.push(entry) });
 
@@ -49,6 +64,13 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
   const allowedTerminal = await allowedExecutor('terminal', { command: 'git add .' });
   assert(allowedTerminal.includes('staged') && allowedTerminal.includes('git add .'));
   assert(activity.some((entry) => entry.kind === 'terminal' && entry.detail.includes('/')), 'terminal activity is recorded');
+
+  const declinedPublish = await executor('publish', { message: 'release' });
+  assert(declinedPublish.includes('declined'));
+  assert(calls.includes('terminal-discard:pub_1'), 'declined publish is discarded');
+  const allowedPublish = await allowedExecutor('publish', { message: 'release' });
+  assert(allowedPublish.includes('staged'), 'publish applies through the terminal plan');
+  assert(activity.some((entry) => entry.kind === 'terminal' && entry.detail.includes('/')), 'publish activity is recorded');
 
   const gate = createApprovalGate();
   let shown = 0;
