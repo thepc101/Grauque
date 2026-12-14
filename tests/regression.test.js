@@ -281,6 +281,7 @@ assert(html.indexOf('js/glyph-core.js') < html.indexOf('js/glyph-animals.js') &&
   html.indexOf('js/glyph-animals.js') < html.indexOf('js/app.js'), 'glyph scripts load before the app');
 assert(!html.includes('id="choices"'), 'no species switcher in the app');
 const glyphAnimals = read('src/renderer/js/glyph-animals.js');
+const glyphCore = read('src/renderer/js/glyph-core.js');
 assert(glyphAnimals.includes('window.GlyphAnimals'), 'engine exposes its API');
 assert(glyphAnimals.includes('window.GlyphCore'), 'engine consumes the pure core');
 assert(glyphAnimals.includes("prefers-reduced-motion"), 'engine honours reduced motion');
@@ -329,6 +330,14 @@ assert(glyphAnimals.includes('REDUCED_RATE'), 'reduced motion drifts gently inst
 // v3.2: performance budget and cheaper glass.
 assert(glyphAnimals.includes('const DPR_CAP = 1;'), 'field renders at CSS resolution');
 assert(glyphAnimals.includes('HOME_FRAME_MS') && glyphAnimals.includes('CHAT_FRAME_MS'), 'home and chat have capped frame rates');
+assert(/const FIELD_FRAME_MS = 1000 \/ 30/.test(glyphAnimals), 'field targets 30fps');
+assert(/CHAT_FRAME_MS = FIELD_FRAME_MS/.test(glyphAnimals), 'chat also targets 30fps');
+assert(glyphAnimals.includes('pacer.due(now)'), 'render loop uses the pacer');
+assert(!glyphAnimals.includes('lastRenderAt < budget'), 'old elapsed-time gate is gone');
+assert(glyphCore.includes('function createPacer'), 'pacer is pure and testable');
+assert(glyphAnimals.includes('pacing: () =>'), 'pacing telemetry exists');
+assert(glyphAnimals.includes('drawFrame(true)'), 'live frames drive adaptation');
+assert(!glyphAnimals.includes('homeBudget'), 'adaptation is not Home-only');
 const startBody = glyphAnimals.slice(glyphAnimals.indexOf('async function start()'), glyphAnimals.indexOf('function onVisibilityChange'));
 assert(!startBody.includes('state.raf = requestAnimationFrame'), 'start never races an existing loop');
 assert(startBody.includes('wake();'), 'start joins the existing loop instead of scheduling a duplicate');

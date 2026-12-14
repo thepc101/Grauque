@@ -6,7 +6,7 @@
 
 **The assistant your Mac deserves.**
 
-Ask anything. Grauque reads, searches, quizzes, and explains —
+Ask anything. Grauque reads, searches, writes, quizzes, and explains —
 with the calm of ChatGPT and the polish of a native Mac app.
 
 `macOS 11+` · `Apple Silicon & Intel` · `Built with Groq`
@@ -20,28 +20,80 @@ with the calm of ChatGPT and the polish of a native Mac app.
 
 ---
 
-## What it does
+## Why Grauque
 
-Grauque reads what you type and does the right thing — automatically.
-
-| | |
-|---|---|
-| **Agent** | Pick a folder — or a **Project** with **branches** — from the message bar. Grauque reads the files, answers with them in context, and writes only after you approve a diff. Every permission request docks above the composer, never buried in the transcript. No shell, no terminals: reads and approved writes only, all on your Mac. |
-| **Projects & branches** | The sidebar's Projects tab gives coding work a home: each project is a folder with its own chats. Branches are folders inside the project — switch from the message bar, create one in a click. |
-| **Documents** | Drop in any PDF — typed or scanned. Questions are answered from the document itself: name a page and it reads that page, ask for a summary and it samples the whole thing. Attach a photo and the vision model takes over on its own. |
-| **Skills** | Quiz, flashcards, study guides, audio briefings, tutoring, plain-language explains. Every behavior is a markdown file you can edit or extend. Say *"quiz me on the French Revolution"* — a popup asks how many questions and how hard, then the quiz opens in a panel beside your chat. |
-| **Local web search** | Ask Grauque to search and it queries the web straight from your Mac. No search API key, no middleman. Top pages get read, answers arrive with inline citations and a Sources panel. |
-| **Smart memory** | Grauque learns about you the way ChatGPT does — quietly, from normal conversation. Durable facts stick; say *"remember…"* or *"forget…"* to steer it; the toggle lives in Settings → Data. |
-| **Slash commands** | Type `/` in the composer: `/quiz`, `/flashcards`, `/audio`, `/search`, `/folder`, `/browse`, `/new`. |
-| **Living home** | A flock of ASCII animals drifts behind the home screen — seven species, a fresh one each launch. Pick **Calm**, **Balanced**, or **Lively** in Settings → Home, or switch it off for a still background. |
-| **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
-| **⌥⌥ anywhere** | Tap Option twice, anywhere in macOS. A glass command bar drops down. |
+- **Local first.** Your key, chats, projects, memories, and skills live on your Mac.
+- **Your files stay yours.** Grauque can read a folder you choose, but it writes only after you approve the diff. No shell, no terminals, no surprise edits.
+- **Search without another key.** Web search runs from your Mac — no Brave, Google, or Bing API subscription.
+- **A real study partner.** Quizzes, flashcards, study guides, tutoring, and narrated audio overviews, all in the same window as your chat.
+- **Native where it counts.** Typing, scrolling, and buttons stay at display refresh rate; the living backdrop is paced separately at a steady 30 fps.
 
 ---
 
-## The look
+## What it does
 
-A near-black canvas, hairline strokes, glass panels that pick up what's behind them, SF Pro everywhere, and a living field of ASCII animals — seven species drawn character by character behind the home screen. ChatGPT's calm, Apple's materials, and a little wildlife.
+### Ask & write
+
+| | |
+|---|---|
+| **Agent workspace** | Pick a folder, or a **Project** with **branches**, from the message bar. Grauque reads the files, answers with them in context, and proposes changes as a diff. Nothing is written until you approve it. Permission requests dock above the composer, not buried in the transcript. |
+| **Projects & branches** | The sidebar's Projects tab gives coding work a home: each project is a folder with its own chats. Branches are folders inside the project — switch from the message bar, create one in a click. |
+| **Code, at home** | Ask for a function, a fix, or a whole file. Grauque can write code into the workspace, open the result in a side canvas, and keep the conversation beside it. |
+| **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
+
+### Read
+
+| | |
+|---|---|
+| **PDFs** | Drop in a typed or scanned PDF. Ask about a page, a section, or the whole document. Grauque samples long documents instead of losing the middle. |
+| **Images** | Attach a photo, screenshot, diagram, or handwriting. The vision model takes over automatically; your selected chat model does not change. |
+| **Plain-language answers** | Ask for an explanation at any level — from a one-line summary to a careful walkthrough — without leaving the conversation. |
+
+### Study
+
+| | |
+|---|---|
+| **Quizzes** | Say *"quiz me on the French Revolution."* A small setup asks how many questions and how hard, then the quiz opens beside the chat and scores as you go. |
+| **Flashcards** | Generate a deck from a topic or a document, then flip and move through it with the keyboard. |
+| **Study guides** | Turn a chapter, paper, or messy notes into a focused exam guide. |
+| **Tutor mode** | Work through a problem step by step, with the reasoning shown rather than just the answer. |
+| **Audio overviews** | Ask for an audio briefing and Grauque writes a spoken-style script, then plays it in a real player with scrubbing, speed, and download. Speech is generated locally with macOS voices. |
+
+### Find
+
+| | |
+|---|---|
+| **Local web search** | Ask Grauque to search and it queries the web directly from your Mac. No search API key, no middleman. Top pages are read, and answers arrive with inline citations and a Sources panel. |
+| **Browse toggle** | Use `/browse` when you want web tools on or off for a run. |
+| **Sources you can check** | Citations link to the pages that were actually read, not a generated list of guesses. |
+
+### Remember
+
+| | |
+|---|---|
+| **Smart memory** | Grauque learns durable facts from normal conversation, the way ChatGPT does. Say *"remember…"* or *"forget…"* to steer it. |
+| **Memory controls** | Review, edit, export, or clear what Grauque remembers in Settings → Data. |
+| **Per-project context** | Projects keep their own chats, so work stays with the folder it belongs to. |
+
+### Anywhere
+
+| | |
+|---|---|
+| **⌥⌥ anywhere** | Tap Option twice, anywhere in macOS. A glass command bar drops down over whatever you are doing. |
+| **⌥ Space fallback** | The same quick prompt without Accessibility permission. |
+| **Stays out of the way** | Dismiss with Escape and get back to your work. |
+
+---
+
+## Smooth by design
+
+The living ASCII field is paced by a deadline scheduler at **30 fps**, in both Home and chat. That is deliberate: the drift is slow enough that 30 fps looks identical to 60, while leaving the main thread free for the parts that must feel instant.
+
+- Typing, scrolling, selection, and buttons run at native display refresh rate.
+- The field pauses completely behind Settings, so drawing never competes with a panel you are reading.
+- **Reduce Motion** keeps the field alive at a gentle drift instead of freezing it.
+- On slower machines, quality adapts one cell step at a time only when frames genuinely miss the deadline or the draw itself is too slow; the tuned look returns when there is headroom.
+- No WebGL, no video, no animation library — just Canvas 2D and a scheduler that does not fight the display.
 
 <p align="center">
   <img src="assets/screenshots/grauque-chat.png" width="860" alt="A PDF chat — the document chip, a question, and an answer grounded in it" style="border-radius: 14px;" /><br>
@@ -65,20 +117,34 @@ A near-black canvas, hairline strokes, glass panels that pick up what's behind t
 
 ---
 
+## Privacy
+
+- **Your API key stays on this Mac.** It is stored in Grauque's local settings file and sent only to Groq when you make a request.
+- **No telemetry, no analytics, no accounts.** Grauque does not phone home.
+- **Files are read-only until you approve a write.** The agent can list and read inside the workspace you choose; writes go through a reviewable diff first.
+- **Searches leave from your Mac.** Web queries go to the search provider directly, and the pages Grauque reads are the ones cited in the answer.
+- **Everything else is local.** Chats, projects, memories, and skills live under `~/Library/Application Support/Grauque/`; exports are written to your Downloads folder.
+
+---
+
 ## The models
 
 | Name | Underlying Groq model | Best at |
 | :--- | :--- | :--- |
 | **Grauque Max** | `openai/gpt-oss-120b` | Reasoning, documents, the everyday default |
-| **Grauque Image** | `qwen/qwen3.8-27b` | Photos, screenshots, diagrams, handwriting |
 | **Grauque Medium** | `openai/gpt-oss-20b` | Fast answers and code |
 | **Grauque Low** | `allam-2-7b` | Lightweight lookups |
+| **Grauque Image** | `qwen/qwen3.8-27b` | Photos, screenshots, diagrams, handwriting — selected automatically when an image is attached |
 
-Voice runs on Groq's `whisper-large-v3-turbo`. Audio Overviews are spoken locally with macOS voices and play in a real player with scrubbing, speed, and download.
+Voice runs on Groq's `whisper-large-v3-turbo`. Audio overviews are spoken locally with macOS voices and play in a real player with scrubbing, speed, and download.
+
+Choose a default model in **Settings → General**, or switch models from the composer. Grauque Low keeps web search available as a tool-free fallback; vision turns switch to the image model in the background without changing your chosen level.
 
 ---
 
 ## Write your own skills
+
+A skill is a markdown file with a trigger and a short instruction block:
 
 ```markdown
 ---
@@ -90,7 +156,9 @@ description: Draft day-by-day travel itineraries.
 How you want these requests handled…
 ```
 
-Drop it in `~/Library/Application Support/Grauque/skills/` — it shows up in Settings immediately, matched automatically from what you type. Your files override the built-ins.
+Drop it in `~/Library/Application Support/Grauque/skills/`. It appears in Settings immediately and matches automatically from what you type. Your files override the built-ins.
+
+Built in: quiz, flashcards, study guide, tutor, explain, audio overview, and web research.
 
 ---
 
@@ -99,11 +167,17 @@ Drop it in `~/Library/Application Support/Grauque/skills/` — it shows up in Se
 | Key | Action |
 | :--- | :--- |
 | `⌥ ⌥` | Summon Grauque from anywhere |
-| `⌥ Space` | Universal fallback |
-| `⌘ K` | New chat · `⌘ B` toggle sidebar · `⌘ ,` settings |
+| `⌥ Space` | Universal fallback without Accessibility permission |
+| `⌘ K` | New chat |
+| `⌘ B` | Toggle sidebar |
+| `⌘ ,` | Settings |
 | `/` | Slash commands in the composer |
-| `Enter` | Send · `Shift + Enter` new line |
+| `Enter` | Send |
+| `Shift + Enter` | New line |
 | `Space` `←` `→` | Flip / move through flashcards |
+| `Esc` | Close the open panel or dialog |
+
+Slash commands: `/new`, `/quiz`, `/flashcards`, `/audio`, `/search`, `/folder`, `/browse`.
 
 ---
 
@@ -112,45 +186,68 @@ Drop it in `~/Library/Application Support/Grauque/skills/` — it shows up in Se
 1. Download from **[releases](https://github.com/thepc101/Grauque/releases/latest)** — pick your chip:
    - **Apple Silicon** (M1/M2/M3/M4): `Grauque-…-arm64.dmg`
    - **Intel**: `Grauque-….dmg`
-2. Open the DMG, drag **Grauque** into **Applications**, launch it.
-3. Open Settings (`⌘,`) and paste your free Groq API key — **[console.groq.com/keys](https://console.groq.com/keys)**.
+2. Open the DMG, drag **Grauque** into **Applications**, and launch it.
+3. Open Settings (`⌘,`) and paste your free Groq API key from **[console.groq.com/keys](https://console.groq.com/keys)**.
+4. Optional: grant **Accessibility** for double-tap Option. The `⌥ Space` fallback works without it.
 
 ### "Grauque can't be opened" — one-time fix
 
-Grauque is a free open-source app and isn't paying Apple for a code-signing certificate, so macOS Gatekeeper flags the first launch. The app is completely safe — here's how to let it through:
+Grauque is free and open source and is not signed with a paid Apple Developer certificate, so Gatekeeper flags the first launch. The app is safe; here is how to let it through:
 
-**The fast way:**
-1. In **Finder**, go to **Applications**.
+**The fast way**
+1. In **Finder**, open **Applications**.
 2. **Right-click (or ⌃-click) Grauque** → **Open**.
-3. A dialog appears — click **Open** again. Done forever.
+3. Click **Open** again in the dialog. macOS remembers your choice.
 
-**If that option doesn't show:**
-1. Try to launch Grauque once (it will show a warning).
+**If that option doesn't appear**
+1. Try to launch Grauque once; macOS shows a warning.
 2. Open **System Settings → Privacy & Security**.
-3. Scroll down until you see **"Grauque was blocked from use because it is not from an identified developer"**.
+3. Find **"Grauque was blocked from use because it is not from an identified developer"**.
 4. Click **Open Anyway** → **Open**.
 
-After the first launch, macOS remembers your choice and Grauque opens like any other app. For a deeper look at why unsigned apps work this way, see [Apple's own note on Gatekeeper](https://support.apple.com/en-us/HT202491).
+For more on how unsigned apps work, see [Apple's Gatekeeper note](https://support.apple.com/en-us/HT202491).
 
 ### The ⌥⌥ popup
 
-To summon Grauque from anywhere with a double-tap of **Option**, grant **Accessibility** permission when prompted (**System Settings → Privacy & Security → Accessibility**). The `⌥Space` fallback works without it.
+Grant **Accessibility** when prompted: **System Settings → Privacy & Security → Accessibility**. Without it, `⌥ Space` still opens the same quick prompt.
 
 ---
 
-## Build from source
+## Troubleshooting
+
+| Symptom | Fix |
+| :--- | :--- |
+| **App won't open** | Follow the Gatekeeper steps above. Right-click → Open once. |
+| **"Add a Groq API key"** | Settings (`⌘,`) → paste a key from [console.groq.com/keys](https://console.groq.com/keys) → **Test** → Save. |
+| **No reply / model error** | Check the key and network, then try **Refresh list** in Settings → General. Model names change on Groq occasionally. |
+| **⌥⌥ does nothing** | Grant Accessibility in System Settings, or use `⌥ Space`. Some apps capture Option taps first. |
+| **A PDF answers poorly** | Ask about a named page or section. Very large documents are sampled; narrower questions get better grounding. |
+| **Scanned PDF has no text** | Grauque uses macOS PDFKit and Vision for scans. If extraction fails, ask about specific pages so the page image can be read. |
+| **Field feels heavy / battery** | Turn off **Settings → Home → Living background**, or enable Reduce Motion. The UI remains fully responsive either way. |
+| **Update doesn't appear** | Use **Check for updates** in the app, or download the latest DMG from releases. |
+
+---
+
+## Development
 
 ```bash
 git clone https://github.com/thepc101/Grauque.git
 cd Grauque
 npm install
-npm run compile-helper        # universal native helpers (x86_64 + arm64)
-npm start                      # run it
-npm run dist                   # build Apple Silicon + Intel DMGs
+npm start                      # run the app
+npm test                       # full test suite
+npm run dist                   # build Intel + Apple Silicon DMGs
+```
+
+Extra commands:
+
+```bash
+npm run compile-helper         # rebuild universal native helpers (PDF extraction, Option listener)
+npm run pack                   # unpacked app for local inspection
 node scripts/generate-icon.js  # regenerate the app icon from source
 ```
 
-Requires macOS with Xcode Command Line Tools and Node 18+.
+Requires macOS with Xcode Command Line Tools. Node 18+ works; Node 20+ is recommended. Release builds are unsigned, so local builds trigger the same Gatekeeper prompt.
 
 ---
 
