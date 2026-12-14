@@ -14,22 +14,25 @@
   // of a full-speed flock.
   const REDUCED_RATE = 0.3;
   // The drift is slow, so 30fps looks identical and costs half as much.
-  // Chats get a lower rate because the field is mostly covered by the scrim.
-  const HOME_FRAME_MS = 1000 / 30;
-  const CHAT_FRAME_MS = 1000 / 15;
+  // Home and chat share the target: the field is the same scene in both.
+  const FIELD_FRAME_MS = 1000 / 30;
+  const HOME_FRAME_MS = FIELD_FRAME_MS;
+  const CHAT_FRAME_MS = FIELD_FRAME_MS;
   // Render the backdrop at CSS resolution. The field is decorative; the app's
   // real text stays vector-sharp. This cuts canvas pixels to a quarter on
   // Retina screens, which is where most of the compositor cost was going.
   const DPR_CAP = 1;
   // A frame that costs more than this cannot hold 30fps once compositing is
-  // added, so the grid coarsens a step. Below the fast mark for a while, it
+  // added, and an interval this long means a deadline was genuinely missed.
+  // Either way the grid coarsens a step. Below the fast mark for a while, it
   // walks back toward the tuned density. Hysteresis keeps it from oscillating.
-  const SLOW_FRAME_MS = 22;
+  const SLOW_FRAME_MS = 24;
   const FAST_FRAME_MS = 10;
+  const SLOW_INTERVAL_MS = FIELD_FRAME_MS * 1.5;
   const COARSEN_AFTER_MS = 900;
   const REFINE_AFTER_MS = 6000;
   const QUALITY_COOLDOWN_MS = 2000;
-  const MAX_CELL_BUMP = 6;
+  const MAX_CELL_BUMP = 8;
 
   const state = {
     started: false,
@@ -62,7 +65,8 @@
     groupAim: 0,
     raf: 0,
     lastFrameAt: 0,
-    lastRenderAt: 0,
+    lastIntervalMs: 0,
+    pacer: C.createPacer(FIELD_FRAME_MS, 4),
     accumulator: 0,
     visible: true,
     reduced: false,
@@ -1633,7 +1637,7 @@
     }
   }
 
-  function drawFrame(budget) {
+  function drawFrame(live = false) {
     const ctx = state.ctx;
     const started = performance.now();
     state.drawnCells = 0;
@@ -1645,9 +1649,8 @@
     ctx.textBaseline = 'middle';
     state.currentFillStyle = '';
     const afterBg = performance.now();
-    // `budget` is passed only by the live home loop. Direct draws (startup,
-    // settings previews, tests) must not feed the density controller.
-    const homeBudget = budget === HOME_FRAME_MS;
+    // Only frames the loop actually paced feed the density controller.
+    // Direct draws (startup, settings previews, tests) leave it alone.
     drawTrails();
     drawSnow();
     const afterTrails = performance.now();
@@ -1664,16 +1667,18 @@
     state.frameMsEma = state.frameMsEma * 0.9 + elapsed * 0.1;
     state.lastDrawMs = elapsed;
     state.frames++;
-    if (homeBudget) adaptDensity(performance.now(), elapsed);
+    if (live) adaptDensity(performance.now(), elapsed, state.lastIntervalMs);
   }
 
   // Cheap machines pay per glyph, so the honest knob is how many cells the
-  // animal covers. Measure the draw, coarsen when it cannot make 30fps, and
-  // creep back to the tuned density once there is comfortable headroom.
-  function adaptDensity(now, elapsed) {
+  // animal covers. Coarsen when the draw is slow or the loop keeps missing
+  // 30fps deadlines, and creep back once there is comfortable headroom.
+  function adaptDensity(now, elapsed, intervalMs) {
     if (!state.adaptEnabled || now < state.qualityAt) return;
-    if (elapsed > SLOW_FRAME_MS) {
-      state.slowDrawMs += elapsed;
+    const missed = intervalMs > SLOW_INTERVAL_MS;
+    if (elapsed > SLOW_FRAME_MS || missed) {
+      state.slowDrawMs += elapsed +
+        (missed ? Math.min(intervalMs, 200) - FIELD_FRAME_MS : 0);
       state.fastDrawMs = 0;
     } else if (elapsed < FAST_FRAME_MS) {
       state.fastDrawMs += elapsed;
@@ -1697,19 +1702,26 @@
 
   /* ---------- loop, reduced motion, frame budget ---------- */
 
+  function resetAdaptation() {
+    state.cellBump = 0;
+    state.slowDrawMs = 0;
+    state.fastDrawMs = 0;
+    state.qualityAt = 0;
+    state.lastIntervalMs = 0;
+  }
+
   function frameBudget() {
     // Settings covers the field; drawing behind it is pure waste.
     if (document.body.classList.contains('settings-open')) return 0;
-    return document.body.classList.contains('state-welcome')
-      ? HOME_FRAME_MS
-      : CHAT_FRAME_MS;
+    return FIELD_FRAME_MS;
   }
 
   function wake() {
     if (!state.started || state.raf) return;
     if (!state.visible || document.hidden || !frameBudget()) return;
     state.lastFrameAt = performance.now();
-    state.lastRenderAt = state.lastFrameAt;
+    state.lastIntervalMs = 0;
+    state.pacer.reset(state.lastFrameAt);
     state.raf = requestAnimationFrame(tick);
   }
 
@@ -1724,10 +1736,10 @@
       return;
     }
     state.raf = requestAnimationFrame(tick);
-    if (now - state.lastRenderAt < budget - 1) return;
+    if (!state.pacer.due(now)) return;
     const delta = Math.min(0.1, (now - state.lastFrameAt) / 1000 || 0);
+    state.lastIntervalMs = delta * 1000;
     state.lastFrameAt = now;
-    state.lastRenderAt = now;
     state.accumulator += delta * (state.reduced ? REDUCED_RATE : 1);
     let steps = 0;
     while (state.accumulator >= STEP && steps < MAX_STEPS_PER_FRAME) {
@@ -1736,7 +1748,7 @@
       steps++;
     }
     if (state.accumulator > STEP * MAX_STEPS_PER_FRAME) state.accumulator = 0;
-    drawFrame(budget);
+    drawFrame(true);
   }
 
   /* ---------- tweaks panel (brief §9) ---------- */
@@ -1997,7 +2009,7 @@
     if (state.tuning.detail !== state.lastDetail) {
       state.lastDetail = state.tuning.detail;
       // An explicit density choice starts from the tuned look again.
-      state.cellBump = 0;
+      resetAdaptation();
       resize();
       adjustPopulation();
     }
@@ -2063,6 +2075,8 @@
     state.lastSize = state.tuning.size;
     state.lastFarthest = state.tuning.farthest;
     state.lastFarBias = state.tuning.farBias;
+    // A species change starts the density controller from the tuned look.
+    resetAdaptation();
     state.time = 0;
     if (state.ctx) {
       resize();
@@ -2154,10 +2168,11 @@
     }
 
     state.lastFrameAt = performance.now();
-    state.lastRenderAt = state.lastFrameAt;
-    if (state.visible && !document.hidden && frameBudget()) {
-      state.raf = requestAnimationFrame(tick);
-    }
+    state.lastIntervalMs = 0;
+    state.pacer.reset(state.lastFrameAt);
+    // An observer may have already started the loop while fonts loaded.
+    // wake() joins it rather than scheduling a second rAF loop.
+    wake();
   }
 
   function onVisibilityChange() {
@@ -2207,12 +2222,15 @@
       },
       setAdaptForTesting: (on) => {
         state.adaptEnabled = on;
-        state.cellBump = 0;
-        state.slowDrawMs = 0;
-        state.fastDrawMs = 0;
-        state.qualityAt = 0;
+        resetAdaptation();
         resize();
       },
+      pacing: () => Object.assign(state.pacer.stats(performance.now()), {
+        cellBump: state.cellBump,
+        lastDrawMs: Math.round(state.lastDrawMs * 10) / 10
+      }),
+      resetPacing: () => state.pacer.reset(performance.now()),
+      targetFps: () => Math.round(1000 / FIELD_FRAME_MS),
       timings: () => state.timings || null,
       drawOnce: () => drawFrame(),
       frames: () => state.frames,
