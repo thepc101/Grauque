@@ -23,7 +23,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 ## Why Grauque
 
 - **Local first.** Your key, chats, projects, memories, and skills live on your Mac.
-- **Your files stay yours.** Grauque can read a folder you choose, but it writes only after you approve the diff. No shell, no terminals, no surprise edits.
+- **Your files stay yours.** Grauque can read a folder you choose, but it writes only after you approve the diff. A small built-in terminal is confined to that folder, runs an allowlisted set of commands without a shell, and asks before any git change.
 - **Search without another key.** Web search runs from your Mac — no Brave, Google, or Bing API subscription.
 - **A real study partner.** Quizzes, flashcards, study guides, tutoring, and narrated audio overviews, all in the same window as your chat.
 - **Native where it counts.** Typing, scrolling, and buttons stay at display refresh rate; the living backdrop is paced separately at a steady 30 fps.
@@ -39,6 +39,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Agent workspace** | Pick a folder, or a **Project** with **branches**, from the message bar. Grauque reads the files, answers with them in context, and proposes changes as a diff. Nothing is written until you approve it. Permission requests dock above the composer, not buried in the transcript. |
 | **Projects & branches** | The sidebar's Projects tab gives coding work a home: each project is a folder with its own chats. Branches are folders inside the project — switch from the message bar, create one in a click. |
 | **Code, at home** | Ask for a function, a fix, or a whole file. Grauque can write code into the workspace, open the result in a side canvas, and keep the conversation beside it. |
+| **Terminal & git** | A small terminal lives inside the workspace: `pwd`, `ls`, `cat`, and `cd`, plus `git status`, `diff`, `log`, `branch`, `show`, and `remote`. When you ask it to `git add`, `commit`, or `push`, the command waits for your approval first. There is no shell, piping, or arbitrary program execution. |
 | **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
 
 ### Read
@@ -121,7 +122,7 @@ The living ASCII field is paced by a deadline scheduler at **30 fps**, in both H
 
 - **Your API key stays on this Mac.** It is stored in Grauque's local settings file and sent only to Groq when you make a request.
 - **No telemetry, no analytics, no accounts.** Grauque does not phone home.
-- **Files are read-only until you approve a write.** The agent can list and read inside the workspace you choose; writes go through a reviewable diff first.
+- **Files are read-only until you approve a write.** The agent can list and read inside the workspace you choose; writes go through a reviewable diff first. Its terminal cannot leave that folder, cannot run a shell, and stages `git add`, `commit`, and `push` for approval.
 - **Searches leave from your Mac.** Web queries go to the search provider directly, and the pages Grauque reads are the ones cited in the answer.
 - **Everything else is local.** Chats, projects, memories, and skills live under `~/Library/Application Support/Grauque/`; exports are written to your Downloads folder.
 

@@ -8,6 +8,7 @@
   const MAX_PAGE_CHARS = 5000;
   const MAX_LIST_CHARS = 3000;
   const MAX_FILE_CHARS = 10000;
+  const MAX_TERMINAL_CHARS = 12000;
 
   function truncate(text, limit) {
     const value = String(text || '');
@@ -119,6 +120,14 @@
             summary: { type: 'string', description: 'One short sentence describing the change.' }
           },
           ['path', 'old_text', 'new_text']
+        ),
+        functionTool(
+          'terminal',
+          'Run one limited terminal command inside the workspace. Allowed: pwd, ls [-a], cat <file>, cd [folder], and git status, diff, log, branch, show, remote. git add, commit, and push are allowed but need user approval. No shell syntax, pipes, redirection, or arbitrary programs. Paths are relative to the terminal cwd returned by the previous call.',
+          {
+            command: { type: 'string', description: 'One command, for example: git status --short or cd src.' }
+          },
+          ['command']
         )
       );
     }
@@ -128,6 +137,13 @@
   function createToolExecutor({ api, requestApproval, onActivity } = {}) {
     const notify = typeof onActivity === 'function' ? onActivity : () => {};
     const approve = typeof requestApproval === 'function' ? requestApproval : async () => false;
+
+    function formatTerminal(result, command) {
+      const cwd = result?.cwd || '/';
+      const body = String(result?.output || '').trim();
+      const exit = Number.isFinite(result?.exitCode) ? result.exitCode : 0;
+      return truncate(`$ ${command}\n${cwd}\n${body || '(no output)'}\nexit ${exit}`, MAX_TERMINAL_CHARS);
+    }
 
     async function stageWrite(planPromise) {
       const plan = unwrap(await planPromise);
@@ -285,6 +301,39 @@
             newText: input.new_text == null ? '' : String(input.new_text),
             summary: String(input.summary || '')
           }));
+        }
+
+        case 'terminal': {
+          const command = String(input.command || '').trim();
+          if (!command) throw new Error('terminal needs a command.');
+          const result = unwrap(await api.agentTerminal({ command }));
+
+          if (result && result.kind === 'plan') {
+            const plan = result.plan;
+            const approved = await approve(plan);
+            if (!approved) {
+              try {
+                unwrap(await api.agentTerminalDiscard({ id: plan.id }));
+              } catch {
+                // The plan may already be gone; the decline still stands.
+              }
+              return `The user declined to run: ${command}`;
+            }
+            const applied = unwrap(await api.agentTerminalApply({ id: plan.id }));
+            notify({
+              kind: 'terminal',
+              label: `Ran ${command}`,
+              detail: `in ${applied.cwd || '/'}`
+            });
+            return formatTerminal(applied, command);
+          }
+
+          notify({
+            kind: 'terminal',
+            label: `Ran ${command}`,
+            detail: `in ${result.cwd || '/'}`
+          });
+          return formatTerminal(result, command);
         }
 
         default:

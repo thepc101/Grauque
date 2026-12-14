@@ -6,8 +6,8 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
 (async () => {
   const names = (options) => toolSpecs(options).map((tool) => tool.function.name);
   assert.deepStrictEqual(names({ webEnabled: true, hasWorkspace: false }), ['web_search', 'read_url', 'open_url']);
-  assert.deepStrictEqual(names({ webEnabled: false, hasWorkspace: true }), ['list_files', 'read_file', 'open_file', 'write_file', 'edit_file']);
-  assert.strictEqual(names({ webEnabled: true, hasWorkspace: true }).length, 8);
+  assert.deepStrictEqual(names({ webEnabled: false, hasWorkspace: true }), ['list_files', 'read_file', 'open_file', 'write_file', 'edit_file', 'terminal']);
+  assert.strictEqual(names({ webEnabled: true, hasWorkspace: true }).length, 9);
 
   const calls = [];
   const activity = [];
@@ -18,7 +18,15 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
     agentReadUrl: async (url) => ({ ok: true, value: { title: 'Page', url, content: 'text', truncated: false } }),
     agentPlanWrite: async (payload) => ({ ok: true, value: { id: 'plan_1', path: payload.path, summary: payload.summary, diff: { text: '+new' }, additions: 1, deletions: 0, isNew: true } }),
     agentApplyPlan: async ({ id }) => ({ ok: true, value: { path: 'index.html', bytes: 12, additions: 1, deletions: 0 } }),
-    agentDiscardPlan: async ({ id }) => { calls.push(`discard:${id}`); return { ok: true }; }
+    agentDiscardPlan: async ({ id }) => { calls.push(`discard:${id}`); return { ok: true }; },
+    agentTerminal: async ({ command }) => {
+      if (command.startsWith('git add')) {
+        return { ok: true, value: { kind: 'plan', plan: { id: 'term_1', kind: 'terminal', command, path: command, summary: 'Stage changes', preview: `$ ${command}` } } };
+      }
+      return { ok: true, value: { kind: 'output', command, cwd: '/', output: 'clean', exitCode: 0 } };
+    },
+    agentTerminalApply: async ({ id }) => ({ ok: true, value: { command: 'git add .', cwd: '/', output: 'staged', exitCode: 0 } }),
+    agentTerminalDiscard: async ({ id }) => { calls.push(`terminal-discard:${id}`); return { ok: true, value: true }; }
   };
   const executor = createToolExecutor({ api, requestApproval: async () => false, onActivity: (entry) => activity.push(entry) });
 
@@ -30,6 +38,17 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
   assert(declined.includes('declined'));
   assert(calls.includes('discard:plan_1'), 'declined plan is discarded');
   assert(!activity.some((entry) => entry.kind === 'write'), 'no write activity on decline');
+
+  const readOnly = await executor('terminal', { command: 'git status --short' });
+  assert(readOnly.includes('clean') && readOnly.includes('exit 0'));
+  const declinedTerminal = await executor('terminal', { command: 'git add .' });
+  assert(declinedTerminal.includes('declined'));
+  assert(calls.includes('terminal-discard:term_1'), 'declined terminal plan is discarded');
+
+  const allowedExecutor = createToolExecutor({ api, requestApproval: async () => true, onActivity: (entry) => activity.push(entry) });
+  const allowedTerminal = await allowedExecutor('terminal', { command: 'git add .' });
+  assert(allowedTerminal.includes('staged') && allowedTerminal.includes('git add .'));
+  assert(activity.some((entry) => entry.kind === 'terminal' && entry.detail.includes('/')), 'terminal activity is recorded');
 
   const gate = createApprovalGate();
   let shown = 0;

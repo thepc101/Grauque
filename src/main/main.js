@@ -9,6 +9,7 @@ const pdfParser = require('./pdf-parser');
 const skillsManager = require('./skills-manager');
 const { searchWeb } = require('./web-search');
 const agentTools = require('./agent-tools');
+const workspaceTerminal = require('./workspace-terminal');
 const { readUrl } = require('./agent-web');
 const {
   startDoubleOptionListener,
@@ -489,6 +490,24 @@ ipcMain.handle('agent:discard-plan', (_event, payload = {}) => {
 
 ipcMain.handle('agent:mkdir', (_event, payload = {}) => {
   return agentResult(() => agentTools.mkdir(getAgentWorkspace(), typeof payload === 'string' ? payload : payload.path));
+});
+
+ipcMain.handle('agent:terminal', (_event, payload = {}) => {
+  return agentResultAsync(() => workspaceTerminal.runCommand(
+    getAgentWorkspace(),
+    typeof payload === 'string' ? payload : payload.command
+  ));
+});
+
+ipcMain.handle('agent:terminal-apply', (_event, payload = {}) => {
+  return agentResultAsync(() => workspaceTerminal.applyPlan(
+    typeof payload === 'string' ? payload : payload.id,
+    getAgentWorkspace()
+  ));
+});
+
+ipcMain.handle('agent:terminal-discard', (_event, payload = {}) => {
+  return agentResult(() => workspaceTerminal.discardPlan(typeof payload === 'string' ? payload : payload.id));
 });
 
 ipcMain.handle('agent:open-file', (_event, payload = {}) => {

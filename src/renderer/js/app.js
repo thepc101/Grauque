@@ -198,7 +198,7 @@ class GrauqueApp {
       this.approvalGate = window.AgentRuntime.createApprovalGate();
       this.agentExecutor = window.AgentRuntime.createToolExecutor({
         api: window.grauqueApi,
-        requestApproval: (plan) => this.requestWriteApproval(plan),
+        requestApproval: (plan) => this.requestApproval(plan),
         onActivity: (entry) => this.recordAgentActivity(entry)
       });
     }
@@ -3326,7 +3326,7 @@ class GrauqueApp {
 
   // --- Agent run: approvals, activity, created files ------------------------
 
-  requestWriteApproval(plan) {
+  requestApproval(plan) {
     if (!this.activeRun || !this.approvalGate) return Promise.resolve(false);
     const msg = this.activeRun.assistantMsg;
     return this.approvalGate.request(plan, (pending, finish) => {
@@ -3349,12 +3349,16 @@ class GrauqueApp {
       dock.replaceChildren(card);
     }
 
-    const title = plan.isNew ? 'Write' : 'Update';
-    const diffLines = String(plan.diff?.text || '')
-      .split('\n')
-      .slice(2) // drop the unified-diff file headers
-      .filter((line) => line.startsWith('+') || line.startsWith('-') || line.startsWith('@@') || line.trim() === '')
-      .slice(0, 400);
+    const isTerminal = plan.kind === 'terminal';
+    const title = isTerminal ? 'Run' : plan.isNew ? 'Write' : 'Update';
+    const target = isTerminal ? plan.command : plan.path;
+    const diffLines = isTerminal
+      ? String(plan.preview || plan.command || '').split('\n')
+      : String(plan.diff?.text || '')
+        .split('\n')
+        .slice(2) // drop the unified-diff file headers
+        .filter((line) => line.startsWith('+') || line.startsWith('-') || line.startsWith('@@') || line.trim() === '')
+        .slice(0, 400);
     const diffHtml = diffLines.map((line) => {
       const escaped = this.escapeHtml(line) || '&nbsp;';
       if (line.startsWith('+')) return `<div class="diff-line add">${escaped}</div>`;
@@ -3365,12 +3369,12 @@ class GrauqueApp {
 
     card.innerHTML = `
       <div class="approval-head">
-        <span class="approval-title">${this.escapeHtml(title)} ${this.escapeHtml(plan.path)}</span>
-        <span class="approval-count">+${plan.additions ?? 0} −${plan.deletions ?? 0}</span>
+        <span class="approval-title">${this.escapeHtml(title)} ${this.escapeHtml(target)}</span>
+        ${isTerminal ? '' : `<span class="approval-count">+${plan.additions ?? 0} −${plan.deletions ?? 0}</span>`}
       </div>
       ${plan.summary ? `<div class="approval-summary">${this.escapeHtml(plan.summary)}</div>` : ''}
       <details class="approval-diff-details">
-        <summary>View changes</summary>
+        <summary>${isTerminal ? 'View command' : 'View changes'}</summary>
         <div class="approval-diff">${diffHtml || '<div class="diff-line">No changes to show.</div>'}</div>
       </details>
       <div class="approval-actions">
