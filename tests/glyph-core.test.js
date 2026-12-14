@@ -139,4 +139,80 @@ const pstats = pacer.stats(200);
 assert(pstats.targetFps === 30, 'pacer reports 30 fps target');
 assert(pstats.dropped >= 1, 'pacer counts dropped deadlines');
 
+// A late frame must not schedule a half-frame catch-up pair.
+const cadence = G.createPacer(10, 0);
+cadence.reset(0);
+assert(cadence.due(0));
+assert(cadence.due(15), 'a late frame still renders');
+assert(!cadence.due(20), 'the next half-frame is not immediately due');
+assert(cadence.due(25), 'the next real deadline renders');
+
+// A frame exactly one target late is a dropped deadline.
+const exact = G.createPacer(10, 0);
+exact.reset(0);
+exact.due(0);
+exact.due(20);
+assert.strictEqual(exact.stats(20).dropped, 1, 'exact deadline boundary counts as dropped');
+
+// FPS is a rolling render rate; idle time after the last frame does not dilute it.
+const rolling = G.createPacer(1000 / 30, 4);
+rolling.reset(0);
+assert(rolling.due(0));
+let frameAt = 0;
+for (let i = 0; i < 60; i += 1) {
+  frameAt += 1000 / 30;
+  rolling.due(frameAt);
+}
+const live = rolling.stats(frameAt);
+const idle = rolling.stats(frameAt + 5000);
+assert(Math.abs(live.fps - 30) < 0.5, 'rolling fps is near target');
+assert(Math.abs(idle.fps - 30) < 0.5, 'rolling fps ignores idle time after the last frame');
+assert(Math.abs(idle.fpsSinceReset - 30) < 1, 'cumulative fps is still exposed');
+
+// Quality recovery: slow frames coarsen once, stable fast frames refine back.
+const q = G.createQualityController({
+  warmupMs: 1000,
+  coarsenAfterMs: 300,
+  refineAfterMs: 600,
+  cooldownMs: 200,
+  slowFps: 27,
+  refineFps: 29,
+  slowDrawMs: 32,
+  refineDrawMs: 22
+});
+q.reset(0);
+assert.strictEqual(q.sample(500, 40, 20), null, 'warm-up ignores slow startup frames');
+let action = null;
+for (let at = 1100; at <= 1500; at += 100) {
+  action = q.sample(at, 10, 25) || action;
+}
+assert.strictEqual(action, 'coarsen', 'sustained low fps coarsens');
+assert.strictEqual(q.cellBump(), 1);
+action = null;
+for (let at = 1800; at <= 2500; at += 100) {
+  action = q.sample(at, 15, 30) || action;
+}
+assert.strictEqual(action, 'refine', 'stable headroom refines the field back');
+assert.strictEqual(q.cellBump(), 0);
+
+// A tuned-looking draw that still holds 30fps should not coarsen.
+const steady = G.createQualityController({ warmupMs: 0, coarsenAfterMs: 300 });
+steady.reset(0);
+for (let at = 100; at <= 1200; at += 100) {
+  assert.strictEqual(steady.sample(at, 23, 30), null);
+}
+assert.strictEqual(steady.cellBump(), 0, '23ms draws at 30fps keep the tuned cell');
+
+// 25fps and exact 50ms cadences both count as genuinely slow.
+for (const fps of [25, 20]) {
+  const slow = G.createQualityController({ warmupMs: 0, coarsenAfterMs: 300 });
+  slow.reset(0);
+  let bumped = null;
+  for (let at = 100; at <= 500; at += 100) {
+    bumped = slow.sample(at, 10, fps) || bumped;
+  }
+  assert.strictEqual(bumped, 'coarsen', `${fps}fps should coarsen`);
+  assert.strictEqual(slow.cellBump(), 1);
+}
+
 console.log('glyph-core: ok');

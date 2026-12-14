@@ -332,6 +332,7 @@
     let rendered = 0;
     let dropped = 0;
     let intervals = [];
+    let intervalSum = 0;
     return {
       reset(now = 0) {
         nextAt = 0;
@@ -340,6 +341,7 @@
         rendered = 0;
         dropped = 0;
         intervals = [];
+        intervalSum = 0;
       },
       due(now) {
         if (!nextAt) {
@@ -347,8 +349,12 @@
         } else {
           if (now + tolerance < nextAt) return false;
           const late = now - nextAt;
-          if (late > target) {
+          if (late >= target) {
             dropped += Math.max(1, Math.round(late / target));
+            nextAt = now + target;
+          } else if (late > tolerance) {
+            // A late frame starts a fresh deadline instead of leaving a
+            // half-frame due immediately after it.
             nextAt = now + target;
           } else {
             nextAt += target;
@@ -357,26 +363,124 @@
         if (!rendered) {
           windowStart = now;
         } else {
-          intervals.push(now - lastAt);
-          if (intervals.length > 120) intervals.shift();
+          const interval = now - lastAt;
+          intervals.push(interval);
+          intervalSum += interval;
+          if (intervals.length > 120) intervalSum -= intervals.shift();
         }
         lastAt = now;
         rendered += 1;
         return true;
       },
+      recentFps() {
+        if (intervals.length < 10) return 0;
+        const average = intervalSum / intervals.length;
+        return average > 0 ? Math.round((1000 / average) * 10) / 10 : 0;
+      },
       stats(now = lastAt) {
         const sorted = intervals.slice().sort((a, b) => a - b);
         const pct = (q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] || 0;
-        const elapsed = now - windowStart;
+        const elapsed = lastAt - windowStart;
+        const cumulative = elapsed > 0 ? Math.round((rendered / (elapsed / 1000)) * 10) / 10 : 0;
+        const rolling = intervals.length >= 10
+          ? Math.round((1000 / (intervalSum / intervals.length)) * 10) / 10
+          : cumulative;
         return {
           targetFps: Math.round(1000 / target),
-          fps: elapsed > 0 ? Math.round((rendered / (elapsed / 1000)) * 10) / 10 : 0,
+          fps: rolling,
+          fpsSinceReset: cumulative,
           rendered,
           dropped,
           intervalP50: Math.round(pct(0.5) * 10) / 10,
           intervalP95: Math.round(pct(0.95) * 10) / 10
         };
       }
+    };
+  }
+
+  // Adaptive quality with hysteresis. It watches the real render rate, not a
+  // single jittery interval, so a 30fps field with occasional 50ms gaps keeps
+  // its tuned cell. Refinement is wall-clock time with headroom, so a bumped
+  // field can actually recover.
+  function createQualityController(options = {}) {
+    const config = Object.assign({
+      warmupMs: 2000,
+      cooldownMs: 2000,
+      coarsenAfterMs: 900,
+      refineAfterMs: 6000,
+      slowDrawMs: 32,
+      refineDrawMs: 22,
+      slowFps: 27,
+      refineFps: 29,
+      maxBump: 8
+    }, options);
+    let bump = 0;
+    let slowMs = 0;
+    let fastMs = 0;
+    let lastAt = 0;
+    let activeAt = 0;
+    let cooldownUntil = 0;
+
+    return {
+      reset(now = 0, { warmupMs = config.warmupMs } = {}) {
+        bump = 0;
+        slowMs = 0;
+        fastMs = 0;
+        lastAt = now;
+        activeAt = now + Math.max(0, warmupMs);
+        cooldownUntil = 0;
+      },
+      arm(now = 0) {
+        lastAt = now;
+        activeAt = now + config.warmupMs;
+      },
+      resume(now = 0) {
+        lastAt = now;
+      },
+      sample(now = 0, drawMs = 0, fps = 0) {
+        const dt = lastAt ? Math.min(100, Math.max(0, now - lastAt)) : 0;
+        lastAt = now;
+        if (now < activeAt || now < cooldownUntil || dt <= 0) return null;
+
+        const draw = Number(drawMs) || 0;
+        const rate = Number(fps) || 0;
+        const slow = (rate > 0 && rate < config.slowFps) || draw > config.slowDrawMs;
+        const fast = !slow && draw < config.refineDrawMs && (rate === 0 || rate >= config.refineFps);
+        if (slow) {
+          slowMs += dt;
+          fastMs = 0;
+        } else if (fast) {
+          fastMs += dt;
+          slowMs = Math.max(0, slowMs - dt * 2);
+        } else {
+          slowMs = Math.max(0, slowMs - dt);
+          fastMs = 0;
+        }
+
+        if (slowMs >= config.coarsenAfterMs && bump < config.maxBump) {
+          bump += 1;
+          slowMs = 0;
+          fastMs = 0;
+          cooldownUntil = now + config.cooldownMs;
+          return 'coarsen';
+        }
+        if (fastMs >= config.refineAfterMs && bump > 0) {
+          bump -= 1;
+          fastMs = 0;
+          slowMs = 0;
+          cooldownUntil = now + config.cooldownMs;
+          return 'refine';
+        }
+        return null;
+      },
+      cellBump: () => bump,
+      debug: () => ({
+        cellBump: bump,
+        slowMs: Math.round(slowMs),
+        fastMs: Math.round(fastMs),
+        activeAt: Math.round(activeAt),
+        cooldownUntil: Math.round(cooldownUntil)
+      })
     };
   }
 
@@ -404,7 +508,8 @@
     storageSet,
     storageRemove,
     pickSpecies,
-    createPacer
+    createPacer,
+    createQualityController
   };
 
   if (typeof window !== 'undefined') {

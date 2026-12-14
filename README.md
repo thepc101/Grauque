@@ -73,7 +73,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | | |
 |---|---|
 | **Smart memory** | Grauque learns durable facts from normal conversation, the way ChatGPT does. Say *"remember…"* or *"forget…"* to steer it. |
-| **Memory controls** | Review, edit, export, or clear what Grauque remembers in Settings → Data. |
+| **Memory controls** | Review and forget what Grauque remembers in the sidebar Memory panel; export it from Settings → Data. |
 | **Per-project context** | Projects keep their own chats, so work stays with the folder it belongs to. |
 
 ### Anywhere
@@ -224,8 +224,8 @@ Grant **Accessibility** when prompted: **System Settings → Privacy & Security 
 | **⌥⌥ does nothing** | Grant Accessibility in System Settings, or use `⌥ Space`. Some apps capture Option taps first. |
 | **A PDF answers poorly** | Ask about a named page or section. Very large documents are sampled; narrower questions get better grounding. |
 | **Scanned PDF has no text** | Grauque uses macOS PDFKit and Vision for scans. If extraction fails, ask about specific pages so the page image can be read. |
-| **Field feels heavy / battery** | Turn off **Settings → Home → Living background**, or enable Reduce Motion. The UI remains fully responsive either way. |
-| **Update doesn't appear** | Use **Check for updates** in the app, or download the latest DMG from releases. |
+| **Field feels heavy / battery** | Turn off **Settings → Home → Living background**. Reduce Motion is a comfort setting; it slows the drift but still paints the field. |
+| **Update doesn't appear** | Grauque checks automatically and shows an update pill when a build is ready. You can also download the latest DMG from releases. |
 
 ---
 

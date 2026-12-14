@@ -333,21 +333,22 @@ assert(glyphAnimals.includes('REDUCED_RATE'), 'reduced motion drifts gently inst
 
 // v3.2: performance budget and cheaper glass.
 assert(glyphAnimals.includes('const DPR_CAP = 1;'), 'field renders at CSS resolution');
-assert(glyphAnimals.includes('HOME_FRAME_MS') && glyphAnimals.includes('CHAT_FRAME_MS'), 'home and chat have capped frame rates');
+assert(!glyphAnimals.includes('HOME_FRAME_MS') && !glyphAnimals.includes('CHAT_FRAME_MS'), 'one shared field rate');
 assert(/const FIELD_FRAME_MS = 1000 \/ 30/.test(glyphAnimals), 'field targets 30fps');
-assert(/CHAT_FRAME_MS = FIELD_FRAME_MS/.test(glyphAnimals), 'chat also targets 30fps');
+assert(glyphAnimals.includes('state.pacer.recentFps()'), 'adaptation uses the rolling render rate');
 assert(glyphAnimals.includes('pacer.due(now)'), 'render loop uses the pacer');
 assert(!glyphAnimals.includes('lastRenderAt < budget'), 'old elapsed-time gate is gone');
 assert(glyphCore.includes('function createPacer'), 'pacer is pure and testable');
+assert(glyphCore.includes('function createQualityController'), 'quality adaptation is pure and testable');
 assert(glyphAnimals.includes('pacing: () =>'), 'pacing telemetry exists');
 assert(glyphAnimals.includes('drawFrame(true)'), 'live frames drive adaptation');
 assert(!glyphAnimals.includes('homeBudget'), 'adaptation is not Home-only');
 const startBody = glyphAnimals.slice(glyphAnimals.indexOf('async function start()'), glyphAnimals.indexOf('function onVisibilityChange'));
 assert(!startBody.includes('state.raf = requestAnimationFrame'), 'start never races an existing loop');
 assert(startBody.includes('wake();'), 'start joins the existing loop instead of scheduling a duplicate');
-assert(/ADAPT_WARMUP_MS/.test(glyphAnimals) && /qualityAt = performance\.now\(\) \+ ADAPT_WARMUP_MS/.test(glyphAnimals), 'adaptation ignores startup transients');
+assert(/state\.quality\.arm\(state\.lastFrameAt\)/.test(glyphAnimals) && /state\.quality\.reset\(performance\.now\(\)\)/.test(glyphAnimals), 'warm-up starts with the loop and resets on changes');
 assert(glyphAnimals.includes("alpha: false"), 'field canvas is opaque');
-assert(glyphAnimals.includes('adaptDensity') && glyphAnimals.includes('MAX_CELL_BUMP'), 'the field coarsens itself when frames run long');
+assert(glyphAnimals.includes('state.quality.sample') && glyphCore.includes('createQualityController'), 'the field adapts through the quality controller');
 assert(app.includes("classList.add('settings-open')") && glyphAnimals.includes("contains('settings-open')"), 'the field pauses behind Settings');
 assert(css.includes('body.glyph-live .sidebar'), 'sidebar drops its backdrop filter while the field is live');
 assert(!/html\.liquid\s+\.input-box-card\.composer/.test(css), 'composer skips the expensive displacement filter');

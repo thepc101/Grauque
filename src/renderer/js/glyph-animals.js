@@ -16,26 +16,13 @@
   // The drift is slow, so 30fps looks identical and costs half as much.
   // Home and chat share the target: the field is the same scene in both.
   const FIELD_FRAME_MS = 1000 / 30;
-  const HOME_FRAME_MS = FIELD_FRAME_MS;
-  const CHAT_FRAME_MS = FIELD_FRAME_MS;
   // Render the backdrop at CSS resolution. The field is decorative; the app's
   // real text stays vector-sharp. This cuts canvas pixels to a quarter on
   // Retina screens, which is where most of the compositor cost was going.
   const DPR_CAP = 1;
-  // A frame that costs more than this cannot hold 30fps once compositing is
-  // added, and an interval this long means a deadline was genuinely missed.
-  // Either way the grid coarsens a step. Below the fast mark for a while, it
-  // walks back toward the tuned density. Hysteresis keeps it from oscillating.
-  const SLOW_FRAME_MS = 24;
-  const FAST_FRAME_MS = 10;
-  const SLOW_INTERVAL_MS = FIELD_FRAME_MS * 1.5;
-  const COARSEN_AFTER_MS = 900;
-  const REFINE_AFTER_MS = 6000;
-  const QUALITY_COOLDOWN_MS = 2000;
   // Launch, font loading, and the first paints are transiently slow; they
   // say nothing about steady-state headroom, so never coarsen for them.
   const ADAPT_WARMUP_MS = 2000;
-  const MAX_CELL_BUMP = 8;
 
   const state = {
     started: false,
@@ -80,9 +67,7 @@
     dprCap: DPR_CAP,
     adaptEnabled: true,
     cellBump: 0,
-    slowDrawMs: 0,
-    fastDrawMs: 0,
-    qualityAt: 0,
+    quality: C.createQualityController({ warmupMs: ADAPT_WARMUP_MS }),
     popTimer: 0,
     tweaksBuilt: false,
     tweaksRefs: {},
@@ -1670,46 +1655,25 @@
     state.frameMsEma = state.frameMsEma * 0.9 + elapsed * 0.1;
     state.lastDrawMs = elapsed;
     state.frames++;
-    if (live) adaptDensity(performance.now(), elapsed, state.lastIntervalMs);
+    if (live) adaptDensity(performance.now(), elapsed);
   }
 
   // Cheap machines pay per glyph, so the honest knob is how many cells the
-  // animal covers. Coarsen when the draw is slow or the loop keeps missing
-  // 30fps deadlines, and creep back once there is comfortable headroom.
-  function adaptDensity(now, elapsed, intervalMs) {
-    if (!state.adaptEnabled || now < state.qualityAt) return;
-    const missed = intervalMs > SLOW_INTERVAL_MS;
-    if (elapsed > SLOW_FRAME_MS || missed) {
-      state.slowDrawMs += elapsed +
-        (missed ? Math.min(intervalMs, 200) - FIELD_FRAME_MS : 0);
-      state.fastDrawMs = 0;
-    } else if (elapsed < FAST_FRAME_MS) {
-      state.fastDrawMs += elapsed;
-      state.slowDrawMs = Math.max(0, state.slowDrawMs - elapsed * 2);
-    } else {
-      state.slowDrawMs = Math.max(0, state.slowDrawMs - elapsed);
-      state.fastDrawMs = 0;
-    }
-    if (state.slowDrawMs > COARSEN_AFTER_MS && state.cellBump < MAX_CELL_BUMP) {
-      state.cellBump++;
-      state.slowDrawMs = 0;
-      state.qualityAt = now + QUALITY_COOLDOWN_MS;
-      resize();
-    } else if (state.fastDrawMs > REFINE_AFTER_MS && state.cellBump > 0) {
-      state.cellBump--;
-      state.fastDrawMs = 0;
-      state.qualityAt = now + QUALITY_COOLDOWN_MS;
-      resize();
-    }
+  // animal covers. The controller watches the rolling render rate, not one
+  // jittery interval, and refines by wall-clock time so a bump can recover.
+  function adaptDensity(now, elapsed) {
+    if (!state.adaptEnabled) return;
+    const action = state.quality.sample(now, elapsed, state.pacer.recentFps());
+    if (!action) return;
+    state.cellBump = state.quality.cellBump();
+    resize();
   }
 
   /* ---------- loop, reduced motion, frame budget ---------- */
 
   function resetAdaptation() {
+    state.quality.reset(performance.now());
     state.cellBump = 0;
-    state.slowDrawMs = 0;
-    state.fastDrawMs = 0;
-    state.qualityAt = performance.now() + ADAPT_WARMUP_MS;
     state.lastIntervalMs = 0;
   }
 
@@ -1725,6 +1689,7 @@
     state.lastFrameAt = performance.now();
     state.lastIntervalMs = 0;
     state.pacer.reset(state.lastFrameAt);
+    state.quality.resume(state.lastFrameAt);
     state.raf = requestAnimationFrame(tick);
   }
 
@@ -2173,6 +2138,8 @@
     state.lastFrameAt = performance.now();
     state.lastIntervalMs = 0;
     state.pacer.reset(state.lastFrameAt);
+    // Warm-up starts when the loop actually starts, not before font loading.
+    state.quality.arm(state.lastFrameAt);
     // An observer may have already started the loop while fonts loaded.
     // wake() joins it rather than scheduling a second rAF loop.
     wake();
@@ -2230,9 +2197,15 @@
       },
       pacing: () => Object.assign(state.pacer.stats(performance.now()), {
         cellBump: state.cellBump,
-        lastDrawMs: Math.round(state.lastDrawMs * 10) / 10
+        lastDrawMs: Math.round(state.lastDrawMs * 10) / 10,
+        quality: state.quality.debug()
       }),
-      resetPacing: () => state.pacer.reset(performance.now()),
+      resetPacing: () => {
+        const now = performance.now();
+        state.pacer.reset(now);
+        state.lastFrameAt = now;
+        state.lastIntervalMs = 0;
+      },
       targetFps: () => Math.round(1000 / FIELD_FRAME_MS),
       timings: () => state.timings || null,
       drawOnce: () => drawFrame(),
