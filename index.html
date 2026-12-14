@@ -4,86 +4,310 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download</title>
+<meta name="theme-color" content="#101010">
+<title>Grauque — Download</title>
 
 <style>
+:root {
+  --bg: #101010;
+  --surface: #161616;
+  --surface-hover: #1d1d1d;
+  --text: #ededed;
+  --muted: #858585;
+  --border: #292929;
+  --accent: #d4f478;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
-  margin: 8px;
-  font-family: "Times New Roman", serif;
-  font-size: 16px;
-  color: black;
-  background: white;
-}
-
-header {
-  text-align: center;
-  color: navy;
-  padding: 4px 0 16px;
-}
-
-header h1 {
-  font-size: 26px;
-  font-variant: small-caps;
   margin: 0;
-}
-
-header p {
-  font-weight: bold;
-  margin: 3px 0;
-  font-size: 14px;
-}
-
-hr {
-  border: none;
-  border-top: 1px solid #999;
-}
-
-main {
-  max-width: 1200px;
-  margin: auto;
-  padding: 10px 5%;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8%;
-}
-
-h2 {
-  color: navy;
-  font-size: 18px;
-}
-
-li {
-  margin-bottom: 22px;
-  padding-left: 2px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 a {
-  color: purple;
-  text-decoration: underline;
+  color: inherit;
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent);
+}
+
+code, .mono {
+  font-family: "SFMono-Regular", Consolas, monospace;
+}
+
+/* Navigation */
+
+nav {
+  height: 64px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 max(6%, calc((100% - 1100px) / 2));
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+
+.brand span {
+  color: var(--accent);
+}
+
+.nav-right {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Hero */
+
+.hero {
+  max-width: 1100px;
+  margin: auto;
+  padding: 115px 24px 85px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: monospace;
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.4px;
+  margin-bottom: 25px;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: var(--accent);
+}
+
+.hero h1 {
+  font-size: clamp(48px, 8vw, 82px);
+  letter-spacing: -5px;
+  line-height: 1;
+  font-weight: 550;
+  margin: 0;
+}
+
+.hero p {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.8;
+  max-width: 470px;
+  margin-top: 25px;
+}
+
+/* Download area */
+
+main {
+  max-width: 1100px;
+  margin: auto;
+  padding: 0 24px 110px;
+}
+
+.download-section {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.panel {
+  padding: 38px 35px 42px;
+}
+
+.panel:first-child {
+  border-right: 1px solid var(--border);
+}
+
+.panel-index {
+  font-family: monospace;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 27px;
+}
+
+.panel h2 {
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  font-weight: 550;
+  margin: 0 0 12px;
+}
+
+.description {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  max-width: 350px;
+}
+
+/* Selector */
+
+label {
+  display: block;
+  color: var(--muted);
+  font-family: monospace;
+  font-size: 11px;
+  margin: 35px 0 10px;
+  text-transform: uppercase;
 }
 
 select {
+  width: 100%;
+  max-width: 320px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 14px;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 13px;
+  outline: none;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+select:focus {
+  border-color: var(--accent);
+}
+
+/* Release */
+
+.release-version {
+  font-family: monospace;
+  font-size: 27px;
+  letter-spacing: -1px;
 }
 
 .small {
   display: block;
-  font-size: 12px;
-  margin-top: 3px;
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 9px;
 }
+
+.asset {
+  border-top: 1px solid var(--border);
+  margin-top: 28px;
+  padding-top: 23px;
+}
+
+.asset-name {
+  font-family: monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.download-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 35px;
+  background: var(--accent);
+  color: #101010;
+  padding: 14px 17px;
+  font-size: 13px;
+  font-weight: 650;
+  margin-top: 24px;
+  transition: background 0.15s;
+}
+
+.download-link:hover {
+  background: #e4ff9a;
+  color: #101010;
+  text-decoration: none;
+}
+
+.download-link span {
+  font-size: 17px;
+}
+
+.all-releases {
+  display: inline-block;
+  font-family: monospace;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 30px;
+}
+
+.all-releases:hover {
+  color: var(--accent);
+}
+
+#status {
+  line-height: 1.7;
+}
+
+/* Footer */
 
 footer {
-  text-align: center;
-  color: navy;
-  font-size: 12px;
-  padding: 16px;
+  max-width: 1100px;
+  margin: auto;
+  padding: 25px 24px 35px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-family: monospace;
+  font-size: 11px;
 }
 
+footer a:hover {
+  color: var(--accent);
+}
+
+/* Mobile */
+
 @media (max-width: 650px) {
-  main {
+  nav {
+    padding: 0 20px;
+  }
+
+  .nav-right {
+    gap: 15px;
+  }
+
+  .hero {
+    padding: 85px 22px 65px;
+  }
+
+  .hero h1 {
+    letter-spacing: -3px;
+  }
+
+  .download-section {
     grid-template-columns: 1fr;
-    gap: 0;
+  }
+
+  .panel {
+    padding: 32px 22px;
+  }
+
+  .panel:first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  footer {
+    gap: 15px;
+    flex-wrap: wrap;
   }
 }
 </style>
@@ -91,61 +315,92 @@ footer {
 
 <body>
 
-<header>
-  <h1>Grauque</h1>
-  <p>Download</p>
-</header>
+<nav>
+  <a href="#" class="brand">grauque<span>.</span></a>
 
-<hr>
+  <div class="nav-right">
+    <a href="https://github.com/thepc101/grauque">
+      GitHub ↗
+    </a>
+    <a href="https://github.com/thepc101/grauque/releases">
+      Releases
+    </a>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="eyebrow">GRAUQUE / MACOS</div>
+
+  <h1>Get Grauque.</h1>
+
+  <p>
+    A straightforward download. Choose your architecture,
+    grab the latest build, and get started.
+  </p>
+</section>
 
 <main>
+  <section class="download-section">
 
-<section>
-  <h2>Download Options</h2>
-  <ul>
-    <li>
-      <label for="architecture">Select your Mac:</label>
+    <div class="panel">
+      <div class="panel-index">01 — CONFIGURATION</div>
+
+      <h2>Choose your build.</h2>
+
+      <p class="description">
+        Select the architecture of your Mac to find
+        the appropriate installer.
+      </p>
+
+      <label for="architecture">Architecture</label>
+
       <select id="architecture">
-        <option value="arm64">Apple Silicon</option>
-        <option value="x64">Intel</option>
+        <option value="arm64">Apple Silicon (ARM64)</option>
+        <option value="x64">Intel (x64)</option>
       </select>
-    </li>
 
-    <li>
-      <a href="https://github.com/thepc101/grauque/releases">
-        View all releases
+      <a class="all-releases"
+         href="https://github.com/thepc101/grauque/releases">
+        VIEW ALL RELEASES →
       </a>
-    </li>
-  </ul>
-</section>
+    </div>
 
-<section>
-  <h2>Latest Release</h2>
-  <ul>
-    <li>
-      <span id="version">Checking latest release...</span>
+    <div class="panel">
+      <div class="panel-index">02 — LATEST BUILD</div>
+
+      <h2>Latest release.</h2>
+
+      <div class="release-version" id="version">
+        Loading...
+      </div>
+
       <span id="published" class="small"></span>
-    </li>
 
-    <li>
-      <span id="asset-name">Checking downloads...</span>
-      <span id="asset-size" class="small"></span>
-    </li>
+      <div class="asset">
+        <div id="asset-name" class="asset-name">
+          Fetching installer...
+        </div>
 
-    <li>
-      <a id="download" href="#" hidden>Download</a>
-      <span id="status" class="small"></span>
-    </li>
-  </ul>
-</section>
+        <span id="asset-size" class="small"></span>
 
+        <a id="download" class="download-link"
+           href="#" hidden>
+          <span>Download installer</span>
+          <span>↗</span>
+        </a>
+
+        <span id="status" class="small"
+              aria-live="polite"></span>
+      </div>
+    </div>
+
+  </section>
 </main>
 
-<hr>
-
 <footer>
+  <span>GRAUQUE © 2026</span>
   <a href="https://github.com/thepc101/grauque">
-    GitHub Repository
+    SOURCE CODE ↗
   </a>
 </footer>
 
@@ -199,7 +454,8 @@ function updateDownload() {
     : "";
 
   download.href = asset.browser_download_url;
-  download.textContent = "Download " + asset.name;
+  download.querySelector("span:first-child").textContent =
+    "Download " + asset.name;
   download.hidden = false;
 
   status.textContent = "Direct download from GitHub.";
@@ -223,14 +479,14 @@ async function loadRelease() {
       release.name || release.tag_name || "Latest release";
 
     published.textContent = release.published_at
-      ? "Published " +
+      ? "PUBLISHED " +
         new Date(release.published_at).toLocaleDateString()
       : "";
 
     updateDownload();
 
   } catch (error) {
-    version.textContent = "Unable to load release.";
+    version.textContent = "Unavailable";
     assetName.textContent = "";
     status.textContent = error.message;
   }
