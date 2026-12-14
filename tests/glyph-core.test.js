@@ -125,4 +125,18 @@ assert.doesNotThrow(() => G.storageSet('k', { a: 1 }), 'storageSet never throws'
 // Random species pick is one of the seven.
 assert(keys.includes(G.pickSpecies()), 'random species is valid');
 
+// 30 fps pacer: jitter tolerance, no catch-up bursts.
+const pacer = G.createPacer(1000 / 30, 4);
+pacer.reset(0);
+assert(pacer.due(0), 'first frame renders immediately');
+assert(!pacer.due(16), 'half a frame early is skipped');
+assert(pacer.due(32), 'a one-vsync-early deadline still renders');
+pacer.reset(0);
+assert(pacer.due(0), 'reset renders immediately');
+assert(pacer.due(100), 'a late frame renders once');
+assert(!pacer.due(101), 'a late frame does not start a catch-up burst');
+const pstats = pacer.stats(200);
+assert(pstats.targetFps === 30, 'pacer reports 30 fps target');
+assert(pstats.dropped >= 1, 'pacer counts dropped deadlines');
+
 console.log('glyph-core: ok');

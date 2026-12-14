@@ -319,6 +319,67 @@
     } catch (_) { /* storage blocked */ }
   }
 
+  // Deadline-based frame pacer. A frame that arrives up to `toleranceMs`
+  // early still renders, so 30fps on a 60Hz display does not alternate
+  // between 20 and 30. A frame more than a whole deadline behind resets
+  // the clock instead of triggering a catch-up burst.
+  function createPacer(targetMs, toleranceMs = 4) {
+    const target = Number(targetMs) > 0 ? Number(targetMs) : 1000 / 30;
+    const tolerance = Math.max(0, Number(toleranceMs) || 0);
+    let nextAt = 0;
+    let lastAt = 0;
+    let windowStart = 0;
+    let rendered = 0;
+    let dropped = 0;
+    let intervals = [];
+    return {
+      reset(now = 0) {
+        nextAt = 0;
+        lastAt = now;
+        windowStart = now;
+        rendered = 0;
+        dropped = 0;
+        intervals = [];
+      },
+      due(now) {
+        if (!nextAt) {
+          nextAt = now + target;
+        } else {
+          if (now + tolerance < nextAt) return false;
+          const late = now - nextAt;
+          if (late > target) {
+            dropped += Math.max(1, Math.round(late / target));
+            nextAt = now + target;
+          } else {
+            nextAt += target;
+          }
+        }
+        if (!rendered) {
+          windowStart = now;
+        } else {
+          intervals.push(now - lastAt);
+          if (intervals.length > 120) intervals.shift();
+        }
+        lastAt = now;
+        rendered += 1;
+        return true;
+      },
+      stats(now = lastAt) {
+        const sorted = intervals.slice().sort((a, b) => a - b);
+        const pct = (q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] || 0;
+        const elapsed = now - windowStart;
+        return {
+          targetFps: Math.round(1000 / target),
+          fps: elapsed > 0 ? Math.round((rendered / (elapsed / 1000)) * 10) / 10 : 0,
+          rendered,
+          dropped,
+          intervalP50: Math.round(pct(0.5) * 10) / 10,
+          intervalP95: Math.round(pct(0.95) * 10) / 10
+        };
+      }
+    };
+  }
+
   // The species is a surprise each launch; nothing persists the choice.
   function pickSpecies() {
     const keys = Object.keys(SPECIES);
@@ -342,7 +403,8 @@
     storageGet,
     storageSet,
     storageRemove,
-    pickSpecies
+    pickSpecies,
+    createPacer
   };
 
   if (typeof window !== 'undefined') {
