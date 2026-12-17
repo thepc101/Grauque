@@ -292,6 +292,13 @@ assert(html.includes('id="workspace-select"') && html.includes('id="workspace-po
 assert(app.includes('closeWorkspacePop') && app.includes('workspaceWebToggle'), 'run selector is wired');
 assert(css.includes('.workspace-select-btn'), 'selector is quiet text, not a pill');
 assert(/\.update-pill\.is-latest\s*\{[^}]*display:\s*none/s.test(css), 'no up-to-date pill on the main screen');
+assert(/\.update-pill\s*\{[^}]*padding:\s*1\.5px[^}]*border-radius:\s*999px/s.test(css), 'update pill reserves room for the shine ring');
+const shineBase = css.slice(css.indexOf('.update-pill::before'), css.indexOf('.update-pill::before') + 900);
+assert(shineBase.includes('mask-composite: exclude') && shineBase.includes('-webkit-mask-composite: xor'), 'shine ring uses the Magic UI border mask');
+assert(shineBase.includes('background-size: 300% 300%') && shineBase.includes('pointer-events: none'), 'shine ring is a non-blocking gradient sweep');
+assert(/\.update-pill\.is-available::before,\s*\.update-pill\.is-downloading::before,\s*\.update-pill\.is-ready::before\s*\{[^}]*animation:\s*update-shine/s.test(css), 'shine animates only on active update states');
+assert(/@keyframes\s+update-shine\s*\{/.test(css), 'shine border keyframes exist');
+assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.update-pill::before\s*\{[^}]*animation:\s*none/s.test(css), 'reduced motion stills the shine border');
 
 // Hidden means hidden: no CSS display rule may resurrect a hidden shell.
 assert(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), 'hidden attribute always wins over display rules');
