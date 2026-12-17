@@ -58,6 +58,18 @@ function sse(events) {
   return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
 }
 function delta(content) { return { choices: [{ index: 0, delta: { content }, finish_reason: null }] }; }
+function toolEvent(id, name, args) {
+  return sse([
+    { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }] }, finish_reason: null }] },
+    { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }
+  ]);
+}
+function jsonResponse(status, payload, headers = {}) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers }
+  });
+}
 
 (async () => {
   const requests = [];
@@ -277,4 +289,179 @@ function delta(content) { return { choices: [{ index: 0, delta: { content }, fin
   });
   assert.strictEqual(incomplete.done, false, 'incomplete stream does not call onDone');
   assert(incomplete.error && /connection ended|complete answer/i.test(incomplete.error.message));
+
+  // Groq's standard TPM 429 includes a "/billing" upgrade URL. It is a
+  // transient speed limit, not a plan quota, and must retry instead of
+  // showing the "usage limit reached" message.
+  const tpmDetail = "Rate limit reached for model `openai/gpt-oss-120b` in organization `org_test` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 7500, Requested 1200. Please try again in 12.5s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing";
+  assert.strictEqual(GroqClient.isQuotaRateLimit(tpmDetail, 'rate_limit_exceeded', 'tokens'), false);
+  assert.strictEqual(GroqClient.isQuotaRateLimit('You have exceeded your daily quota.'), true);
+  assert.strictEqual(GroqClient.isQuotaRateLimit('Insufficient credits', 'insufficient_quota', ''), true);
+  assert.strictEqual(GroqClient.parseDurationMs('622ms'), 622);
+  assert.strictEqual(GroqClient.parseDurationMs('1m2.5s'), 62500);
+  assert.strictEqual(GroqClient.parseDurationMs('1h'), 3600000);
+
+  requests.length = 0;
+  const waits = [];
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    if (requests.length === 1) {
+      return jsonResponse(429, {
+        error: { message: tpmDetail, type: 'tokens', code: 'rate_limit_exceeded' }
+      }, { 'retry-after': '0' });
+    }
+    return sse([delta('After speed limit.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const speedClient = new GroqClient(() => ({ apiKey: 'test' }));
+  speedClient.sleep = async (ms) => { waits.push(ms); };
+  const speedDone = await new Promise((resolve, reject) => {
+    speedClient.streamChat({
+      messages: [{ role: 'user', content: 'hi' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(speedDone, 'After speed limit.');
+  assert.strictEqual(requests.length, 2, 'transient TPM limit retries once');
+  assert.strictEqual(waits.length, 1);
+  assert(waits[0] >= 300, 'retry waits for the token window');
+
+  requests.length = 0;
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return jsonResponse(429, {
+      error: { message: 'You have exceeded your quota.', type: 'insufficient_quota', code: 'insufficient_quota' }
+    });
+  };
+  const quotaOutcome = await new Promise((resolve) => {
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{ role: 'user', content: 'hi' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: () => resolve({ done: true }),
+      onError: (error) => resolve({ done: false, error })
+    });
+  });
+  assert.strictEqual(quotaOutcome.done, false);
+  assert.strictEqual(requests.length, 1, 'true quota limit does not retry');
+  assert.strictEqual(quotaOutcome.error.quotaExceeded, true);
+  assert(/usage limit/i.test(quotaOutcome.error.message));
+
+  // Token-window headers make the next round wait before sending instead of
+  // hitting a mid-task 429.
+  requests.length = 0;
+  const paceWaits = [];
+  const paceStatuses = [];
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return sse([delta('Paced.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const paceClient = new GroqClient(() => ({ apiKey: 'test' }));
+  paceClient.sleep = async (ms) => { paceWaits.push(ms); };
+  paceClient.rateBudget = { remainingTokens: 100, resetAt: Date.now() + 400 };
+  const paced = await new Promise((resolve, reject) => {
+    paceClient.streamChat({
+      messages: [{ role: 'user', content: 'hi' }],
+      model: 'openai/gpt-oss-120b',
+      onStatus: (label) => paceStatuses.push(label),
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(paced, 'Paced.');
+  assert.strictEqual(paceWaits.length, 1);
+  assert(paceWaits[0] >= 300, 'low token window waits for reset');
+  assert(paceStatuses.some((label) => /Token window low/.test(label)));
+
+  const headerClient = new GroqClient(() => ({}));
+  headerClient.updateRateBudgetFromResponse(new Response('', {
+    status: 200,
+    headers: {
+      'x-ratelimit-remaining-tokens': '120',
+      'x-ratelimit-reset-tokens': '2.5s'
+    }
+  }));
+  assert.strictEqual(headerClient.rateBudget.remainingTokens, 120);
+  assert(headerClient.rateBudget.resetAt > Date.now() + 2000);
+
+  // Repeating the exact same tool call reuses the cached result instead of
+  // executing it again.
+  requests.length = 0;
+  const duplicateCalls = [];
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    if (requests.length <= 2) {
+      return toolEvent(`dup_${requests.length}`, 'terminal', { command: 'git status --short' });
+    }
+    return sse([delta('All clean.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const duplicateDone = await new Promise((resolve, reject) => {
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{ role: 'user', content: 'status' }],
+      model: 'openai/gpt-oss-120b',
+      agent: {
+        tools: [{ type: 'function', function: { name: 'terminal', parameters: { type: 'object' } } }],
+        executeTool: async (name, args) => { duplicateCalls.push([name, args]); return 'working tree clean'; },
+        maxRounds: 4,
+        maxCalls: 6,
+        onToolCallStart: () => {}
+      },
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(duplicateDone, 'All clean.');
+  assert.strictEqual(duplicateCalls.length, 1, 'identical tool call runs only once');
+  assert(requests[2].messages.filter((message) => message.role === 'tool').at(-1).content.includes('Already ran'));
+
+  // Older large tool arguments and results are compacted before later rounds
+  // while the newest tool results remain intact.
+  requests.length = 0;
+  const longContent = 'x'.repeat(5000);
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    if (requests.length === 1) return toolEvent('c1', 'write_file', { path: 'big.txt', content: longContent, summary: 'Add big file' });
+    if (requests.length === 2) return toolEvent('c2', 'read_file', { path: 'big.txt' });
+    if (requests.length === 3) return toolEvent('c3', 'terminal', { command: 'git status --short' });
+    if (requests.length === 4) return toolEvent('c4', 'terminal', { command: 'git diff --stat' });
+    return sse([delta('Done compact.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const compactDone = await new Promise((resolve, reject) => {
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{ role: 'user', content: 'build' }],
+      model: 'openai/gpt-oss-120b',
+      agent: {
+        tools: [
+          { type: 'function', function: { name: 'write_file', parameters: { type: 'object' } } },
+          { type: 'function', function: { name: 'read_file', parameters: { type: 'object' } } },
+          { type: 'function', function: { name: 'terminal', parameters: { type: 'object' } } }
+        ],
+        executeTool: async (name, args) => {
+          if (name === 'write_file') return 'Wrote big.txt (+5000 −0).';
+          if (name === 'read_file') return `File: big.txt\n\n${'y'.repeat(5000)}`;
+          if (name === 'terminal') return `${'z'.repeat(1200)} ${args.command}`;
+          return 'ok';
+        },
+        maxRounds: 6,
+        maxCalls: 10,
+        onToolCallStart: () => {}
+      },
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(compactDone, 'Done compact.');
+  assert.strictEqual(requests.length, 5);
+  const lastRequest = requests[4];
+  const oldWriteCall = lastRequest.messages.find((message) =>
+    message.role === 'assistant' && message.tool_calls?.some((call) => call.function.name === 'write_file')
+  );
+  assert(oldWriteCall, 'old write call stays in history');
+  assert(oldWriteCall.tool_calls[0].function.arguments.includes('chars omitted'), 'large old write content is omitted');
+  assert(!JSON.stringify(lastRequest.messages).includes('x'.repeat(500)), 'large old write content is not resent');
+  const oldReadResult = lastRequest.messages.find((message) => message.role === 'tool' && message.tool_call_id === 'c2');
+  assert(oldReadResult && oldReadResult.content.includes('[earlier tool output trimmed]'), 'older long tool result is trimmed');
+  const latestTool = lastRequest.messages.filter((message) => message.role === 'tool').at(-1);
+  assert(latestTool.content.includes('git diff --stat'), 'latest tool result stays intact');
+  assert(JSON.stringify(lastRequest.messages).length < 12000, 'later agent prompts stay bounded');
 })().catch((error) => { console.error(error); process.exit(1); });

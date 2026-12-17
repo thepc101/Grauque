@@ -41,6 +41,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Code, at home** | Ask for a function, a fix, or a whole file. Grauque can write code into the workspace, open the result in a side canvas, and keep the conversation beside it. |
 | **Terminal & git** | A small terminal lives inside the workspace: `pwd`, `ls`, `cat`, and `cd`, plus `git status`, `diff`, `log`, `branch`, `show`, `remote`, `init`, `clone`, `pull`, `checkout`, `add`, `commit`, and `push`. Git discovery is confined to the chosen folder even when a parent folder is also a repository. Every change waits for approval. **Publish** stages everything, commits, and pushes in one approval. There is no shell, piping, or arbitrary program execution. |
 | **Project workspace memory** | Opening a project chat restores its folder and branch automatically, so terminal, git, and file tools are available without reselecting the project. |
+| **Token-efficient agent** | Tool schemas and outputs stay compact, repeated steps reuse their results, and agent rounds pace themselves to Groq's per-minute token window so git tasks finish without tripping the speed limit. |
 | **Ship to GitHub** | Grauque can build an app end to end: read the folder, write, edit, or delete files, verify with git, then **Create GitHub repo** to initialize, commit, create the repository with the GitHub CLI, and push in one approval — or **Publish** to push changes to an existing remote. New repositories default to private. |
 | **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
 

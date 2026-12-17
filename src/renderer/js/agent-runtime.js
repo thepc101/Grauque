@@ -4,11 +4,13 @@
 (function attachAgentRuntime(global) {
   'use strict';
 
-  const MAX_SEARCH_CHARS = 4000;
-  const MAX_PAGE_CHARS = 5000;
-  const MAX_LIST_CHARS = 3000;
-  const MAX_FILE_CHARS = 10000;
-  const MAX_TERMINAL_CHARS = 12000;
+  // Tool results are resent to the model on every following round. Keep them
+  // compact so multi-step git work fits inside the per-minute token window.
+  const MAX_SEARCH_CHARS = 3000;
+  const MAX_PAGE_CHARS = 3500;
+  const MAX_LIST_CHARS = 2000;
+  const MAX_FILE_CHARS = 6000;
+  const MAX_TERMINAL_CHARS = 2400;
 
   function truncate(text, limit) {
     const value = String(text || '');
@@ -63,20 +65,20 @@
       tools.push(
         functionTool(
           'web_search',
-          'Search the web for current information. Returns result titles, URLs, snippets, and short page extracts.',
-          { query: { type: 'string', description: 'The search query.' } },
+          'Search the live web. Returns titles, URLs, snippets, and page extracts.',
+          { query: { type: 'string', description: 'Search query.' } },
           ['query']
         ),
         functionTool(
           'read_url',
-          'Read a public web page and return its title, URL, and readable text.',
-          { url: { type: 'string', description: 'The HTTP or HTTPS page URL.' } },
+          'Read a public web page as title, URL, and text.',
+          { url: { type: 'string', description: 'HTTP(S) URL.' } },
           ['url']
         ),
         functionTool(
           'open_url',
-          'Open a web link in the browser the user selected.',
-          { url: { type: 'string', description: 'The HTTP or HTTPS URL to open.' } },
+          'Open a web URL in the selected browser.',
+          { url: { type: 'string', description: 'HTTP(S) URL.' } },
           ['url']
         )
       );
@@ -85,75 +87,75 @@
       tools.push(
         functionTool(
           'list_files',
-          'List files and folders in the workspace. Hidden files and build folders are skipped.',
-          { path: { type: 'string', description: 'A folder path relative to the workspace. Defaults to the root.' } }
+          'List workspace files, skipping hidden and build folders.',
+          { path: { type: 'string', description: 'Relative folder; defaults to root.' } }
         ),
         functionTool(
           'read_file',
           'Read a UTF-8 text file from the workspace.',
-          { path: { type: 'string', description: 'The file path relative to the workspace.' } },
+          { path: { type: 'string', description: 'Relative file path.' } },
           ['path']
         ),
         functionTool(
           'open_file',
-          'Open an HTML file from the workspace in the user\'s selected browser.',
-          { path: { type: 'string', description: 'The HTML file path relative to the workspace.' } },
+          'Open a workspace HTML file in the selected browser.',
+          { path: { type: 'string', description: 'Relative HTML path.' } },
           ['path']
         ),
         functionTool(
           'write_file',
-          'Create or replace a workspace file. The user must approve a diff before it is written.',
+          'Create or replace a workspace file (approval required).',
           {
-            path: { type: 'string', description: 'The file path relative to the workspace.' },
-            content: { type: 'string', description: 'The complete new file content.' },
-            summary: { type: 'string', description: 'One short sentence describing the change.' }
+            path: { type: 'string', description: 'Relative file path.' },
+            content: { type: 'string', description: 'Full new file content.' },
+            summary: { type: 'string', description: 'One short sentence.' }
           },
           ['path', 'content']
         ),
         functionTool(
           'edit_file',
-          'Replace one exact occurrence of text in a workspace file. The user must approve a diff before it is written.',
+          'Replace one exact text match in a workspace file (approval required).',
           {
-            path: { type: 'string', description: 'The file path relative to the workspace.' },
-            old_text: { type: 'string', description: 'The exact existing text to replace. It must occur once.' },
-            new_text: { type: 'string', description: 'The replacement text.' },
-            summary: { type: 'string', description: 'One short sentence describing the change.' }
+            path: { type: 'string', description: 'Relative file path.' },
+            old_text: { type: 'string', description: 'Exact text that occurs once.' },
+            new_text: { type: 'string', description: 'Replacement text.' },
+            summary: { type: 'string', description: 'One short sentence.' }
           },
           ['path', 'old_text', 'new_text']
         ),
         functionTool(
           'delete_file',
-          'Delete a workspace file. The user must approve the removal before it happens.',
+          'Delete a workspace file (approval required).',
           {
-            path: { type: 'string', description: 'The file path relative to the workspace.' },
-            summary: { type: 'string', description: 'One short sentence describing why it is removed.' }
+            path: { type: 'string', description: 'Relative file path.' },
+            summary: { type: 'string', description: 'One short sentence.' }
           },
           ['path']
         ),
         functionTool(
           'terminal',
-          'Run one limited terminal command inside the workspace. Allowed: pwd, ls [-a], cat <file>, cd [folder], and git status, diff, log, branch, show, remote [-v], init [-b <branch>], pull [--ff-only] [remote] [branch], checkout [-b <branch> | <branch>], remote add/set-url <name> <url>, clone, add, commit, and push. Any change (clone, init, pull, checkout, remote add/set-url, add, commit, push) needs user approval. No shell syntax, pipes, redirection, or arbitrary programs. Paths are relative to the terminal cwd returned by the previous call.',
+          'Run one workspace command. Allowed: pwd, ls [-a], cat <file>, cd [folder], git status/diff/log/branch/show/remote [-v]/init/pull/checkout/add/commit/push, remote add/set-url, clone. Changes need approval. No shell, pipes, or redirection.',
           {
-            command: { type: 'string', description: 'One command, for example: git status --short, git init, git remote add origin https://github.com/owner/repo.git, git clone https://github.com/owner/repo.git, or cd src.' }
+            command: { type: 'string', description: 'One command, e.g. git status --short, git init, git remote add origin <url>, git clone <url>, cd src.' }
           },
           ['command']
         ),
         functionTool(
           'publish',
-          'Stage every workspace change, commit with a message, and push to origin in one approval. Check status and diff first. Use after building or editing an app that already has an origin remote.',
+          'Stage all changes, commit, and push to origin in one approval. Check status first.',
           {
-            message: { type: 'string', description: 'Short commit message, for example: Add login page.' }
+            message: { type: 'string', description: 'Short commit message.' }
           },
           ['message']
         ),
         functionTool(
           'create_repo',
-          'Create a new GitHub repository from this workspace with the GitHub CLI, then push it in one approval. If the folder is not a git repository it initializes one, commits all files, and creates the remote. Use this to ship a new app to GitHub.',
+          'Create a GitHub repository from this workspace and push in one approval (initializes git if needed).',
           {
-            name: { type: 'string', description: 'Repository name, for example: my-app or owner/my-app.' },
-            visibility: { type: 'string', enum: ['private', 'public'], description: 'Repository visibility. Defaults to private.' },
-            description: { type: 'string', description: 'Optional short repository description.' },
-            message: { type: 'string', description: 'Commit message. Defaults to Initial commit.' }
+            name: { type: 'string', description: 'my-app or owner/my-app.' },
+            visibility: { type: 'string', enum: ['private', 'public'], description: 'Defaults to private.' },
+            description: { type: 'string', description: 'Optional short description.' },
+            message: { type: 'string', description: 'Defaults to Initial commit.' }
           },
           ['name']
         )

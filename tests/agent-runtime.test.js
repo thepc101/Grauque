@@ -8,6 +8,8 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
   assert.deepStrictEqual(names({ webEnabled: true, hasWorkspace: false }), ['web_search', 'read_url', 'open_url']);
   assert.deepStrictEqual(names({ webEnabled: false, hasWorkspace: true }), ['list_files', 'read_file', 'open_file', 'write_file', 'edit_file', 'delete_file', 'terminal', 'publish', 'create_repo']);
   assert.strictEqual(names({ webEnabled: true, hasWorkspace: true }).length, 12);
+  const allSchemas = toolSpecs({ webEnabled: true, hasWorkspace: true });
+  assert(JSON.stringify(allSchemas).length < 4600, 'agent tool schemas stay compact per round');
 
   const calls = [];
   const activity = [];
@@ -100,6 +102,21 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
   assert(calls.includes('terminal-discard:repo_1'), 'declined repo creation is discarded');
   const allowedRepo = await allowedExecutor('create_repo', { name: 'ship-app' });
   assert(allowedRepo.includes('staged'), 'repo creation applies through the terminal plan');
+
+  // Long terminal/model output is bounded so it does not exhaust Groq's TPM.
+  const longExecutor = createToolExecutor({
+    api: {
+      agentTerminal: async ({ command }) => ({
+        ok: true,
+        value: { command, cwd: '/', output: 'x'.repeat(5000), exitCode: 0 }
+      })
+    },
+    requestApproval: async () => true,
+    onActivity: () => {}
+  });
+  const boundedTerminal = await longExecutor('terminal', { command: 'git log' });
+  assert(boundedTerminal.length <= 2460, 'terminal result sent to the model is bounded');
+  assert(boundedTerminal.includes('truncated'));
 
   const gate = createApprovalGate();
   let shown = 0;

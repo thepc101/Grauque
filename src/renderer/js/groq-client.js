@@ -4,7 +4,15 @@ const MEMORY_MAX_ITEMS = 30;
 const MEMORY_MAX_CHARS = 2500;
 const REQUEST_TIMEOUT_MS = 120000;
 const RATE_LIMIT_MAX_RETRIES = 1;
-const RATE_LIMIT_MAX_WAIT_MS = 20000;
+const RATE_LIMIT_MAX_WAIT_MS = 30000;
+const RATE_BUDGET_SAFETY_TOKENS = 200;
+// Agent requests resend the system prompt, tools, and tool transcript on every
+// round. Keep those bounded so a multi-step git task stays inside Groq's
+// free-tier 8,000-token/minute window instead of draining it in a few rounds.
+const AGENT_TOOL_RESULT_MAX_CHARS = 4000;
+const AGENT_RECENT_TOOL_RESULTS = 2;
+const AGENT_OLD_TOOL_RESULT_CHARS = 350;
+const AGENT_OLD_TOOL_ARG_CHARS = 400;
 // Keep retries under Groq's free-tier per-minute ceiling while giving a
 // reasoning model room to finish after it burns its first budget thinking.
 const STARVATION_MAX_RETRIES = 2;
@@ -115,27 +123,116 @@ class GroqClient {
     if (names.size === 0) return '';
     const lines = [
       '[Tools]',
-      `Available tools: ${[...names].join(', ')}. Call only these exact tool names; any tool not listed does not exist. Read the tool result before deciding the next step.`
+      `Available tools: ${[...names].join(', ')}. Call only these exact names; read each result before the next step. Never repeat the same call with identical arguments.`
     ];
     const hasWeb = names.has('web_search') || names.has('read_url') || names.has('open_url');
     const hasWorkspace = names.has('list_files') || names.has('read_file') || names.has('terminal');
     if (hasWeb) {
-      lines.push('- Use web_search for current facts and read_url to read a page. Answer from your own knowledge when a tool is not needed.');
+      lines.push('- web_search for current facts, read_url for a page. Answer directly when no tool is needed.');
     }
     if (hasWorkspace) {
       if (names.has('list_files') && names.has('read_file')) {
-        lines.push('- Inspect the workspace with list_files and read_file.');
+        lines.push('- Inspect files with list_files/read_file.');
       }
       if (names.has('write_file') || names.has('edit_file') || names.has('delete_file')) {
-        lines.push('- Change files with write_file, edit_file, or delete_file instead of pasting their full contents in chat; each waits for approval.');
+        lines.push('- Change files with write_file, edit_file, or delete_file; never paste full files in chat.');
       }
       if (names.has('terminal')) {
-        lines.push('- Use terminal for allowed workspace commands and git checks. Use publish for an existing origin remote or create_repo for a new GitHub repository. Every change shows an approval card: explain briefly, call one tool at a time, and wait for the result.');
+        lines.push('- terminal runs workspace pwd/ls/cat/cd and git status/diff/log/branch/show/remote/init/pull/checkout/add/commit/push. For git, use publish when an origin exists or create_repo for a new GitHub repo; skip redundant status checks. Changes show an approval card — one tool at a time.');
       }
     } else {
-      lines.push('- No workspace folder is selected, so file and terminal tools are unavailable. Do not claim to run commands; ask the user to open a project or choose a folder if they need that.');
+      lines.push('- No workspace folder is selected: file/terminal tools are unavailable. Never claim to run commands or invent tool names like exec; ask the user to open a project or choose a folder if needed.');
     }
     return lines.join('\n');
+  }
+
+  // Groq's standard per-minute 429 message includes an upgrade URL containing
+  // "/billing". That is a transient speed limit, not a plan quota. Strip URLs
+  // and transient-rate-limit phrases before looking for true quota wording.
+  static isQuotaRateLimit(detail, code = '', type = '') {
+    const codeText = `${code || ''} ${type || ''}`;
+    if (/insufficient_quota|quota_exceeded/i.test(codeText)) return true;
+    if (/rate_limit_exceeded/i.test(codeText)) return false;
+    const text = String(detail || '').replace(/https?:\/\/\S+/gi, ' ');
+    if (/please try again in|try again in\s+\d|rate limit reached|tokens per minute|requests per minute|per minute \(tpm\)/i.test(text)) {
+      return false;
+    }
+    return /quota|billing|credit|insufficient|daily/i.test(text);
+  }
+
+  static parseDurationMs(value) {
+    const text = String(value == null ? '' : value).trim().toLowerCase();
+    if (!text) return null;
+    const parts = [...text.matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)];
+    if (parts.length === 0) return null;
+    if (parts.map((part) => part[0]).join('') !== text.replace(/\s+/g, '')) return null;
+    let total = 0;
+    for (const part of parts) {
+      const amount = Number.parseFloat(part[1]);
+      if (!Number.isFinite(amount)) return null;
+      if (part[2] === 'ms') total += amount;
+      else if (part[2] === 's') total += amount * 1000;
+      else if (part[2] === 'm') total += amount * 60000;
+      else if (part[2] === 'h') total += amount * 3600000;
+    }
+    return total;
+  }
+
+  static compactToolArguments(raw) {
+    const text = String(raw == null ? '' : raw);
+    if (text.length <= AGENT_OLD_TOOL_ARG_CHARS) return text || '{}';
+    try {
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return '{}';
+      const compact = {};
+      for (const [key, value] of Object.entries(parsed)) {
+        compact[key] = typeof value === 'string' && value.length > 160
+          ? `[${value.length} chars omitted]`
+          : value;
+      }
+      return JSON.stringify(compact);
+    } catch (_) {
+      return '{}';
+    }
+  }
+
+  // Bound the transcript that gets resent every agent round: keep the latest
+  // tool call arguments and results intact, summarize older ones.
+  static compactAgentMessages(messages) {
+    const list = Array.isArray(messages) ? messages : [];
+    let lastAssistantToolIndex = -1;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const message = list[i];
+      if (message?.role === 'assistant' && Array.isArray(message.tool_calls) && message.tool_calls.length > 0) {
+        lastAssistantToolIndex = i;
+        break;
+      }
+    }
+    let seenToolResults = 0;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const message = list[i];
+      if (!message) continue;
+      if (message.role === 'tool') {
+        const content = String(message.content == null ? '' : message.content);
+        if (seenToolResults >= AGENT_RECENT_TOOL_RESULTS) {
+          if (content.length > AGENT_OLD_TOOL_RESULT_CHARS) {
+            message.content = `${content.slice(0, AGENT_OLD_TOOL_RESULT_CHARS)}\n[earlier tool output trimmed]`;
+          }
+        } else if (content.length > AGENT_TOOL_RESULT_MAX_CHARS) {
+          message.content = `${content.slice(0, AGENT_TOOL_RESULT_MAX_CHARS)}\n… truncated`;
+        }
+        seenToolResults += 1;
+      } else if (message.role === 'assistant' && Array.isArray(message.tool_calls) && i !== lastAssistantToolIndex) {
+        message.tool_calls = message.tool_calls.map((call) => ({
+          ...call,
+          function: {
+            ...(call.function || {}),
+            arguments: GroqClient.compactToolArguments(call.function?.arguments)
+          }
+        }));
+      }
+    }
+    return list;
   }
 
   documentTerms(query) {
@@ -507,6 +604,7 @@ class GroqClient {
     let finalText = '';
     let lastMetrics = null;
     let stopped = false;
+    const seenToolCalls = new Map();
 
     const activeMs = () => (performance.now() - runStart) - toolWaitMs;
 
@@ -524,6 +622,8 @@ class GroqClient {
     };
 
     const runRound = ({ roundTools }) => new Promise((resolve, reject) => {
+      // Keep the resent transcript bounded across tool rounds.
+      GroqClient.compactAgentMessages(payloadMessages);
       const roundStats = {
         startTime: runStart,
         tokenCount: totalTokens,
@@ -618,23 +718,38 @@ class GroqClient {
 
         const executeStart = performance.now();
         let toolResult = '';
+        let normalizedArgs = String(call.function.arguments || '{}').trim();
         try {
-          let args = null;
+          normalizedArgs = JSON.stringify(JSON.parse(normalizedArgs));
+        } catch (_) {
+          // Keep the raw string for malformed arguments.
+        }
+        const callKey = `${call.function.name}:${normalizedArgs}`;
+        if (seenToolCalls.has(callKey)) {
+          // Models sometimes loop on git status. Replaying the cached result
+          // avoids an extra execution and makes it clear nothing changed.
+          const prior = seenToolCalls.get(callKey);
+          toolResult = `Already ran ${call.function.name} with the same arguments; the result is unchanged:\n${prior.slice(0, 800)}\nDo not repeat this call.`;
+        } else {
           try {
-            args = GroqClient.parseToolCallArguments(call);
-          } catch (error) {
-            toolResult = `Error: ${error.message}`;
-          }
-          if (args) {
-            if (typeof executeTool !== 'function') {
-              throw new Error('No tool executor is available.');
+            let args = null;
+            try {
+              args = GroqClient.parseToolCallArguments(call);
+            } catch (error) {
+              toolResult = `Error: ${error.message}`;
             }
-            toolResult = await executeTool(call.function.name, args);
+            if (args) {
+              if (typeof executeTool !== 'function') {
+                throw new Error('No tool executor is available.');
+              }
+              toolResult = await executeTool(call.function.name, args);
+            }
+          } catch (error) {
+            toolResult = `Error: ${error && error.message ? error.message : String(error)}`;
+          } finally {
+            toolWaitMs += performance.now() - executeStart;
           }
-        } catch (error) {
-          toolResult = `Error: ${error && error.message ? error.message : String(error)}`;
-        } finally {
-          toolWaitMs += performance.now() - executeStart;
+          seenToolCalls.set(callKey, String(toolResult == null ? '' : toolResult));
         }
 
         if (this.agentRunCancelled) {
@@ -645,7 +760,7 @@ class GroqClient {
         payloadMessages.push({
           role: 'tool',
           tool_call_id: call.id,
-          content: String(toolResult == null ? '' : toolResult).slice(0, 12000)
+          content: String(toolResult == null ? '' : toolResult).slice(0, AGENT_TOOL_RESULT_MAX_CHARS)
         });
         answeredCalls += 1;
       }
@@ -724,23 +839,61 @@ class GroqClient {
 
     const reset = response.headers?.get?.('x-ratelimit-reset-tokens');
     if (reset) {
-      const match = String(reset).match(/(?:(\d+(?:\.\d+)?)m)?(\d+(?:\.\d+)?)s/i);
-      if (match) {
-        const minutes = Number.parseFloat(match[1] || '0');
-        const seconds = Number.parseFloat(match[2] || '0');
-        return (minutes * 60 + seconds) * 1000;
-      }
+      const parsed = GroqClient.parseDurationMs(reset);
+      if (parsed != null) return parsed;
     }
 
-    const match = String(detail || bodyText || '').match(/try again in\s+(?:(\d+(?:\.\d+)?)m\s*)?(\d+(?:\.\d+)?)\s*(ms|s)/i);
+    const match = String(detail || bodyText || '').match(/try again in\s+((?:(?:\d+(?:\.\d+)?)h)?(?:(?:\d+(?:\.\d+)?)m)?(?:\d+(?:\.\d+)?(?:ms|s)))/i);
     if (match) {
-      const minutes = Number.parseFloat(match[1] || '0');
-      const amount = Number.parseFloat(match[2] || '0');
-      const ms = match[3].toLowerCase() === 'ms' ? amount : amount * 1000;
-      return minutes * 60000 + ms;
+      const parsed = GroqClient.parseDurationMs(match[1]);
+      if (parsed != null) return parsed;
     }
 
     return 2000;
+  }
+
+  // Remember Groq's token-window headers so the next agent round can wait for
+  // the reset instead of tripping a 429 mid-task.
+  updateRateBudgetFromResponse(response) {
+    const get = (name) => response?.headers?.get?.(name);
+    const remainingRaw = get('x-ratelimit-remaining-tokens');
+    if (remainingRaw == null) return;
+    const remainingTokens = Number.parseInt(remainingRaw, 10);
+    if (!Number.isFinite(remainingTokens)) return;
+    const resetMs = GroqClient.parseDurationMs(get('x-ratelimit-reset-tokens')) ?? 0;
+    this.rateBudget = {
+      remainingTokens,
+      resetAt: Date.now() + Math.max(0, resetMs)
+    };
+  }
+
+  async waitForRateBudget(payloadBody, { signal, onStatus } = {}) {
+    const budget = this.rateBudget;
+    if (!budget) return;
+    const now = Date.now();
+    if (budget.resetAt <= now) {
+      this.rateBudget = null;
+      return;
+    }
+    let messageChars = 0;
+    let toolChars = 0;
+    try {
+      messageChars = JSON.stringify(payloadBody.messages || []).length;
+      toolChars = JSON.stringify(payloadBody.tools || []).length;
+    } catch (_) {
+      messageChars = 4000;
+    }
+    const messageCount = Array.isArray(payloadBody.messages) ? payloadBody.messages.length : 0;
+    // Conservative estimate: Groq tokenizes JSON/code denser than 4 chars/token.
+    const estimatedTokens = Math.ceil(messageChars / 3.5) + Math.ceil(toolChars / 3.5) + messageCount * 12 + 10;
+    const needed = estimatedTokens + RATE_BUDGET_SAFETY_TOKENS;
+    if (budget.remainingTokens >= needed) return;
+    const waitMs = Math.min(60000, Math.max(300, budget.resetAt - now + 150));
+    if (onStatus) {
+      onStatus(`Token window low — waiting ${Math.max(1, Math.ceil(waitMs / 1000))}s`);
+    }
+    await this.sleep(waitMs, signal);
+    this.rateBudget = null;
   }
 
   rateLimitError(detail, isQuota) {
@@ -876,6 +1029,10 @@ class GroqClient {
       let response = null;
       let rateLimitRetries = 0;
       while (!response) {
+        await this.waitForRateBudget(payloadBody, {
+          signal: controller.signal,
+          onStatus
+        });
         response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
@@ -890,19 +1047,26 @@ class GroqClient {
 
         const errorText = await response.text();
         let detail = errorText;
+        let errorCode = '';
+        let errorType = '';
         try {
           const parsed = JSON.parse(errorText);
-          if (parsed.error && parsed.error.message) detail = parsed.error.message;
+          if (parsed.error) {
+            if (parsed.error.message) detail = parsed.error.message;
+            errorCode = parsed.error.code || '';
+            errorType = parsed.error.type || '';
+          }
         } catch (_) { /* keep raw body */ }
 
-        const isQuota = /quota|billing|credit|insufficient|daily/i.test(detail);
+        const isQuota = GroqClient.isQuotaRateLimit(detail, errorCode, errorType);
         const waitMs = this.parseRetryDelayMs(response, errorText, detail);
         if (!isQuota && rateLimitRetries < RATE_LIMIT_MAX_RETRIES && waitMs <= RATE_LIMIT_MAX_WAIT_MS) {
           rateLimitRetries++;
           if (onStatus) {
-            onStatus(`Speed limit — retrying in ${Math.max(1, Math.ceil(waitMs / 1000))}s`);
+            onStatus(`Speed limit — waiting ${Math.max(1, Math.ceil(waitMs / 1000))}s`);
           }
-          await this.sleep(Math.max(300, waitMs), controller.signal);
+          this.rateBudget = null;
+          await this.sleep(Math.max(300, waitMs + 100), controller.signal);
           response = null;
           continue;
         }
@@ -928,6 +1092,10 @@ class GroqClient {
         err.status = response.status;
         throw err;
       }
+
+      // Measure the remaining token window before streaming this response so
+      // the next agent round can pace itself.
+      this.updateRateBudgetFromResponse(response);
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');

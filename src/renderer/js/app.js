@@ -2861,8 +2861,9 @@ class GrauqueApp {
       const message = String(err?.message || err);
       const rateLimited = Boolean(err?.rateLimited) ||
         /rate limit|429|too many requests|quota|credit|billing|insufficient/i.test(message);
-      const quota = Boolean(err?.quotaExceeded) ||
-        /quota|credit|billing|insufficient/i.test(message);
+      const quota = rateLimited
+        ? Boolean(err?.quotaExceeded)
+        : /quota|credit|billing|insufficient/i.test(message);
       const failedBody = bodyEl();
       if (failedBody) {
         failedBody.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
@@ -2870,7 +2871,7 @@ class GrauqueApp {
           ${rateLimited
             ? (quota
               ? ' It resets automatically; if this keeps happening, check your Groq plan.'
-              : ' Grauque retried once — give it a few seconds, then ask again.')
+              : ' Wait a few seconds, then ask again.')
             : ' ' + this.escapeHtml(message)}
         </div>`;
       }
@@ -2924,8 +2925,8 @@ class GrauqueApp {
           const toolBody = bodyEl();
           if (toolBody) toolBody.innerHTML = '';
         },
-        maxRounds: 10,
-        maxCalls: 24
+        maxRounds: 8,
+        maxCalls: 16
       } : null,
       onStatus: (label) => setStatus(label, 'working'),
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {

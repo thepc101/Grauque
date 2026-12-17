@@ -139,6 +139,16 @@ assert(groqClient.includes('tool_use_failed') && groqClient.includes('[Tool call
 assert(groqClient.includes('buildToolInstructions') && groqClient.includes('No workspace folder is selected'), 'tool prompt matches exposed tools');
 assert(app.includes('the response was cut off before any text arrived'), 'empty response note is accurate after retries');
 
+// 4.3.3: token-efficient agent rounds and accurate rate-limit handling.
+const agentRuntimeSrc = read('src/renderer/js/agent-runtime.js');
+assert(groqClient.includes('isQuotaRateLimit'), 'Groq TPM 429s are not mislabeled as plan quota');
+assert(groqClient.includes('waitForRateBudget') && groqClient.includes('updateRateBudgetFromResponse'), 'agent rounds pace themselves to the token window');
+assert(groqClient.includes('compactAgentMessages') && groqClient.includes('AGENT_TOOL_RESULT_MAX_CHARS'), 'agent transcripts stay bounded across rounds');
+assert(groqClient.includes('seenToolCalls.has(callKey)'), 'identical repeated tool calls use the cached result');
+assert(agentRuntimeSrc.includes('MAX_TERMINAL_CHARS = 2400') && agentRuntimeSrc.includes('MAX_FILE_CHARS = 6000'), 'tool outputs sent to the model are compact');
+assert(app.includes('maxRounds: 8') && app.includes('maxCalls: 16'), 'agent loop has a tighter step budget');
+assert(app.includes('const quota = rateLimited'), 'rate-limit UI trusts the client classification');
+
 // 3. Audio overview and speech bridge.
 const audioSkill = read('src/main/skills/audio-overview.md');
 assert(/never say you cannot generate audio/i.test(audioSkill), 'audio skill must not refuse');
