@@ -99,8 +99,9 @@ function testSyncGeometryAndMorph() {
   assert.strictEqual(projects.tabIndex, 0, 'Projects becomes tabbable');
   assert.strictEqual(chats.tabIndex, -1, 'Chats leaves the tab order');
   assert.strictEqual(historyEl.classList.contains('is-switching'), true, 'selection change triggers the shared morph');
+  historyEl.dispatch('animationend', {});
+  assert.strictEqual(historyEl.classList.contains('is-switching'), false, 'morph class clears when the animation ends');
 
-  historyEl.classList.remove('is-switching');
   controller.sync('projects');
   assert.strictEqual(historyEl.classList.contains('is-switching'), false, 'repeating the same selection does not re-animate');
 

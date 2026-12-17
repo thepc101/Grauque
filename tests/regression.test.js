@@ -226,8 +226,16 @@ assert(/\.code-panel\.open\s*\{/.test(css), 'code panel has an open state');
 // 4.3.4: sidebar orb + Chats/Projects toggle restored, quiet permission card.
 assert(/<div class="brand-title-row">\s*<svg data-orb="idle" data-orb-size="20" aria-hidden="true"><\/svg>\s*<span class="brand-name">Grauque<\/span>/.test(html), 'sidebar brand restores the Grauque orb');
 assert(/\.brand-title-row\s*\{[^}]*gap:\s*10px/s.test(css) && /\.brand-title-row svg\s*\{[^}]*color:/s.test(css), 'brand orb sits beside the wordmark');
-assert(/\.sidebar-tabs\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*0\.04\)/s.test(css) && /\.sidebar-tab\.active\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*0\.08\)/s.test(css), 'Chats/Projects uses the old segmented toggle');
+assert(/\.sidebar-tabs\s*\{[^}]*position:\s*relative/s.test(css) && /\.sidebar-tabs\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*0\.04\)/s.test(css) && /\.sidebar-tab-glider\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*0\.08\)/s.test(css), 'Chats/Projects keeps the segmented rail with a morphing glider');
+assert(/\.sidebar-tab\.active\s*\{[^}]*background:\s*transparent/s.test(css), 'active fill lives on the glider, not the button');
 assert(!css.includes('.sidebar-tab.active::after'), 'old underline tab style removed');
+assert(html.includes('<span class="sidebar-tab-glider"'), 'sidebar tabs include the morphing glider');
+assert(html.includes('role="tabpanel"'), 'sidebar views expose tabpanel roles');
+assert(html.indexOf('js/sidebar-tabs.js') !== -1 && html.indexOf('js/sidebar-tabs.js') < html.indexOf('js/app.js'), 'sidebar tabs helper loads before app');
+assert(app.includes('new window.SidebarTabs('), 'app creates the sidebar tabs controller');
+assert(app.includes('this.sidebarTabsController?.sync(selected)'), 'tab changes sync the glider');
+assert(/@keyframes\s+sidebar-tab-panel\s*\{/.test(css), 'shared-morph panel animation exists');
+assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.sidebar-tab-glider\s*\{[^}]*transition:\s*none/s.test(css), 'reduced motion disables the glider transition');
 const approvalMarkup = app.slice(app.indexOf('showApprovalCard(msg, idx) {'), app.indexOf('  declineApproval() {'));
 assert(!approvalMarkup.includes('approval-icon') && !approvalMarkup.includes('approval-kicker') && !approvalMarkup.includes('approval-count'), 'permission card has no icon tile, kicker, or count pill');
 assert(!css.includes('.approval-icon') && !css.includes('.approval-kicker') && !css.includes('.approval-count'), 'old permission card clutter styles removed');

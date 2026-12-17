@@ -46,6 +46,8 @@ class GrauqueApp {
     this.chatHistoryList = document.getElementById('chat-history-list');
     this.projectsList = document.getElementById('sidebar-projects-list');
     this.sidebarTabs = Array.from(document.querySelectorAll('[data-sidebar-tab]'));
+    this.sidebarTabsRail = document.getElementById('sidebar-tabs');
+    this.sidebarHistoryEl = document.querySelector('.sidebar-history');
     this.btnOpenSettings = document.getElementById('btn-open-settings');
     this.btnExportCurrentChat = document.getElementById('btn-export-current-chat');
     this.btnExportAllChats = document.getElementById('btn-export-all-chats');
@@ -524,6 +526,9 @@ class GrauqueApp {
     // Sidebar
     this.btnToggleSidebar?.addEventListener('click', () => {
       this.sidebar.classList.toggle('collapsed');
+      if (!this.sidebar.classList.contains('collapsed')) {
+        requestAnimationFrame(() => this.sidebarTabsController?.refresh());
+      }
     });
 
     this.btnNavBack?.addEventListener('click', () => this.navigateChat(-1));
@@ -532,6 +537,7 @@ class GrauqueApp {
     this.btnFocusSearch?.addEventListener('click', () => {
       if (this.sidebar.classList.contains('collapsed')) {
         this.sidebar.classList.remove('collapsed');
+        requestAnimationFrame(() => this.sidebarTabsController?.refresh());
       }
       this.sidebarSearchInput?.focus();
     });
@@ -1035,6 +1041,9 @@ class GrauqueApp {
       } else if ((e.metaKey || e.ctrlKey) && e.key === 'b') {
         e.preventDefault();
         this.sidebar.classList.toggle('collapsed');
+        if (!this.sidebar.classList.contains('collapsed')) {
+          requestAnimationFrame(() => this.sidebarTabsController?.refresh());
+        }
       } else if ((e.metaKey || e.ctrlKey) && e.key === ',') {
         e.preventDefault();
         this.openSettings();
@@ -1068,6 +1077,17 @@ class GrauqueApp {
         }
       }
     });
+
+    // Sidebar morphing tabs: gliding active fill and shared-morph view change.
+    if (typeof window.SidebarTabs === 'function' && this.sidebarTabsRail) {
+      this.sidebarTabsController = new window.SidebarTabs(this.sidebarTabsRail, this.sidebarTabs, {
+        onSelect: (name) => this.setSidebarTab(name),
+        historyEl: this.sidebarHistoryEl,
+      });
+      const activeTab = this.sidebarTabs.find((tab) => tab.classList.contains('active'));
+      this.sidebarTabsController.sync(activeTab?.getAttribute('data-sidebar-tab') || 'chats');
+      requestAnimationFrame(() => this.sidebarTabsController?.refresh());
+    }
   }
 
   async handleFileSelected(file) {
@@ -1526,6 +1546,7 @@ class GrauqueApp {
     if (this.chatHistoryList) this.chatHistoryList.hidden = selected === 'projects';
     if (this.projectsList) this.projectsList.hidden = selected !== 'projects';
     if (selected === 'projects') this.renderProjectsList();
+    this.sidebarTabsController?.sync(selected);
   }
 
   renderProjectsList() {

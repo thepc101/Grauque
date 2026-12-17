@@ -79,11 +79,33 @@
 
       if (activeTab) this.position(activeTab);
 
-      if (changed && this.historyEl && !this.prefersReducedMotion()) {
-        this.historyEl.classList.remove('is-switching');
-        void this.historyEl.offsetWidth;
-        this.historyEl.classList.add('is-switching');
+      if (changed && this.historyEl) this.morphHistory();
+    }
+
+    morphHistory() {
+      const el = this.historyEl;
+      if (!el || this.prefersReducedMotion()) return;
+      this.clearHistoryMorph();
+      el.classList.remove('is-switching');
+      void el.offsetWidth;
+      el.classList.add('is-switching');
+      this._morphCleanup = () => this.clearHistoryMorph();
+      el.addEventListener('animationend', this._morphCleanup);
+      if (typeof setTimeout === 'function') {
+        this._morphTimer = setTimeout(this._morphCleanup, 400);
       }
+    }
+
+    clearHistoryMorph() {
+      if (this._morphTimer && typeof clearTimeout === 'function') {
+        clearTimeout(this._morphTimer);
+        this._morphTimer = null;
+      }
+      if (this.historyEl && this._morphCleanup) {
+        this.historyEl.removeEventListener('animationend', this._morphCleanup);
+        this.historyEl.classList.remove('is-switching');
+      }
+      this._morphCleanup = null;
     }
 
     position(tab) {
@@ -121,6 +143,7 @@
 
     destroy() {
       this.rail?.removeEventListener('keydown', this._onKeyDown);
+      this.clearHistoryMorph();
       if (this._observer) {
         this._observer.disconnect();
         this._observer = null;

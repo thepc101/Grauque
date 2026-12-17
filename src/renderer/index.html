@@ -68,13 +68,14 @@
       </div>
 
       <div class="sidebar-tabs" id="sidebar-tabs" role="tablist" aria-label="Sidebar views">
-        <button type="button" class="sidebar-tab active" data-sidebar-tab="chats" role="tab" aria-selected="true">Chats</button>
-        <button type="button" class="sidebar-tab" data-sidebar-tab="projects" role="tab" aria-selected="false">Projects</button>
+        <span class="sidebar-tab-glider" aria-hidden="true"></span>
+        <button type="button" class="sidebar-tab active" id="sidebar-tab-chats" data-sidebar-tab="chats" role="tab" aria-selected="true" aria-controls="chat-history-list" tabindex="0">Chats</button>
+        <button type="button" class="sidebar-tab" id="sidebar-tab-projects" data-sidebar-tab="projects" role="tab" aria-selected="false" aria-controls="sidebar-projects-list" tabindex="-1">Projects</button>
       </div>
 
       <div class="sidebar-history">
-        <div id="chat-history-list"></div>
-        <div id="sidebar-projects-list" hidden></div>
+        <div id="chat-history-list" role="tabpanel" aria-labelledby="sidebar-tab-chats"></div>
+        <div id="sidebar-projects-list" role="tabpanel" aria-labelledby="sidebar-tab-projects" hidden></div>
       </div>
 
       <div class="sidebar-footer">
@@ -867,6 +868,7 @@
   <script src="js/groq-client.js"></script>
   <script src="js/glyph-core.js"></script>
   <script src="js/glyph-animals.js"></script>
+  <script src="js/sidebar-tabs.js"></script>
   <script src="js/app.js"></script>
   <!-- Liquid-glass refraction filter (Chromium only; invisible defs) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
