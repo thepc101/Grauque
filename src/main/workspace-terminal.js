@@ -456,16 +456,30 @@ function capOutput(raw) {
   return { text, truncated };
 }
 
-function gitEnv() {
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', PAGER: 'cat', LC_ALL: 'C' };
+function gitEnv(root, extra = {}) {
+  const env = { ...process.env, ...extra, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', PAGER: 'cat', LC_ALL: 'C' };
   delete env.GIT_DIR;
   delete env.GIT_WORK_TREE;
   delete env.GIT_INDEX_FILE;
+  // Without a ceiling, a workspace inside another git folder (for example a
+  // project under a home directory that happens to be a repo) reports and
+  // commits against the parent repo. Stop discovery before the parent.
+  if (root) {
+    try {
+      const rootReal = workspaceRoot(root);
+      const parent = path.dirname(rootReal);
+      if (parent && parent !== rootReal) {
+        env.GIT_CEILING_DIRECTORIES = parent;
+      }
+    } catch (_) {
+      // Invalid workspace is reported by the actual command.
+    }
+  }
   return env;
 }
 
 function runGit(root, cwdAbsolute, args, timeout) {
-  const env = gitEnv();
+  const env = gitEnv(root);
 
   return new Promise((resolve) => {
     execFile('git', ['--no-pager', ...args], {
@@ -490,8 +504,8 @@ function runGit(root, cwdAbsolute, args, timeout) {
   });
 }
 
-function runProgram(file, args, cwdAbsolute, timeout) {
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat', PAGER: 'cat' };
+function runProgram(root, file, args, cwdAbsolute, timeout) {
+  const env = gitEnv(root, { GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat' });
   return new Promise((resolve) => {
     execFile(file, args, {
       cwd: cwdAbsolute,
@@ -669,7 +683,8 @@ function planPublish(root, options = {}) {
       timeout: 5000,
       encoding: 'utf8',
       maxBuffer: MAX_BUFFER_BYTES,
-      env: gitEnv()
+      env: gitEnv(ctx.root),
+      stdio: ['ignore', 'pipe', 'ignore']
     });
     const { text } = capOutput(status);
     lines.push('', text ? `Changes to publish:\n${text}` : 'No changes yet; publish will push any existing commits.');
@@ -743,7 +758,7 @@ function planCreateRepo(root, options = {}) {
       cwd: ctx.absolute,
       timeout: 5000,
       encoding: 'utf8',
-      env: gitEnv(),
+      env: gitEnv(ctx.root),
       stdio: ['ignore', 'pipe', 'ignore']
     }).trim();
   } catch {
@@ -769,7 +784,7 @@ function planCreateRepo(root, options = {}) {
       timeout: 5000,
       encoding: 'utf8',
       maxBuffer: MAX_BUFFER_BYTES,
-      env: gitEnv(),
+      env: gitEnv(ctx.root),
       stdio: ['ignore', 'pipe', 'ignore']
     })).text;
   } catch {
@@ -840,7 +855,7 @@ async function runCreateRepo(plan, cwdAbsolute) {
   const ghArgs = ['repo', 'create', plan.name, `--${plan.visibility}`];
   if (plan.description) ghArgs.push('--description', plan.description);
   ghArgs.push('--source=.', '--remote=origin', '--push');
-  const gh = await runProgram('gh', ghArgs, cwdAbsolute, GH_TIMEOUT_MS);
+  const gh = await runProgram(plan.root, 'gh', ghArgs, cwdAbsolute, GH_TIMEOUT_MS);
   sections.push({ label: `$ ${displayCommand('gh', ghArgs)}`, result: gh });
   return publishResult(plan, sections, gh.exitCode);
 }

@@ -127,6 +127,18 @@ const groqClient = read('src/renderer/js/groq-client.js');
 assert(groqClient.includes('selectDocumentContext'), 'long PDFs use page-aware context');
 assert(/let systemPrompt =/.test(groqClient), 'system prompt can accept document rules');
 
+// 4.3.2: project workspace restoration, git ceiling, and stream recovery.
+assert(app.includes('syncProjectWorkspaceForChat(chat)'), 'opening a project chat restores its workspace');
+assert(app.includes('syncProjectWorkspaceForChat(chat, { save: false })'), 'generation syncs project workspace before tools');
+assert(app.includes('projectForChat(chat)'), 'chats resolve their project workspace');
+assert(mainProc.includes('project.branch ?'), 'main process falls back to the active project workspace');
+assert(read('src/main/workspace-terminal.js').includes('GIT_CEILING_DIRECTORIES'), 'git discovery is confined to the workspace');
+assert(groqClient.includes('max_completion_tokens'), 'reasoning models use max_completion_tokens');
+assert(groqClient.includes('STARVATION_MAX_TOKENS') && groqClient.includes('starvationRetries'), 'starved answers escalate with bounded retries');
+assert(groqClient.includes('tool_use_failed') && groqClient.includes('[Tool call correction]'), 'invalid SSE tool calls retry with correction');
+assert(groqClient.includes('buildToolInstructions') && groqClient.includes('No workspace folder is selected'), 'tool prompt matches exposed tools');
+assert(app.includes('the response was cut off before any text arrived'), 'empty response note is accurate after retries');
+
 // 3. Audio overview and speech bridge.
 const audioSkill = read('src/main/skills/audio-overview.md');
 assert(/never say you cannot generate audio/i.test(audioSkill), 'audio skill must not refuse');

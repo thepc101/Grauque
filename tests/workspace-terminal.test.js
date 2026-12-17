@@ -188,6 +188,50 @@ const terminal = require('../src/main/workspace-terminal');
       fs.rmSync(fakeBin, { recursive: true, force: true });
     }
 
+    // A workspace nested inside a parent git repository must not leak the
+    // parent's branch, changes, or remotes into the workspace terminal.
+    const parentRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-parent-repo-'));
+    try {
+      fs.mkdirSync(path.join(parentRepo, 'workspace'));
+      fs.writeFileSync(path.join(parentRepo, 'parent-only.txt'), 'parent secret\n');
+      execFileSync('git', ['init', '-q'], { cwd: parentRepo });
+      execFileSync('git', ['config', 'user.email', 'agent@example.com'], { cwd: parentRepo });
+      execFileSync('git', ['config', 'user.name', 'Agent Test'], { cwd: parentRepo });
+      execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example/parent.git'], { cwd: parentRepo });
+      execFileSync('git', ['add', 'parent-only.txt'], { cwd: parentRepo });
+
+      const nested = path.join(parentRepo, 'workspace');
+      fs.writeFileSync(path.join(nested, 'child.txt'), 'child only\n');
+      terminal.__resetForTests();
+
+      const nestedStatus = await terminal.runCommand(nested, 'git status --short');
+      assert.notStrictEqual(nestedStatus.exitCode, 0, 'nested folder is not treated as parent repo');
+      assert(!nestedStatus.output.includes('parent-only.txt'), 'parent staged files are hidden');
+      const nestedRemotes = await terminal.runCommand(nested, 'git remote -v');
+      assert(!nestedRemotes.output.includes('example/parent.git'), 'parent remotes are hidden');
+
+      const nestedPublishPreview = terminal.planPublish(nested, { message: 'child only' });
+      assert(!nestedPublishPreview.preview.includes('parent-only.txt'), 'publish preview ignores parent changes');
+      assert(terminal.discardPlan(nestedPublishPreview.id));
+
+      const nestedRepoPreview = terminal.planCreateRepo(nested, { name: 'nested-app' });
+      assert.strictEqual(nestedRepoPreview.title, 'Create GitHub repo');
+      assert(terminal.discardPlan(nestedRepoPreview.id));
+
+      const nestedInit = await terminal.runCommand(nested, 'git init');
+      const nestedInitOut = await terminal.applyPlan(nestedInit.plan.id, nested);
+      assert.strictEqual(nestedInitOut.exitCode, 0, nestedInitOut.output);
+      assert(fs.existsSync(path.join(nested, '.git')));
+      const initializedStatus = await terminal.runCommand(nested, 'git status --short');
+      assert.strictEqual(initializedStatus.exitCode, 0);
+      assert(initializedStatus.output.includes('child.txt'));
+      assert(!initializedStatus.output.includes('parent-only.txt'));
+      const parentStatus = await terminal.runCommand(parentRepo, 'git status --porcelain');
+      assert(parentStatus.output.includes('A  parent-only.txt'), 'parent repo is left untouched');
+    } finally {
+      fs.rmSync(parentRepo, { recursive: true, force: true });
+    }
+
     terminal.__resetForTests();
     console.log('workspace-terminal: ok');
   } finally {

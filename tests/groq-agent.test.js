@@ -144,4 +144,137 @@ function delta(content) { return { choices: [{ index: 0, delta: { content }, fin
   assert.strictEqual(requests[1].tools, undefined, 'cap summary round has no tools');
   assert(requests[1].messages.some((message) => message.role === 'system' && /budget/i.test(message.content)), 'cap summary asks for a summary');
   console.log('groq-agent rounds: ok');
+
+  // Tool instructions only advertise tools actually sent; no workspace means
+  // no terminal/file hints that make the model invent "exec".
+  const webOnlyInstructions = GroqClient.buildToolInstructions([
+    { type: 'function', function: { name: 'web_search' } },
+    { type: 'function', function: { name: 'read_url' } }
+  ]);
+  assert(webOnlyInstructions.includes('Available tools: web_search, read_url'));
+  assert(webOnlyInstructions.includes('No workspace folder is selected'));
+  assert(!webOnlyInstructions.includes('write_file') && !webOnlyInstructions.includes('create_repo'));
+  const workspaceInstructions = GroqClient.buildToolInstructions([
+    { type: 'function', function: { name: 'list_files' } },
+    { type: 'function', function: { name: 'write_file' } },
+    { type: 'function', function: { name: 'terminal' } },
+    { type: 'function', function: { name: 'publish' } }
+  ]);
+  assert(workspaceInstructions.includes('write_file') && workspaceInstructions.includes('terminal') && workspaceInstructions.includes('publish'));
+
+  // Starvation retry actually raises the GPT-OSS completion budget and uses
+  // the recommended max_completion_tokens field.
+  requests.length = 0;
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    if (requests.length === 1) {
+      return sse([
+        { choices: [{ index: 0, delta: { reasoning: 'long private reasoning' }, finish_reason: null }] },
+        { choices: [{ index: 0, delta: {}, finish_reason: 'length' }] }
+      ]);
+    }
+    return sse([delta('Finished after retry.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const starvedDone = await new Promise((resolve, reject) => {
+    new GroqClient(() => ({ apiKey: 'test', maxTokens: 2048 })).streamChat({
+      messages: [{ role: 'user', content: 'answer me' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(starvedDone, 'Finished after retry.');
+  assert.strictEqual(requests.length, 2, 'starved answer retried once');
+  assert.strictEqual(requests[0].max_completion_tokens, 2048);
+  assert.strictEqual(requests[0].max_tokens, undefined, 'reasoning model uses max_completion_tokens');
+  assert.strictEqual(requests[0].reasoning_effort, 'low');
+  assert.strictEqual(requests[1].max_completion_tokens, 4096, 'retry doubles the completion budget');
+  assert(requests[1].max_completion_tokens > requests[0].max_completion_tokens);
+
+  // A truncated tool call is discarded with the retry state instead of being
+  // merged with the next attempt's valid call.
+  requests.length = 0;
+  const retriedTools = [];
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    if (requests.length === 1) {
+      return sse([
+        { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'broken', type: 'function', function: { name: 'terminal', arguments: '{"command":"git st' } }] }, finish_reason: null }] },
+        { choices: [{ index: 0, delta: {}, finish_reason: 'length' }] }
+      ]);
+    }
+    if (requests.length === 2) {
+      return sse([
+        { choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'good', type: 'function', function: { name: 'terminal', arguments: '{"command":"git status"}' } }] }, finish_reason: null }] },
+        { choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] }
+      ]);
+    }
+    return sse([delta('Clean.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const retriedToolDone = await new Promise((resolve, reject) => {
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{ role: 'user', content: 'check git' }],
+      model: 'openai/gpt-oss-120b',
+      agent: {
+        tools: [{ type: 'function', function: { name: 'terminal', parameters: { type: 'object' } } }],
+        executeTool: async (name, args) => { retriedTools.push([name, args]); return 'clean'; },
+        onToolCallStart: () => {}
+      },
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(retriedToolDone, 'Clean.');
+  assert.deepStrictEqual(retriedTools, [['terminal', { command: 'git status' }]], 'truncated call was not merged or executed');
+  assert.strictEqual(requests[0].max_completion_tokens, 4096);
+  assert.strictEqual(requests[1].max_completion_tokens, 6144, 'agent retry gets more room under the TPM cap');
+  assert.strictEqual(requests[1].messages.at(-2).tool_calls, undefined, 'retry starts with clean stream state');
+
+  // Groq can report tool_use_failed as an SSE error inside an HTTP 200 stream.
+  // Retry once with an explicit tool-name correction instead of ending empty.
+  requests.length = 0;
+  global.fetch = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    if (requests.length === 1) {
+      return new Response(
+        `event: error\ndata: ${JSON.stringify({ error: { message: "attempted to call tool 'exec' which was not in request.tools", code: 'tool_use_failed', status_code: 400 } })}\n\n`,
+        { status: 200, headers: { 'content-type': 'text/event-stream' } }
+      );
+    }
+    return sse([delta('Recovered from bad tool name.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const toolRecovered = await new Promise((resolve, reject) => {
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{ role: 'user', content: 'run it' }],
+      model: 'openai/gpt-oss-120b',
+      agent: {
+        tools: [{ type: 'function', function: { name: 'web_search', parameters: { type: 'object' } } }],
+        executeTool: async () => 'never',
+        onToolCallStart: () => {}
+      },
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(toolRecovered, 'Recovered from bad tool name.');
+  assert.strictEqual(requests.length, 2, 'tool_use_failed retried once');
+  assert(requests[1].messages[0].content.includes('[Tool call correction]'));
+  assert(requests[1].messages[0].content.includes('web_search'));
+
+  // A stream that ends with no finish_reason and no content is an error, not
+  // an empty successful answer that the UI mislabels as thinking.
+  global.fetch = async () => sse([
+    { choices: [{ index: 0, delta: { reasoning: 'partial thought only' }, finish_reason: null }] }
+  ]);
+  const incomplete = await new Promise((resolve) => {
+    let sawDone = false;
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{ role: 'user', content: 'hello' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: () => { sawDone = true; resolve({ done: true }); },
+      onError: (error) => resolve({ done: sawDone, error })
+    });
+  });
+  assert.strictEqual(incomplete.done, false, 'incomplete stream does not call onDone');
+  assert(incomplete.error && /connection ended|complete answer/i.test(incomplete.error.message));
 })().catch((error) => { console.error(error); process.exit(1); });

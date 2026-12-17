@@ -109,10 +109,13 @@ async function agentResultAsync(fn) {
 
 function getAgentWorkspace() {
   const workspace = loadSettings().agentWorkspace;
-  if (!workspace) {
-    throw new agentTools.AgentToolError('NO_WORKSPACE', 'Choose a workspace folder first.');
+  if (workspace) return workspace;
+  const settings = loadSettings();
+  const project = (settings.projects || []).find((entry) => entry.id === settings.activeProjectId);
+  if (project && project.path) {
+    return project.branch ? `${project.path}/${project.branch}` : project.path;
   }
-  return workspace;
+  throw new agentTools.AgentToolError('NO_WORKSPACE', 'Choose a workspace folder first.');
 }
 
 function selectedBrowser() {

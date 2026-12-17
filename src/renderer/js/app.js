@@ -1407,6 +1407,10 @@ class GrauqueApp {
     const chat = this.conversations.find(c => c.id === id);
     if (!chat) return;
 
+    // A project chat always carries its folder with it. This restores the
+    // workspace even when the app was closed from the All chats view.
+    this.syncProjectWorkspaceForChat(chat);
+
     this.clearAttachedPdf();
     this.closeSlashMenu();
     this.closeCanvas();
@@ -1486,6 +1490,30 @@ class GrauqueApp {
     const id = this.settings?.activeProjectId || '';
     if (!id) return null;
     return (this.settings.projects || []).find(p => p.id === id) || null;
+  }
+
+  projectForChat(chat) {
+    const id = chat?.projectId;
+    if (!id) return null;
+    return (this.settings?.projects || []).find(p => p.id === id) || null;
+  }
+
+  // Keep the saved workspace and active project in step with the open chat.
+  // Returns true when the stored project/workspace changed.
+  syncProjectWorkspaceForChat(chat, { save = true } = {}) {
+    const project = this.projectForChat(chat);
+    if (!project || !project.path) return false;
+    const nextWorkspace = project.branch ? `${project.path}/${project.branch}` : project.path;
+    if (this.settings.activeProjectId === project.id && this.settings.agentWorkspace === nextWorkspace) {
+      return false;
+    }
+    this.settings.activeProjectId = project.id;
+    this.settings.agentWorkspace = nextWorkspace;
+    this.renderAgentControls();
+    if (save && window.grauqueApi?.saveSettings) {
+      window.grauqueApi.saveSettings(this.settings);
+    }
+    return true;
   }
 
   setSidebarTab(tab) {
@@ -2562,6 +2590,15 @@ class GrauqueApp {
   async runGenerationForChat(chat) {
     if (this.isGenerating) return;
 
+    // Make sure the main process sees this project chat's workspace before
+    // any file or terminal IPC runs. Save even when already synced so a
+    // fire-and-forget save from chat selection cannot race the first tool.
+    const hasProjectWorkspace = Boolean(this.projectForChat(chat)?.path);
+    this.syncProjectWorkspaceForChat(chat, { save: false });
+    if (hasProjectWorkspace && window.grauqueApi?.saveSettings) {
+      await window.grauqueApi.saveSettings(this.settings);
+    }
+
     const lastUserMsg = chat.messages[chat.messages.length - 1];
 
     // Determine model. Images never change the user's chosen level —
@@ -2933,9 +2970,14 @@ class GrauqueApp {
           // Nothing came back — say so plainly instead of an empty bubble.
           if (!fullText || !fullText.trim()) {
             if (body) {
-              const reasonText = finalMetrics?.stopped
-                ? 'Stopped.'
-                : 'Grauque couldn\'t finish this answer — the model spent its whole budget thinking.';
+              let reasonText = 'Groq returned an empty answer. Try again.';
+              if (finalMetrics?.stopped) {
+                reasonText = 'Stopped.';
+              } else if (finalMetrics?.truncated || finalMetrics?.finishReason === 'length') {
+                reasonText = 'Grauque couldn\'t finish this answer — the response was cut off before any text arrived. Try again.';
+              } else if (!finalMetrics?.finishReason) {
+                reasonText = 'The connection ended before Groq returned a complete answer. Try again.';
+              }
               body.innerHTML = `
                 <div class="empty-response-note">
                   <span>${reasonText}</span>
@@ -3232,8 +3274,10 @@ class GrauqueApp {
     const picked = result && result.ok ? result.value : null;
     if (!picked) return;
     this.settings.agentWorkspace = picked;
+    this.settings.activeProjectId = '';
     if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
     this.renderAgentControls();
+    this.renderProjectsList();
   }
 
   async revealAgentWorkspace() {
@@ -3248,8 +3292,11 @@ class GrauqueApp {
 
   async clearAgentWorkspace() {
     this.settings.agentWorkspace = '';
+    this.settings.activeProjectId = '';
     if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
     this.renderAgentControls();
+    this.renderProjectsList();
+    this.renderHistoryList();
   }
 
   async refreshAgentBrowsers() {

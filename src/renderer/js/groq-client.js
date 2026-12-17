@@ -5,6 +5,10 @@ const MEMORY_MAX_CHARS = 2500;
 const REQUEST_TIMEOUT_MS = 120000;
 const RATE_LIMIT_MAX_RETRIES = 1;
 const RATE_LIMIT_MAX_WAIT_MS = 20000;
+// Keep retries under Groq's free-tier per-minute ceiling while giving a
+// reasoning model room to finish after it burns its first budget thinking.
+const STARVATION_MAX_RETRIES = 2;
+const STARVATION_MAX_TOKENS = 6144;
 // Long documents are never crammed into one request. The relevant pages plus
 // a spread of pages for summaries fit comfortably under Groq's per-minute cap.
 const DOCUMENT_CONTEXT_BUDGET = 15000;
@@ -95,6 +99,43 @@ class GroqClient {
       throw new Error('The model returned invalid arguments for that tool.');
     }
     return parsed;
+  }
+
+  static toolNames(tools) {
+    return (Array.isArray(tools) ? tools : [])
+      .map((tool) => tool && tool.function && tool.function.name)
+      .filter((name) => typeof name === 'string' && name.trim());
+  }
+
+  // Only describe tools that were actually sent for this request. A stale
+  // prompt that advertises terminal/file tools makes the model hallucinate
+  // tool names like "exec" when no workspace is selected.
+  static buildToolInstructions(tools) {
+    const names = new Set(GroqClient.toolNames(tools));
+    if (names.size === 0) return '';
+    const lines = [
+      '[Tools]',
+      `Available tools: ${[...names].join(', ')}. Call only these exact tool names; any tool not listed does not exist. Read the tool result before deciding the next step.`
+    ];
+    const hasWeb = names.has('web_search') || names.has('read_url') || names.has('open_url');
+    const hasWorkspace = names.has('list_files') || names.has('read_file') || names.has('terminal');
+    if (hasWeb) {
+      lines.push('- Use web_search for current facts and read_url to read a page. Answer from your own knowledge when a tool is not needed.');
+    }
+    if (hasWorkspace) {
+      if (names.has('list_files') && names.has('read_file')) {
+        lines.push('- Inspect the workspace with list_files and read_file.');
+      }
+      if (names.has('write_file') || names.has('edit_file') || names.has('delete_file')) {
+        lines.push('- Change files with write_file, edit_file, or delete_file instead of pasting their full contents in chat; each waits for approval.');
+      }
+      if (names.has('terminal')) {
+        lines.push('- Use terminal for allowed workspace commands and git checks. Use publish for an existing origin remote or create_repo for a new GitHub repository. Every change shows an approval card: explain briefly, call one tool at a time, and wait for the result.');
+      }
+    } else {
+      lines.push('- No workspace folder is selected, so file and terminal tools are unavailable. Do not claim to run commands; ask the user to open a project or choose a folder if they need that.');
+    }
+    return lines.join('\n');
   }
 
   documentTerms(query) {
@@ -404,20 +445,13 @@ class GroqClient {
     const agentActive = Boolean(agent && Array.isArray(agent.tools) && agent.tools.length > 0);
 
     if (agentActive) {
-      // Without this, the model pastes file contents as a code block instead
-      // of writing the file. Say plainly what the tools are for.
-      payloadMessages[0] = {
-        role: 'system',
-        content: `${payloadMessages[0].content}
-
-[Tools]
-You can call tools. Prefer them over answering from memory:
-- To create or update a file in the workspace, call write_file or edit_file. To remove a file, call delete_file. Never paste a file's contents as a code block when you can write it directly.
-- To check current facts, call web_search. To read a page, call read_url.
-- To build and ship an app end to end: list and read the workspace, write or edit every needed file, verify with the terminal (git status, diff, log), then push. If the folder has an origin remote, call publish with a short commit message. If it is a new project with no remote, call create_repo to initialize, commit, create the GitHub repository, and push in one approved step. Use the terminal for git init, remote, checkout, pull, clone, and other allowed commands when needed.
-- Each write, delete, terminal change, publish, or repository creation shows the user an approval card. Explain briefly what you are about to do and wait for the tool result.
-- Call one tool at a time and wait for its result before continuing.`
-      };
+      const toolInstructions = GroqClient.buildToolInstructions(agent.tools);
+      if (toolInstructions) {
+        payloadMessages[0] = {
+          role: 'system',
+          content: `${payloadMessages[0].content}\n\n${toolInstructions}`
+        };
+      }
       await this.runAgent({
         apiKey,
         model,
@@ -721,7 +755,12 @@ You can call tools. Prefer them over answering from memory:
     return err;
   }
 
-  async streamRound({ apiKey, model, temperature, maxTokens, payloadMessages, tools = null, onToolCallStart = null, onStatus, onChunk, onMetrics, onDone, onError, stats, effort = null, effortFellBack = false }) {
+  async streamRound({
+    apiKey, model, temperature, maxTokens, payloadMessages, tools = null,
+    onToolCallStart = null, onStatus, onChunk, onMetrics, onDone, onError,
+    stats, effort = null, effortFellBack = false, starvationRetries = 0,
+    toolFailureRetried = false
+  }) {
 
     const controller = new AbortController();
     this.activeController = controller;
@@ -731,8 +770,15 @@ You can call tools. Prefer them over answering from memory:
       controller.abort();
     }, REQUEST_TIMEOUT_MS);
 
+    // Each attempt starts clean. Reusing partial text or a half-received tool
+    // call after a retry corrupts the answer or sends broken JSON to the tool.
+    stats.fullText = '';
+    stats.fullReasoning = '';
+    stats.toolCalls = [];
+
     let finishReason = null;
     let toolCallAnnounced = false;
+    let streamError = null;
 
     const countTokens = (text) => {
       stats.tokenCount += Math.max(1, Math.round((text || '').length / 4));
@@ -786,14 +832,25 @@ You can call tools. Prefer them over answering from memory:
       if (!trimmed || !trimmed.startsWith('data:')) return;
       const dataStr = trimmed.replace(/^data:\s*/, '');
       if (dataStr === '[DONE]') return;
+      let parsed;
       try {
-        const parsed = JSON.parse(dataStr);
-        const choice = parsed.choices?.[0];
-        if (choice?.finish_reason) finishReason = choice.finish_reason;
-        handleDelta(choice);
+        parsed = JSON.parse(dataStr);
       } catch (_) {
         // Ignore non-JSON SSE lines.
+        return;
       }
+      if (parsed && parsed.error) {
+        const detail = parsed.error;
+        const err = new Error(detail.message || 'Groq reported an error while streaming.');
+        err.code = detail.code || '';
+        err.status = detail.status_code || 0;
+        err.streamError = true;
+        streamError = err;
+        return;
+      }
+      const choice = parsed.choices?.[0];
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      handleDelta(choice);
     };
 
     try {
@@ -801,13 +858,15 @@ You can call tools. Prefer them over answering from memory:
         model,
         messages: payloadMessages,
         temperature,
-        max_tokens: maxTokens,
         stream: true
       };
-      // Let the model spend time thinking, for quality — deeper effort on
-      // the bigger models, lighter on the fast ones.
+      // GPT-OSS counts reasoning inside the completion budget; Groq's
+      // recommended field for that budget is max_completion_tokens.
       if (effort) {
+        payloadBody.max_completion_tokens = maxTokens;
         payloadBody.reasoning_effort = effort;
+      } else {
+        payloadBody.max_tokens = maxTokens;
       }
       if (Array.isArray(tools) && tools.length > 0) {
         payloadBody.tools = tools;
@@ -854,22 +913,27 @@ You can call tools. Prefer them over answering from memory:
       if (!response.ok) {
         const errorText = await response.text();
         let message = `Groq API error (${response.status})`;
+        let apiError = null;
         try {
           const parsed = JSON.parse(errorText);
-          if (parsed.error && parsed.error.message) {
-            message = parsed.error.message;
+          if (parsed.error) {
+            apiError = parsed.error;
+            if (parsed.error.message) message = parsed.error.message;
           }
         } catch (_) {
           if (errorText) message += `: ${errorText}`;
         }
-        throw new Error(message);
+        const err = new Error(message);
+        err.code = apiError && apiError.code ? apiError.code : '';
+        err.status = response.status;
+        throw err;
       }
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
 
-      while (true) {
+      while (!streamError) {
         const { done, value } = await reader.read();
         if (done) {
           buffer += decoder.decode();
@@ -880,7 +944,13 @@ You can call tools. Prefer them over answering from memory:
         buffer = lines.pop();
         for (const line of lines) {
           processSseLine(line);
+          if (streamError) break;
         }
+      }
+
+      if (streamError) {
+        try { await reader.cancel(); } catch (_) { /* stream already closed */ }
+        throw streamError;
       }
 
       // Some servers omit the final newline after their last SSE event.
@@ -888,21 +958,49 @@ You can call tools. Prefer them over answering from memory:
       if (trailingLine.startsWith('data:')) {
         processSseLine(trailingLine);
       }
+      if (streamError) throw streamError;
+
+      // A stream that ends without a finish reason and without any content is
+      // an interrupted response, not a successful empty answer.
+      if (!finishReason && !stats.fullText.trim() && stats.toolCalls.length === 0) {
+        throw new Error('The connection ended before Groq returned a complete answer. Try again.');
+      }
 
       // Deep reasoning can burn the whole output budget before a single word
       // of the answer — the stream ends "length" with nothing to show. Retry
-      // once at a lighter effort with room to actually answer.
+      // with a genuinely larger budget (and lighter effort when possible).
       const starved = finishReason === 'length' && !stats.fullText.trim();
-      if (starved && effort && !effortFellBack && this.activeController === controller) {
-        const nextEffort = effort === 'high' ? 'medium' : 'low';
-        return this.streamRound({
-          apiKey, model, temperature,
-          maxTokens: Math.max(maxTokens, 2048),
-          payloadMessages, tools, onToolCallStart,
-          onStatus, onChunk, onMetrics, onDone, onError,
-          stats,
-          effort: nextEffort,
-          effortFellBack: true
+      if (starved && this.activeController === controller) {
+        const nextMaxTokens = Math.min(STARVATION_MAX_TOKENS, Math.max(maxTokens * 2, maxTokens + 1024));
+        const nextEffort = effort === 'high' ? 'medium' : effort === 'medium' ? 'low' : effort;
+        const canRetry = starvationRetries < STARVATION_MAX_RETRIES &&
+          (nextMaxTokens > maxTokens || nextEffort !== effort);
+        if (canRetry) {
+          return this.streamRound({
+            apiKey, model, temperature,
+            maxTokens: nextMaxTokens,
+            payloadMessages, tools, onToolCallStart,
+            onStatus, onChunk, onMetrics, onDone, onError,
+            stats,
+            effort: nextEffort,
+            effortFellBack: true,
+            starvationRetries: starvationRetries + 1,
+            toolFailureRetried
+          });
+        }
+      }
+
+      // If a length-truncated stream still left malformed tool calls after
+      // retries, drop them instead of handing broken JSON to the executor.
+      if (finishReason === 'length' && stats.toolCalls.length > 0) {
+        stats.toolCalls = stats.toolCalls.filter((call) => {
+          if (!call || !call.function || !call.function.name) return false;
+          try {
+            GroqClient.parseToolCallArguments(call);
+            return true;
+          } catch (_) {
+            return false;
+          }
         });
       }
 
@@ -923,6 +1021,29 @@ You can call tools. Prefer them over answering from memory:
         onDone(stats.fullText, stats.fullReasoning, finalMetrics);
       }
     } catch (err) {
+      if (err && err.code === 'tool_use_failed' && !toolFailureRetried && this.activeController === controller) {
+        const names = GroqClient.toolNames(tools);
+        const note = names.length
+          ? `[Tool call correction]\nOnly these tools exist: ${names.join(', ')}. Call one of them with its exact name; never call exec, bash, shell, or any other tool.`
+          : '[Tool call correction]\nNo tools are available for this request. Answer directly without calling any tool.';
+        const correctedMessages = payloadMessages.map((message, index) => (
+          index === 0 && message.role === 'system'
+            ? { ...message, content: `${message.content}\n\n${note}` }
+            : message
+        ));
+        if (!correctedMessages.length || correctedMessages[0].role !== 'system') {
+          correctedMessages.unshift({ role: 'system', content: note });
+        }
+        clearTimeout(timeoutId);
+        if (this.activeController === controller) this.activeController = null;
+        return this.streamRound({
+          apiKey, model, temperature, maxTokens,
+          payloadMessages: correctedMessages, tools, onToolCallStart,
+          onStatus, onChunk, onMetrics, onDone, onError,
+          stats, effort, effortFellBack, starvationRetries,
+          toolFailureRetried: true
+        });
+      }
       if (err.name === 'AbortError') {
         if (timedOut) {
           if (onError) {
@@ -941,7 +1062,11 @@ You can call tools. Prefer them over answering from memory:
           }
         }
       } else if (onError) {
-        onError(err);
+        if (err && err.code === 'tool_use_failed') {
+          onError(new Error('The model tried to call a tool that isn\'t available here. Try again.'));
+        } else {
+          onError(err);
+        }
       }
     } finally {
       clearTimeout(timeoutId);
