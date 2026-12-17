@@ -6,8 +6,8 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
 (async () => {
   const names = (options) => toolSpecs(options).map((tool) => tool.function.name);
   assert.deepStrictEqual(names({ webEnabled: true, hasWorkspace: false }), ['web_search', 'read_url', 'open_url']);
-  assert.deepStrictEqual(names({ webEnabled: false, hasWorkspace: true }), ['list_files', 'read_file', 'open_file', 'write_file', 'edit_file', 'terminal', 'publish']);
-  assert.strictEqual(names({ webEnabled: true, hasWorkspace: true }).length, 10);
+  assert.deepStrictEqual(names({ webEnabled: false, hasWorkspace: true }), ['list_files', 'read_file', 'open_file', 'write_file', 'edit_file', 'delete_file', 'terminal', 'publish', 'create_repo']);
+  assert.strictEqual(names({ webEnabled: true, hasWorkspace: true }).length, 12);
 
   const calls = [];
   const activity = [];
@@ -17,7 +17,8 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
     ],
     agentReadUrl: async (url) => ({ ok: true, value: { title: 'Page', url, content: 'text', truncated: false } }),
     agentPlanWrite: async (payload) => ({ ok: true, value: { id: 'plan_1', path: payload.path, summary: payload.summary, diff: { text: '+new' }, additions: 1, deletions: 0, isNew: true } }),
-    agentApplyPlan: async ({ id }) => ({ ok: true, value: { path: 'index.html', bytes: 12, additions: 1, deletions: 0 } }),
+    agentPlanDelete: async (payload) => ({ ok: true, value: { id: 'del_1', kind: 'delete', path: payload.path, summary: payload.summary, diff: { text: '-old' }, additions: 0, deletions: 1, isNew: false } }),
+    agentApplyPlan: async ({ id }) => ({ ok: true, value: { path: id === 'del_1' ? 'old.txt' : 'index.html', bytes: 12, additions: 1, deletions: 0 } }),
     agentDiscardPlan: async ({ id }) => { calls.push(`discard:${id}`); return { ok: true }; },
     agentTerminal: async ({ command }) => {
       if (command.startsWith('git add')) {
@@ -39,6 +40,21 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
           title: 'Commit & push',
           summary: `Commit & push: ${message}`,
           preview: '$ git add -A\n$ git commit -m "release"'
+        }
+      }
+    }),
+    agentCreateRepo: async ({ name }) => ({
+      ok: true,
+      value: {
+        kind: 'plan',
+        plan: {
+          id: 'repo_1',
+          kind: 'terminal',
+          command: `gh repo create ${name} --private --source=. --remote=origin --push`,
+          path: 'Create GitHub repo',
+          title: 'Create GitHub repo',
+          summary: `Create GitHub repo & push: ${name} (private)`,
+          preview: '$ gh repo create'
         }
       }
     })
@@ -71,6 +87,19 @@ const { toolSpecs, createToolExecutor, createApprovalGate, formatActivitySummary
   const allowedPublish = await allowedExecutor('publish', { message: 'release' });
   assert(allowedPublish.includes('staged'), 'publish applies through the terminal plan');
   assert(activity.some((entry) => entry.kind === 'terminal' && entry.detail.includes('/')), 'publish activity is recorded');
+
+  const declinedDelete = await executor('delete_file', { path: 'old.txt', summary: 'Remove old file' });
+  assert(declinedDelete.includes('declined'));
+  assert(calls.includes('discard:del_1'), 'declined delete is discarded');
+  const allowedDelete = await allowedExecutor('delete_file', { path: 'old.txt', summary: 'Remove old file' });
+  assert(allowedDelete.includes('Deleted old.txt'), 'delete applies through the write plan');
+  assert(activity.some((entry) => entry.kind === 'write' && entry.label === 'Deleted old.txt'), 'delete activity is recorded');
+
+  const declinedRepo = await executor('create_repo', { name: 'ship-app' });
+  assert(declinedRepo.includes('declined'));
+  assert(calls.includes('terminal-discard:repo_1'), 'declined repo creation is discarded');
+  const allowedRepo = await allowedExecutor('create_repo', { name: 'ship-app' });
+  assert(allowedRepo.includes('staged'), 'repo creation applies through the terminal plan');
 
   const gate = createApprovalGate();
   let shown = 0;

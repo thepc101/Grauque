@@ -2887,8 +2887,8 @@ class GrauqueApp {
           const toolBody = bodyEl();
           if (toolBody) toolBody.innerHTML = '';
         },
-        maxRounds: 4,
-        maxCalls: 10
+        maxRounds: 10,
+        maxCalls: 24
       } : null,
       onStatus: (label) => setStatus(label, 'working'),
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
@@ -3352,7 +3352,8 @@ class GrauqueApp {
     }
 
     const isTerminal = plan.kind === 'terminal';
-    const title = isTerminal ? (plan.title || 'Run') : plan.isNew ? 'Write' : 'Update';
+    const isDelete = plan.kind === 'delete';
+    const title = isTerminal ? (plan.title || 'Run') : isDelete ? 'Delete' : plan.isNew ? 'Write' : 'Update';
     const target = isTerminal ? (plan.compact ? '' : plan.command) : plan.path;
     const diffLines = isTerminal
       ? String(plan.preview || plan.command || '').split('\n')
@@ -3372,9 +3373,9 @@ class GrauqueApp {
     const icon = isTerminal
       ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-6-6-6"></path><path d="M12 19h8"></path></svg>'
       : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>';
-    const kicker = isTerminal ? 'Terminal permission' : 'File change';
+    const kicker = isTerminal ? 'Terminal permission' : isDelete ? 'Delete file' : 'File change';
     const summary = plan.summary && plan.summary !== title ? plan.summary : '';
-    const approveLabel = isTerminal && /^Commit & push/.test(String(plan.summary || '')) ? 'Commit & push' : 'Allow';
+    const approveLabel = plan.approveLabel || (isDelete ? 'Delete' : 'Allow');
 
     card.innerHTML = `
       <div class="approval-head">
@@ -3386,7 +3387,7 @@ class GrauqueApp {
         ${isTerminal ? '' : `<span class="approval-count">+${plan.additions ?? 0} −${plan.deletions ?? 0}</span>`}
       </div>
       ${summary ? `<div class="approval-summary">${this.escapeHtml(summary)}</div>` : ''}
-      <details class="approval-diff-details"${isTerminal ? ' open' : ''}>
+      <details class="approval-diff-details"${isTerminal || isDelete ? ' open' : ''}>
         <summary>${isTerminal ? 'Command' : 'View changes'}</summary>
         <div class="approval-diff">${diffHtml || '<div class="diff-line">No changes to show.</div>'}</div>
       </details>

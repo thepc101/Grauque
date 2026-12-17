@@ -412,8 +412,10 @@ class GroqClient {
 
 [Tools]
 You can call tools. Prefer them over answering from memory:
-- To create or update a file in the workspace, call write_file or edit_file. Never paste a file's contents as a code block when you can write it directly.
+- To create or update a file in the workspace, call write_file or edit_file. To remove a file, call delete_file. Never paste a file's contents as a code block when you can write it directly.
 - To check current facts, call web_search. To read a page, call read_url.
+- To build and ship an app end to end: list and read the workspace, write or edit every needed file, verify with the terminal (git status, diff, log), then push. If the folder has an origin remote, call publish with a short commit message. If it is a new project with no remote, call create_repo to initialize, commit, create the GitHub repository, and push in one approved step. Use the terminal for git init, remote, checkout, pull, clone, and other allowed commands when needed.
+- Each write, delete, terminal change, publish, or repository creation shows the user an approval card. Explain briefly what you are about to do and wait for the tool result.
 - Call one tool at a time and wait for its result before continuing.`
       };
       await this.runAgent({

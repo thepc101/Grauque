@@ -23,7 +23,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 ## Why Grauque
 
 - **Local first.** Your key, chats, projects, memories, and skills live on your Mac.
-- **Your files stay yours.** Grauque can read a folder you choose, but it writes only after you approve the diff. A small built-in terminal is confined to that folder, runs an allowlisted set of commands without a shell, and asks before any git change.
+- **Your files stay yours.** Grauque can read a folder you choose, but it writes or deletes only after you approve the diff. A small built-in terminal is confined to that folder, runs an allowlisted set of commands without a shell, and asks before any git change or GitHub push.
 - **Search without another key.** Web search runs from your Mac — no Brave, Google, or Bing API subscription.
 - **A real study partner.** Quizzes, flashcards, study guides, tutoring, and narrated audio overviews, all in the same window as your chat.
 - **Native where it counts.** Typing, scrolling, and buttons stay at display refresh rate; the living backdrop is paced separately at a steady 30 fps.
@@ -39,7 +39,8 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Agent workspace** | Pick a folder, or a **Project** with **branches**, from the message bar. Grauque reads the files, answers with them in context, and proposes changes as a diff. Nothing is written until you approve it. Permission requests dock above the composer, not buried in the transcript. |
 | **Projects & branches** | The sidebar's Projects tab gives coding work a home: each project is a folder with its own chats. Branches are folders inside the project — switch from the message bar, create one in a click. |
 | **Code, at home** | Ask for a function, a fix, or a whole file. Grauque can write code into the workspace, open the result in a side canvas, and keep the conversation beside it. |
-| **Terminal & git** | A small terminal lives inside the workspace: `pwd`, `ls`, `cat`, and `cd`, plus `git status`, `diff`, `log`, `branch`, `show`, `remote`, and `clone`. Cloning, `git add`, `commit`, and `push` wait for approval. **Publish** stages everything, commits, and pushes in one approval. There is no shell, piping, or arbitrary program execution. |
+| **Terminal & git** | A small terminal lives inside the workspace: `pwd`, `ls`, `cat`, and `cd`, plus `git status`, `diff`, `log`, `branch`, `show`, `remote`, `init`, `clone`, `pull`, `checkout`, `add`, `commit`, and `push`. Every change waits for approval. **Publish** stages everything, commits, and pushes in one approval. There is no shell, piping, or arbitrary program execution. |
+| **Ship to GitHub** | Grauque can build an app end to end: read the folder, write, edit, or delete files, verify with git, then **Create GitHub repo** to initialize, commit, create the repository with the GitHub CLI, and push in one approval — or **Publish** to push changes to an existing remote. New repositories default to private. |
 | **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
 
 ### Read
@@ -122,7 +123,7 @@ The living ASCII field is paced by a deadline scheduler at **30 fps**, in both H
 
 - **Your API key stays on this Mac.** It is stored in Grauque's local settings file and sent only to Groq when you make a request.
 - **No telemetry, no analytics, no accounts.** Grauque does not phone home.
-- **Files are read-only until you approve a write.** The agent can list and read inside the workspace you choose; writes go through a reviewable diff first. Its terminal cannot leave that folder, cannot run a shell, and asks before cloning or any `git add`, `commit`, or `push`. **Publish** reviews the staged changes and runs stage, commit, and push as one approved step.
+- **Files are read-only until you approve a change.** The agent can list and read inside the workspace you choose; writes, edits, and deletions go through a reviewable diff first. Its terminal cannot leave that folder, cannot run a shell, and asks before any clone, init, pull, checkout, remote change, `git add`, `commit`, or `push`. **Publish** previews the changes and runs stage, commit, and push as one approved step. **Create GitHub repo** previews the files and runs `gh repo create` as one approved step, and requires the GitHub CLI to be signed in.
 - **Searches leave from your Mac.** Web queries go to the search provider directly, and the pages Grauque reads are the ones cited in the answer.
 - **Everything else is local.** Chats, projects, memories, and skills live under `~/Library/Application Support/Grauque/`; exports are written to your Downloads folder.
 

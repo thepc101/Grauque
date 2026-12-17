@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   agentReadFile: (relativePath) => ipcRenderer.invoke('agent:read-file', relativePath),
   agentPlanWrite: (plan) => ipcRenderer.invoke('agent:plan-write', plan),
   agentPlanEdit: (plan) => ipcRenderer.invoke('agent:plan-edit', plan),
+  agentPlanDelete: (plan) => ipcRenderer.invoke('agent:plan-delete', plan),
   agentApplyPlan: (plan) => ipcRenderer.invoke('agent:apply-plan', plan),
   agentDiscardPlan: (plan) => ipcRenderer.invoke('agent:discard-plan', plan),
   agentOpenFile: (relativePath) => ipcRenderer.invoke('agent:open-file', relativePath),
@@ -62,6 +63,7 @@ contextBridge.exposeInMainWorld('grauqueApi', {
   agentTerminalApply: (payload) => ipcRenderer.invoke('agent:terminal-apply', payload),
   agentTerminalDiscard: (payload) => ipcRenderer.invoke('agent:terminal-discard', payload),
   agentPublish: (payload) => ipcRenderer.invoke('agent:publish', payload),
+  agentCreateRepo: (payload) => ipcRenderer.invoke('agent:create-repo', payload),
 
   // Native macOS speech synthesis (returns data URL for HTML5 <audio>)
   synthesizeSpeech: (options) => ipcRenderer.invoke('tts:synthesize', options),

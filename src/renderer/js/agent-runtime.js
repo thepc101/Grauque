@@ -122,20 +122,40 @@
           ['path', 'old_text', 'new_text']
         ),
         functionTool(
-          'terminal',
-          'Run one limited terminal command inside the workspace. Allowed: pwd, ls [-a], cat <file>, cd [folder], and git status, diff, log, branch, show, remote, clone. git add, commit, push, and clone need user approval. No shell syntax, pipes, redirection, or arbitrary programs. Paths are relative to the terminal cwd returned by the previous call.',
+          'delete_file',
+          'Delete a workspace file. The user must approve the removal before it happens.',
           {
-            command: { type: 'string', description: 'One command, for example: git status --short, git clone https://github.com/owner/repo.git, or cd src.' }
+            path: { type: 'string', description: 'The file path relative to the workspace.' },
+            summary: { type: 'string', description: 'One short sentence describing why it is removed.' }
+          },
+          ['path']
+        ),
+        functionTool(
+          'terminal',
+          'Run one limited terminal command inside the workspace. Allowed: pwd, ls [-a], cat <file>, cd [folder], and git status, diff, log, branch, show, remote [-v], init [-b <branch>], pull [--ff-only] [remote] [branch], checkout [-b <branch> | <branch>], remote add/set-url <name> <url>, clone, add, commit, and push. Any change (clone, init, pull, checkout, remote add/set-url, add, commit, push) needs user approval. No shell syntax, pipes, redirection, or arbitrary programs. Paths are relative to the terminal cwd returned by the previous call.',
+          {
+            command: { type: 'string', description: 'One command, for example: git status --short, git init, git remote add origin https://github.com/owner/repo.git, git clone https://github.com/owner/repo.git, or cd src.' }
           },
           ['command']
         ),
         functionTool(
           'publish',
-          'Stage every workspace change, commit with a message, and push to origin in one approval. Check status and diff first.',
+          'Stage every workspace change, commit with a message, and push to origin in one approval. Check status and diff first. Use after building or editing an app that already has an origin remote.',
           {
             message: { type: 'string', description: 'Short commit message, for example: Add login page.' }
           },
           ['message']
+        ),
+        functionTool(
+          'create_repo',
+          'Create a new GitHub repository from this workspace with the GitHub CLI, then push it in one approval. If the folder is not a git repository it initializes one, commits all files, and creates the remote. Use this to ship a new app to GitHub.',
+          {
+            name: { type: 'string', description: 'Repository name, for example: my-app or owner/my-app.' },
+            visibility: { type: 'string', enum: ['private', 'public'], description: 'Repository visibility. Defaults to private.' },
+            description: { type: 'string', description: 'Optional short repository description.' },
+            message: { type: 'string', description: 'Commit message. Defaults to Initial commit.' }
+          },
+          ['name']
         )
       );
     }
@@ -182,13 +202,14 @@
       const path = applied.path || plan.path;
       const additions = applied.additions == null ? plan.additions : applied.additions;
       const deletions = applied.deletions == null ? plan.deletions : applied.deletions;
-      const verb = plan.isNew ? 'Wrote' : 'Updated';
-      notify({
+      const verb = plan.kind === 'delete' || applied.deleted ? 'Deleted' : plan.isNew ? 'Wrote' : 'Updated';
+      const activity = {
         kind: 'write',
         label: `${verb} ${path}`,
-        detail: `+${additions} −${deletions}`,
-        path
-      });
+        detail: `+${additions} −${deletions}`
+      };
+      if (verb !== 'Deleted') activity.path = path;
+      notify(activity);
       return `${verb} ${path} (+${additions} −${deletions}).`;
     }
 
@@ -324,6 +345,15 @@
           }));
         }
 
+        case 'delete_file': {
+          const relative = String(input.path || '').trim();
+          if (!relative) throw new Error('delete_file needs a path.');
+          return stageWrite(api.agentPlanDelete({
+            path: relative,
+            summary: String(input.summary || '')
+          }));
+        }
+
         case 'terminal': {
           const command = String(input.command || '').trim();
           if (!command) throw new Error('terminal needs a command.');
@@ -366,6 +396,30 @@
             return formatTerminal(applied, result.plan.command || 'git add -A && git commit && git push');
           }
           return formatTerminal(result, 'publish');
+        }
+
+        case 'create_repo': {
+          const name = String(input.name || '').trim();
+          if (!name) throw new Error('create_repo needs a repository name.');
+          const visibility = String(input.visibility || 'private').trim().toLowerCase();
+          if (visibility !== 'public' && visibility !== 'private') throw new Error('visibility must be public or private.');
+          const result = unwrap(await api.agentCreateRepo({
+            name,
+            visibility,
+            description: String(input.description || '').trim(),
+            message: String(input.message || '').trim()
+          }));
+          if (result && result.kind === 'plan') {
+            const applied = await applyTerminalPlan(result.plan);
+            if (!applied) return `The user declined to create the repository: ${name}`;
+            notify({
+              kind: 'terminal',
+              label: `Created repository ${name}`,
+              detail: `in ${applied.cwd || '/'}`
+            });
+            return formatTerminal(applied, result.plan.command || `gh repo create ${name}`);
+          }
+          return formatTerminal(result, `gh repo create ${name}`);
         }
 
         default:

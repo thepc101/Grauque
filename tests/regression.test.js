@@ -182,7 +182,12 @@ assert(read('src/main/workspace-terminal.js').includes('execFile') && !read('src
 assert(read('src/renderer/js/agent-runtime.js').includes("'terminal'"), 'agent tool schema includes the terminal');
 assert(read('src/main/workspace-terminal.js').includes("'clone'") && read('src/renderer/js/agent-runtime.js').includes("'publish'"), 'clone and one-approval publish are wired');
 assert(preloadSrc.includes('agentPublish') && mainProc.includes("agent:publish"), 'publish bridge exists');
-assert(read('src/main/workspace-terminal.js').includes('isCloneUrl') && /MUTATING_GIT = new Set\(\['add', 'commit', 'push', 'clone'\]\)/.test(read('src/main/workspace-terminal.js')), 'clone is approval-gated and URL-checked');
+assert(preloadSrc.includes('agentCreateRepo') && mainProc.includes("agent:create-repo"), 'GitHub repo creation bridge exists');
+assert(read('src/renderer/js/agent-runtime.js').includes("'create_repo'"), 'agent tool schema includes create_repo');
+assert(read('src/main/workspace-terminal.js').includes('isCloneUrl') && /MUTATING_GIT = new Set\(\['add', 'commit', 'push', 'clone', 'init', 'pull', 'checkout'\]\)/.test(read('src/main/workspace-terminal.js')), 'git changes are approval-gated and clone URLs are checked');
+assert(preloadSrc.includes('agentPlanDelete') && mainProc.includes("agent:plan-delete"), 'file delete is approval-gated through the write plan');
+assert(read('src/main/agent-tools.js').includes('function planDelete') && read('src/renderer/js/agent-runtime.js').includes("'delete_file'"), 'delete_file tool is wired');
+assert(app.includes('plan.approveLabel') && app.includes("plan.kind === 'delete'"), 'approval cards use plan labels and delete styling');
 assert(mainProc.includes('agentWorkspace') && mainProc.includes('agentBrowser'), 'agent settings defaults exist');
 assert(mainProc.includes('loadSettings().agentWorkspace'), 'file IPC reads the saved workspace');
 assert(!mainProc.includes('agent:shell'), 'no shell IPC');

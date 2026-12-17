@@ -98,8 +98,94 @@ const terminal = require('../src/main/workspace-terminal');
       assert.strictEqual(published.exitCode, 0, published.output);
       const remoteLog = execFileSync('git', ['--git-dir', bare, 'log', '--oneline'], { encoding: 'utf8' });
       assert(remoteLog.includes('publish smoke'));
+
+      const pull = await terminal.runCommand(root, 'git pull --ff-only');
+      assert.strictEqual(pull.kind, 'plan');
+      const pulled = await terminal.applyPlan(pull.plan.id, root);
+      assert.strictEqual(pulled.exitCode, 0, pulled.output);
     } finally {
       fs.rmSync(bare, { recursive: true, force: true });
+    }
+
+    const init = await terminal.runCommand(root, 'git init');
+    assert.strictEqual(init.kind, 'plan');
+    assert.strictEqual(init.plan.summary, 'Initialize repository');
+    assert(terminal.discardPlan(init.plan.id));
+
+    const remoteAdd = await terminal.runCommand(root, 'git remote add backup https://github.com/octocat/Hello-World.git');
+    assert.strictEqual(remoteAdd.kind, 'plan');
+    assert(remoteAdd.plan.summary.includes('backup'));
+    assert(terminal.discardPlan(remoteAdd.plan.id));
+    const remoteUrl = await terminal.runCommand(root, 'git remote set-url origin https://github.com/octocat/Hello-World.git');
+    assert.strictEqual(remoteUrl.kind, 'plan');
+    assert(terminal.discardPlan(remoteUrl.plan.id));
+    await assert.rejects(terminal.runCommand(root, 'git remote add origin file:///etc'), (error) => error.code === 'BAD_ARGUMENT');
+    await assert.rejects(terminal.runCommand(root, 'git remote add -x https://github.com/x/y.git'), (error) => error.code === 'BAD_ARGUMENT');
+
+    const checkout = await terminal.runCommand(root, 'git checkout -b feature');
+    assert.strictEqual(checkout.kind, 'plan');
+    assert.strictEqual(checkout.plan.summary, 'Create branch feature');
+    assert(terminal.discardPlan(checkout.plan.id));
+    await assert.rejects(terminal.runCommand(root, 'git checkout -- readme.txt'), (error) => error.code === 'BAD_ARGUMENT');
+    await assert.rejects(terminal.runCommand(root, 'git checkout -b "bad;name"'), (error) => error.code === 'BAD_ARGUMENT');
+    await assert.rejects(terminal.runCommand(root, 'git pull --rebase'), (error) => error.code === 'BAD_ARGUMENT');
+
+    const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-fresh-'));
+    try {
+      fs.writeFileSync(path.join(fresh, 'app.js'), 'console.log(1);\n');
+      const freshInit = await terminal.runCommand(fresh, 'git init');
+      const freshInitOut = await terminal.applyPlan(freshInit.plan.id, fresh);
+      assert.strictEqual(freshInitOut.exitCode, 0, freshInitOut.output);
+      assert(fs.existsSync(path.join(fresh, '.git')));
+
+      const freshRemote = await terminal.runCommand(fresh, 'git remote add origin https://github.com/octocat/Hello-World.git');
+      const freshRemoteOut = await terminal.applyPlan(freshRemote.plan.id, fresh);
+      assert.strictEqual(freshRemoteOut.exitCode, 0, freshRemoteOut.output);
+      assert(execFileSync('git', ['remote', '-v'], { cwd: fresh, encoding: 'utf8' }).includes('octocat/Hello-World'));
+
+      const freshCheckout = await terminal.runCommand(fresh, 'git checkout -b feature');
+      const freshCheckoutOut = await terminal.applyPlan(freshCheckout.plan.id, fresh);
+      assert.strictEqual(freshCheckoutOut.exitCode, 0, freshCheckoutOut.output);
+      assert.strictEqual(execFileSync('git', ['branch', '--show-current'], { cwd: fresh, encoding: 'utf8' }).trim(), 'feature');
+    } finally {
+      fs.rmSync(fresh, { recursive: true, force: true });
+    }
+
+    const shipRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-ship-'));
+    const fakeBin = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-gh-bin-'));
+    const ghLog = path.join(fakeBin, 'gh-args.txt');
+    const ghPath = path.join(fakeBin, 'gh');
+    const oldPath = process.env.PATH;
+    try {
+      fs.writeFileSync(path.join(shipRoot, 'index.html'), '<h1>Ship</h1>\n');
+      fs.writeFileSync(ghPath, `#!/bin/sh\nprintf '%s\\n' "$@" > "${ghLog}"\nexit 0\n`, { mode: 0o755 });
+      assert.throws(() => terminal.planCreateRepo(shipRoot, { name: 'bad name' }), (error) => error.code === 'BAD_ARGUMENT');
+      assert.throws(() => terminal.planCreateRepo(shipRoot, { name: 'ok-app', visibility: 'secret' }), (error) => error.code === 'BAD_ARGUMENT');
+      const dismissed = terminal.planCreateRepo(shipRoot, { name: 'ok-app' });
+      assert.strictEqual(dismissed.title, 'Create GitHub repo');
+      assert(terminal.discardPlan(dismissed.id));
+
+      const repoPlan = terminal.planCreateRepo(shipRoot, {
+        name: 'ship-app',
+        visibility: 'public',
+        message: 'Ship app'
+      });
+      assert(repoPlan.preview.includes('git init'));
+      assert(repoPlan.preview.includes('gh repo create ship-app --public --source=. --remote=origin --push'));
+      process.env.PATH = `${fakeBin}:${oldPath}`;
+      const shipped = await terminal.applyPlan(repoPlan.id, shipRoot);
+      assert.strictEqual(shipped.exitCode, 0, shipped.output);
+      assert(fs.existsSync(path.join(shipRoot, '.git')));
+      const ghArgs = fs.readFileSync(ghLog, 'utf8').trim().split('\n');
+      assert(ghArgs.includes('create') && ghArgs.includes('ship-app') && ghArgs.includes('--push'));
+      assert(execFileSync('git', ['log', '--oneline'], { cwd: shipRoot, encoding: 'utf8' }).includes('Ship app'));
+
+      execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example/ship-app.git'], { cwd: shipRoot });
+      assert.throws(() => terminal.planCreateRepo(shipRoot, { name: 'ship-app' }), (error) => error.code === 'REMOTE_EXISTS');
+    } finally {
+      process.env.PATH = oldPath;
+      fs.rmSync(shipRoot, { recursive: true, force: true });
+      fs.rmSync(fakeBin, { recursive: true, force: true });
     }
 
     terminal.__resetForTests();

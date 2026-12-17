@@ -14,10 +14,12 @@ const MAX_COMMIT_MESSAGE_CHARS = 2000;
 const READ_TIMEOUT_MS = 15000;
 const WRITE_TIMEOUT_MS = 30000;
 const CLONE_TIMEOUT_MS = 120000;
+const GH_TIMEOUT_MS = 120000;
 const PLAN_TTL_MS = 10 * 60 * 1000;
 
 const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'branch', 'show', 'remote']);
-const MUTATING_GIT = new Set(['add', 'commit', 'push', 'clone']);
+const MUTATING_GIT = new Set(['add', 'commit', 'push', 'clone', 'init', 'pull', 'checkout']);
+const SAFE_GH_REPO = /^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/)?[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]*$/;
 const SAFE_REMOTE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const SHELL_CHARS = new Set([';', '&', '|', '<', '>', '`', '$', '(', ')']);
@@ -184,9 +186,49 @@ function parseShowArgs(rootReal, cwdAbsolute, args) {
 }
 
 function parseRemoteArgs(args) {
-  for (const arg of args) {
-    if (arg !== '-v' && arg !== '--verbose') throw badArgument('Use git remote or git remote -v.');
+  if (args.length === 0) return { mutating: false };
+  if (args.every((arg) => arg === '-v' || arg === '--verbose')) return { mutating: false };
+  const [action, name, url, ...extra] = args;
+  if (action !== 'add' && action !== 'set-url') {
+    throw badArgument('Use git remote -v, git remote add <name> <url>, or git remote set-url <name> <url>.');
   }
+  if (!name || !url || extra.length > 0) throw badArgument(`git remote ${action} takes a name and URL.`);
+  checkRemote(name);
+  if (!isCloneUrl(url)) throw badArgument('Remote URLs must be https://, ssh://, or git@host:folder.');
+  return { mutating: true };
+}
+
+function parseInitArgs(args) {
+  if (args.length === 0) return;
+  if ((args[0] === '-b' || args[0] === '--initial-branch') && args.length === 2) {
+    checkRef(args[1]);
+    return;
+  }
+  throw badArgument('git init takes no arguments or -b <branch>.');
+}
+
+function parsePullArgs(args) {
+  const refs = [];
+  for (const arg of args) {
+    if (arg === '--ff-only') continue;
+    if (arg.startsWith('-')) throw badArgument(`git pull does not allow ${arg} here.`);
+    refs.push(arg);
+  }
+  if (refs.length > 2) throw badArgument('git pull takes at most a remote and a branch.');
+  if (refs[0]) checkRemote(refs[0]);
+  if (refs[1]) checkRef(refs[1]);
+}
+
+function parseCheckoutArgs(args) {
+  if (args[0] === '-b') {
+    if (args.length !== 2) throw badArgument('git checkout -b needs one branch name.');
+    checkRef(args[1]);
+    return;
+  }
+  if (args.length !== 1 || args[0].startsWith('-')) {
+    throw badArgument('Use git checkout -b <branch> or git checkout <branch>.');
+  }
+  checkRef(args[0]);
 }
 
 function parseAddArgs(rootReal, cwdAbsolute, args) {
@@ -298,16 +340,20 @@ function parseGit(rootReal, cwdAbsolute, args) {
     throw badArgument(`git ${sub} is not available. Allowed: ${[...READ_ONLY_GIT, ...MUTATING_GIT].join(', ')}.`);
   }
 
+  let remoteMutating = false;
   switch (sub) {
     case 'status': parseStatusArgs(rootReal, cwdAbsolute, rest); break;
     case 'diff': parseDiffArgs(rootReal, cwdAbsolute, rest); break;
     case 'log': parseLogArgs(rootReal, cwdAbsolute, rest); break;
     case 'branch': parseBranchArgs(rest); break;
     case 'show': parseShowArgs(rootReal, cwdAbsolute, rest); break;
-    case 'remote': parseRemoteArgs(rest); break;
+    case 'remote': remoteMutating = parseRemoteArgs(rest).mutating; break;
     case 'add': parseAddArgs(rootReal, cwdAbsolute, rest); break;
     case 'commit': parseCommitArgs(rest); break;
     case 'push': parsePushArgs(rest); break;
+    case 'init': parseInitArgs(rest); break;
+    case 'pull': parsePullArgs(rest); break;
+    case 'checkout': parseCheckoutArgs(rest); break;
     case 'clone': {
       const clone = parseCloneArgs(rootReal, cwdAbsolute, rest);
       return {
@@ -326,7 +372,7 @@ function parseGit(rootReal, cwdAbsolute, args) {
     op: 'git',
     sub,
     args: rest,
-    mutating: MUTATING_GIT.has(sub)
+    mutating: MUTATING_GIT.has(sub) || remoteMutating
   };
 }
 
@@ -444,6 +490,43 @@ function runGit(root, cwdAbsolute, args, timeout) {
   });
 }
 
+function runProgram(file, args, cwdAbsolute, timeout) {
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat', PAGER: 'cat' };
+  return new Promise((resolve) => {
+    execFile(file, args, {
+      cwd: cwdAbsolute,
+      timeout,
+      maxBuffer: MAX_BUFFER_BYTES,
+      env
+    }, (error, stdout, stderr) => {
+      const { text, truncated } = capOutput(`${stdout || ''}${stderr || ''}`);
+      if (error && error.code === 'ENOENT') {
+        resolve({
+          output: `${file} is not installed. Install GitHub CLI (gh) and sign in, or add a remote and use publish.`,
+          exitCode: 127,
+          truncated: false
+        });
+      } else if (error && (error.killed || error.signal)) {
+        resolve({ output: `${text}${text ? '\n' : ''}Command timed out after ${Math.round(timeout / 1000)}s.`, exitCode: 124, truncated: true });
+      } else if (error) {
+        resolve({
+          output: text || String(error.message || 'The command failed.'),
+          exitCode: typeof error.code === 'number' ? error.code : 1,
+          truncated
+        });
+      } else {
+        resolve({ output: text || '(no output)', exitCode: 0, truncated });
+      }
+    });
+  });
+}
+
+function displayCommand(file, args) {
+  return [file, ...args.map((arg) => (
+    /^[A-Za-z0-9_.,:=/@%+-]+$/.test(arg) ? arg : JSON.stringify(arg)
+  ))].join(' ');
+}
+
 function describePlan(parsed) {
   if (parsed.sub === 'add') return 'Stage changes';
   if (parsed.sub === 'commit') {
@@ -452,6 +535,12 @@ function describePlan(parsed) {
   }
   if (parsed.sub === 'push') return 'Push to remote';
   if (parsed.sub === 'clone') return 'Clone repository';
+  if (parsed.sub === 'init') return 'Initialize repository';
+  if (parsed.sub === 'pull') return 'Pull changes';
+  if (parsed.sub === 'remote') return `${parsed.args[0] === 'set-url' ? 'Update' : 'Add'} remote ${parsed.args[1]}`;
+  if (parsed.sub === 'checkout') {
+    return parsed.args[0] === '-b' ? `Create branch ${parsed.args[1]}` : `Switch to ${parsed.args[0]}`;
+  }
   return `git ${parsed.sub}`;
 }
 
@@ -471,6 +560,7 @@ function stagePlan(root, command, parsed) {
     sub: parsed.sub,
     args: parsed.args,
     title: planTitle(parsed),
+    approveLabel: parsed.sub === 'clone' ? 'Clone' : '',
     summary: describePlan(parsed),
     preview: `$ ${command}\n(cwd: ${displayCwd(ctx.relative)})`,
     createdAt: Date.now()
@@ -487,6 +577,7 @@ function publicPlan(plan) {
     path: plan.command,
     title: plan.title || '',
     compact: Boolean(plan.compact),
+    approveLabel: plan.approveLabel || '',
     summary: plan.summary,
     preview: plan.preview,
     additions: 0,
@@ -595,6 +686,7 @@ function planPublish(root, options = {}) {
     command,
     title: 'Commit & push',
     compact: true,
+    approveLabel: 'Commit & push',
     summary: `Commit & push: ${message}`,
     preview: lines.join('\n'),
     message,
@@ -635,6 +727,124 @@ function publishResult(plan, sections, exitCode) {
   };
 }
 
+function planCreateRepo(root, options = {}) {
+  const ctx = cwdFor(root);
+  const name = String(options.name == null ? '' : options.name).trim();
+  if (!SAFE_GH_REPO.test(name)) throw badArgument('Use a repository name like my-app or owner/my-app.');
+  const visibility = String(options.visibility == null || options.visibility === '' ? 'private' : options.visibility).toLowerCase();
+  if (visibility !== 'public' && visibility !== 'private') throw badArgument('Choose public or private visibility.');
+  const description = String(options.description == null ? '' : options.description).replace(/[\r\n]+/g, ' ').trim();
+  if (description.length > 200) throw badArgument('That repository description is too long.');
+  const message = normalizePublishMessage(options.message == null || options.message === '' ? 'Initial commit' : options.message);
+
+  let origin = '';
+  try {
+    origin = execFileSync('git', ['--no-pager', 'remote', 'get-url', 'origin'], {
+      cwd: ctx.absolute,
+      timeout: 5000,
+      encoding: 'utf8',
+      env: gitEnv(),
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim();
+  } catch {
+    origin = '';
+  }
+  if (origin) throw new AgentToolError('REMOTE_EXISTS', 'This folder already has an origin remote. Use publish instead.');
+
+  const ghArgs = ['repo', 'create', name, `--${visibility}`];
+  if (description) ghArgs.push('--description', description);
+  ghArgs.push('--source=.', '--remote=origin', '--push');
+  const ghCommand = displayCommand('gh', ghArgs);
+  const lines = [
+    '$ git init',
+    '$ git add -A',
+    `$ git commit -m ${JSON.stringify(message)}`,
+    `$ ${ghCommand}`,
+    `(cwd: ${displayCwd(ctx.relative)})`
+  ];
+  let status = '';
+  try {
+    status = capOutput(execFileSync('git', ['--no-pager', 'status', '--short'], {
+      cwd: ctx.absolute,
+      timeout: 5000,
+      encoding: 'utf8',
+      maxBuffer: MAX_BUFFER_BYTES,
+      env: gitEnv(),
+      stdio: ['ignore', 'pipe', 'ignore']
+    })).text;
+  } catch {
+    status = '';
+  }
+  lines.push('', status ? `Files to publish:\n${status}` : 'All files in this folder will be added.');
+
+  const plan = {
+    id: `term_${crypto.randomUUID()}`,
+    kind: 'terminal',
+    action: 'create-repo',
+    root: ctx.root,
+    cwdRelative: ctx.relative,
+    command: ghCommand,
+    title: 'Create GitHub repo',
+    compact: true,
+    approveLabel: 'Create & push',
+    summary: `Create GitHub repo & push: ${name} (${visibility})`,
+    preview: lines.join('\n'),
+    name,
+    visibility,
+    description,
+    message,
+    createdAt: Date.now()
+  };
+  plans.set(plan.id, plan);
+  return publicPlan(plan);
+}
+
+async function runCreateRepo(plan, cwdAbsolute) {
+  const sections = [];
+  let top = null;
+  try {
+    top = await runGit(plan.root, cwdAbsolute, ['rev-parse', '--show-toplevel'], READ_TIMEOUT_MS);
+  } catch {
+    top = null;
+  }
+  let atRoot = false;
+  if (top && top.exitCode === 0) {
+    try {
+      atRoot = fs.realpathSync(path.resolve(top.output.trim())) === fs.realpathSync(cwdAbsolute);
+    } catch {
+      atRoot = false;
+    }
+  }
+  if (!atRoot) {
+    const init = await runGit(plan.root, cwdAbsolute, ['init'], WRITE_TIMEOUT_MS);
+    sections.push({ label: '$ git init', result: init });
+    if (init.exitCode !== 0) return publishResult(plan, sections, init.exitCode);
+  }
+
+  const add = await runGit(plan.root, cwdAbsolute, ['add', '-A'], WRITE_TIMEOUT_MS);
+  sections.push({ label: '$ git add -A', result: add });
+  if (add.exitCode !== 0) return publishResult(plan, sections, add.exitCode);
+
+  const status = await runGit(plan.root, cwdAbsolute, ['status', '--porcelain'], READ_TIMEOUT_MS);
+  const head = await runGit(plan.root, cwdAbsolute, ['rev-parse', '--verify', 'HEAD'], READ_TIMEOUT_MS);
+  const statusText = status.exitCode === 0 ? status.output.trim() : '';
+  const hasChanges = Boolean(statusText) && statusText !== '(no output)';
+  if (hasChanges || head.exitCode !== 0) {
+    const commitArgs = ['commit', '-m', plan.message];
+    if (!hasChanges) commitArgs.push('--allow-empty');
+    const commit = await runGit(plan.root, cwdAbsolute, commitArgs, WRITE_TIMEOUT_MS);
+    sections.push({ label: `$ git commit -m ${JSON.stringify(plan.message)}`, result: commit });
+    if (commit.exitCode !== 0) return publishResult(plan, sections, commit.exitCode);
+  }
+
+  const ghArgs = ['repo', 'create', plan.name, `--${plan.visibility}`];
+  if (plan.description) ghArgs.push('--description', plan.description);
+  ghArgs.push('--source=.', '--remote=origin', '--push');
+  const gh = await runProgram('gh', ghArgs, cwdAbsolute, GH_TIMEOUT_MS);
+  sections.push({ label: `$ ${displayCommand('gh', ghArgs)}`, result: gh });
+  return publishResult(plan, sections, gh.exitCode);
+}
+
 function takePlan(id, root) {
   const plan = plans.get(String(id || ''));
   if (!plan) throw new AgentToolError('PLAN_MISSING', 'That command approval is no longer available.');
@@ -665,8 +875,9 @@ function takePlan(id, root) {
 async function applyPlan(id, root) {
   const { plan, cwdAbsolute } = takePlan(id, root);
   if (plan.action === 'publish') return runPublish(plan, cwdAbsolute);
+  if (plan.action === 'create-repo') return runCreateRepo(plan, cwdAbsolute);
 
-  const timeout = plan.sub === 'clone' ? CLONE_TIMEOUT_MS : WRITE_TIMEOUT_MS;
+  const timeout = plan.sub === 'clone' || plan.sub === 'pull' ? CLONE_TIMEOUT_MS : WRITE_TIMEOUT_MS;
   const result = await runGit(plan.root, cwdAbsolute, [plan.sub, ...plan.args], timeout);
   if (plan.sub === 'clone' && result.exitCode === 0) {
     try {
@@ -697,6 +908,7 @@ module.exports = {
   parseTokens,
   runCommand,
   planPublish,
+  planCreateRepo,
   applyPlan,
   discardPlan,
   __resetForTests,

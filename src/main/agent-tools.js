@@ -405,6 +405,34 @@ function planEdit({ root, relativePath, oldText, newText, summary = '', now = Da
   return publicPlan(stored);
 }
 
+function planDelete({ root, relativePath, summary = '', now = Date.now() }) {
+  const current = readWorkspaceText(root, relativePath);
+  const relative = toWorkspacePath(current.rootReal, current.target);
+  if (!relative) {
+    throw new AgentToolError('NOT_A_FILE', 'That path is not a file.');
+  }
+  const diff = makeDiff(current.content, '');
+  const id = `plan_${crypto.randomUUID()}`;
+  const plan = {
+    id,
+    kind: 'delete',
+    root: current.rootReal,
+    path: relative,
+    summary: String(summary || ''),
+    content: '',
+    beforeHash: sha256(current.content),
+    beforeExists: true,
+    diff,
+    additions: 0,
+    deletions: diff.deletions,
+    bytes: 0,
+    isNew: false,
+    createdAt: now
+  };
+  plans.set(id, plan);
+  return publicPlan(plan);
+}
+
 function applyPlan(id, { now = Date.now() } = {}) {
   const plan = plans.get(id);
   if (!plan) {
@@ -423,6 +451,23 @@ function applyPlan(id, { now = Date.now() } = {}) {
   if (current.exists && sha256(current.content) !== plan.beforeHash) {
     plans.delete(id);
     throw new AgentToolError('CONFLICT', 'That file changed while the write was waiting for approval.');
+  }
+
+  if (plan.kind === 'delete') {
+    try {
+      fs.unlinkSync(current.target);
+    } catch (error) {
+      throw new AgentToolError('WRITE_FAILED', `The file could not be deleted: ${error.message}`);
+    }
+    plans.delete(id);
+    return {
+      path: plan.path,
+      bytes: 0,
+      additions: 0,
+      deletions: plan.deletions,
+      isNew: false,
+      deleted: true
+    };
   }
 
   const parent = path.dirname(current.target);
@@ -504,6 +549,7 @@ module.exports = {
   mkdir,
   planWrite,
   planEdit,
+  planDelete,
   applyPlan,
   discardPlan,
   __resetPlansForTests,

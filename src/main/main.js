@@ -480,6 +480,14 @@ ipcMain.handle('agent:plan-edit', (_event, plan = {}) => {
   }));
 });
 
+ipcMain.handle('agent:plan-delete', (_event, plan = {}) => {
+  return agentResult(() => agentTools.planDelete({
+    root: getAgentWorkspace(),
+    relativePath: plan.path,
+    summary: plan.summary || ''
+  }));
+});
+
 ipcMain.handle('agent:apply-plan', (_event, payload = {}) => {
   return agentResult(() => agentTools.applyPlan(typeof payload === 'string' ? payload : payload.id));
 });
@@ -515,6 +523,16 @@ ipcMain.handle('agent:publish', (_event, payload = {}) => {
     getAgentWorkspace(),
     { message: typeof payload === 'string' ? payload : payload.message }
   ));
+});
+
+ipcMain.handle('agent:create-repo', (_event, payload = {}) => {
+  const options = payload && typeof payload === 'object' ? payload : { name: payload };
+  return agentResult(() => workspaceTerminal.planCreateRepo(getAgentWorkspace(), {
+    name: options.name,
+    visibility: options.visibility,
+    description: options.description,
+    message: options.message
+  }));
 });
 
 ipcMain.handle('agent:open-file', (_event, payload = {}) => {

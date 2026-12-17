@@ -4,7 +4,7 @@ const os = require('os');
 const path = require('path');
 const {
   AgentToolError, resolveInside, listFiles, readFile, MAX_READ_CHARS,
-  planWrite, planEdit, applyPlan, discardPlan, makeDiff, __resetPlansForTests,
+  planWrite, planEdit, planDelete, applyPlan, discardPlan, makeDiff, __resetPlansForTests,
   detectBrowsers
 } = require('../src/main/agent-tools');
 
@@ -86,6 +86,26 @@ try {
   assert.strictEqual(diff.deletions, 1);
   assert(diff.text.includes('-b') && diff.text.includes('+c'));
   console.log('agent-tools writes: ok');
+
+  const doomed = path.join(root, 'notes', 'old.md');
+  fs.writeFileSync(doomed, 'line one\nline two\n');
+  const deletePlan = planDelete({ root, relativePath: 'notes/old.md', summary: 'Remove old note' });
+  assert.strictEqual(deletePlan.kind, 'delete');
+  assert.strictEqual(deletePlan.deletions, 2);
+  assert(deletePlan.diff.text.includes('-line one'));
+  assert.strictEqual(fs.existsSync(doomed), true, 'delete is staged');
+  assert.throws(() => planDelete({ root, relativePath: 'missing.md' }), (e) => e.code === 'NOT_FOUND');
+  assert.throws(() => planDelete({ root, relativePath: '../outside.txt' }), (e) => e.code === 'OUTSIDE_WORKSPACE');
+  const conflictDelete = planDelete({ root, relativePath: 'notes/old.md' });
+  fs.writeFileSync(doomed, 'changed after planning\n');
+  assert.throws(() => applyPlan(conflictDelete.id), (e) => e.code === 'CONFLICT');
+  assert.strictEqual(fs.existsSync(doomed), true, 'conflict keeps the file');
+  fs.writeFileSync(doomed, 'line one\nline two\n');
+  const deleted = applyPlan(deletePlan.id);
+  assert.strictEqual(deleted.deleted, true);
+  assert.strictEqual(fs.existsSync(doomed), false);
+  assert.throws(() => applyPlan(deletePlan.id), (e) => e.code === 'PLAN_MISSING');
+  console.log('agent-tools deletes: ok');
 
   const apps = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-browsers-'));
   try {
