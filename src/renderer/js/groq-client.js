@@ -115,6 +115,20 @@ class GroqClient {
       .filter((name) => typeof name === 'string' && name.trim());
   }
 
+  // Credit-efficient repeats: only read-only tool calls may reuse a cached
+  // result. A write, commit, publish, or cd clears the cache so a later
+  // git status / read_file never reports stale state from before the change.
+  static isCacheableToolCall(name, args = {}) {
+    if (['web_search', 'read_url', 'list_files', 'read_file'].includes(name)) return true;
+    if (name !== 'terminal') return false;
+    const command = String(args && args.command != null ? args.command : '').trim();
+    if (!command) return false;
+    if (/^(?:pwd|ls|cat)(?:\s|$)/.test(command)) return true;
+    if (/^git\s+(?:status|diff|log|branch|show)(?:\s|$)/.test(command)) return true;
+    if (/^git\s+remote(?:\s+-v)?\s*$/.test(command)) return true;
+    return false;
+  }
+
   // Only describe tools that were actually sent for this request. A stale
   // prompt that advertises terminal/file tools makes the model hallucinate
   // tool names like "exec" when no workspace is selected.
@@ -719,37 +733,40 @@ class GroqClient {
         const executeStart = performance.now();
         let toolResult = '';
         let normalizedArgs = String(call.function.arguments || '{}').trim();
+        let args = null;
         try {
-          normalizedArgs = JSON.stringify(JSON.parse(normalizedArgs));
-        } catch (_) {
-          // Keep the raw string for malformed arguments.
+          args = GroqClient.parseToolCallArguments(call);
+          normalizedArgs = JSON.stringify(args);
+        } catch (error) {
+          // Keep malformed arguments out of the cache; return the parse error.
+          args = null;
+          toolResult = `Error: ${error.message}`;
         }
         const callKey = `${call.function.name}:${normalizedArgs}`;
-        if (seenToolCalls.has(callKey)) {
+        const cacheable = Boolean(args) && GroqClient.isCacheableToolCall(call.function.name, args);
+        if (cacheable && seenToolCalls.has(callKey)) {
           // Models sometimes loop on git status. Replaying the cached result
           // avoids an extra execution and makes it clear nothing changed.
           const prior = seenToolCalls.get(callKey);
           toolResult = `Already ran ${call.function.name} with the same arguments; the result is unchanged:\n${prior.slice(0, 800)}\nDo not repeat this call.`;
-        } else {
+        } else if (args) {
           try {
-            let args = null;
-            try {
-              args = GroqClient.parseToolCallArguments(call);
-            } catch (error) {
-              toolResult = `Error: ${error.message}`;
+            if (typeof executeTool !== 'function') {
+              throw new Error('No tool executor is available.');
             }
-            if (args) {
-              if (typeof executeTool !== 'function') {
-                throw new Error('No tool executor is available.');
-              }
-              toolResult = await executeTool(call.function.name, args);
-            }
+            toolResult = await executeTool(call.function.name, args);
           } catch (error) {
             toolResult = `Error: ${error && error.message ? error.message : String(error)}`;
           } finally {
             toolWaitMs += performance.now() - executeStart;
           }
-          seenToolCalls.set(callKey, String(toolResult == null ? '' : toolResult));
+          if (cacheable) {
+            seenToolCalls.set(callKey, String(toolResult == null ? '' : toolResult));
+          } else {
+            // Anything that can change workspace state (writes, git changes,
+            // cd, publish, repo creation) invalidates prior reads.
+            seenToolCalls.clear();
+          }
         }
 
         if (this.agentRunCancelled) {
