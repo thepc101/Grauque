@@ -36,7 +36,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 
 | | |
 |---|---|
-| **Agent workspace** | Pick a folder, or a **Project** with **branches**, from the message bar. Grauque reads the files, answers with them in context, and proposes changes as a diff. Nothing is written until you approve it. Permission requests dock above the composer, not buried in the transcript. |
+| **Agent workspace** | Pick a folder, or a **Project** with **branches**, from the message bar. Grauque reads the files, answers with them in context, and proposes changes as a diff. Nothing is written until you approve it. Permission requests dock above the composer as a quiet inline prompt, not buried in the transcript. |
 | **Projects & branches** | The sidebar's Projects tab gives coding work a home: each project is a folder with its own chats. Branches are folders inside the project — switch from the message bar, create one in a click. |
 | **Code, at home** | Ask for a function, a fix, or a whole file. Grauque can write code into the workspace, open the result in a side canvas, and keep the conversation beside it. |
 | **Terminal & git** | A small terminal lives inside the workspace: `pwd`, `ls`, `cat`, and `cd`, plus `git status`, `diff`, `log`, `branch`, `show`, `remote`, `init`, `clone`, `pull`, `checkout`, `add`, `commit`, and `push`. Git discovery is confined to the chosen folder even when a parent folder is also a repository. Every change waits for approval. **Publish** stages everything, commits, and pushes in one approval. There is no shell, piping, or arbitrary program execution. |

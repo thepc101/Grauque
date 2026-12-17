@@ -223,6 +223,18 @@ assert(app.includes('openCodePanelFromMessage') && app.includes('closeCodePanel'
 const css = read('src/renderer/css/claude.css');
 assert(/\.code-panel\.open\s*\{/.test(css), 'code panel has an open state');
 
+// 4.3.4: sidebar orb + Chats/Projects toggle restored, quiet permission card.
+assert(/<div class="brand-title-row">\s*<svg data-orb="idle" data-orb-size="20" aria-hidden="true"><\/svg>\s*<span class="brand-name">Grauque<\/span>/.test(html), 'sidebar brand restores the Grauque orb');
+assert(/\.brand-title-row\s*\{[^}]*gap:\s*10px/s.test(css) && /\.brand-title-row svg\s*\{[^}]*color:/s.test(css), 'brand orb sits beside the wordmark');
+assert(/\.sidebar-tabs\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*0\.04\)/s.test(css) && /\.sidebar-tab\.active\s*\{[^}]*background:\s*rgba\(255,\s*255,\s*255,\s*0\.08\)/s.test(css), 'Chats/Projects uses the old segmented toggle');
+assert(!css.includes('.sidebar-tab.active::after'), 'old underline tab style removed');
+const approvalMarkup = app.slice(app.indexOf('showApprovalCard(msg, idx) {'), app.indexOf('  declineApproval() {'));
+assert(!approvalMarkup.includes('approval-icon') && !approvalMarkup.includes('approval-kicker') && !approvalMarkup.includes('approval-count'), 'permission card has no icon tile, kicker, or count pill');
+assert(!css.includes('.approval-icon') && !css.includes('.approval-kicker') && !css.includes('.approval-count'), 'old permission card clutter styles removed');
+assert(/\.approval-actions \.btn-primary\s*\{[^}]*border-radius:\s*6px/s.test(css) && !/\.approval-card\s*\{[^}]*linear-gradient/s.test(css), 'permission actions stay flat and quiet');
+assert(approvalMarkup.includes('approval-diff-details') && approvalMarkup.includes('approval-cancel'), 'permission details and controls stay wired');
+assert(/\.diff-line\.add\s*\{[^}]*color:\s*#56d364/s.test(css) && /\.diff-line\.del\s*\{[^}]*color:\s*#ff7b72/s.test(css), 'permission diff marks additions green and deletions red');
+
 // Composer agent chips + Agent settings (Task 9, restyled flat per user).
 assert(!html.includes('btn-browse-chip') && !html.includes('btn-files-chip'), 'no pills in the composer');
 assert(html.includes('id="settings-agent-browsers"'), 'browser picker lives in settings');
