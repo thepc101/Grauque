@@ -1063,6 +1063,8 @@ class GrauqueApp {
           this.closeCodePanel();
         } else if (this.canvasPanel?.classList.contains('open')) {
           this.closeCanvas();
+        } else if (document.querySelector('#approval-dock .approval-card')) {
+          this.declineApproval();
         }
       }
     });
@@ -3351,7 +3353,7 @@ class GrauqueApp {
 
     const isTerminal = plan.kind === 'terminal';
     const title = isTerminal ? (plan.title || 'Run') : plan.isNew ? 'Write' : 'Update';
-    const target = isTerminal ? (plan.title ? '' : plan.command) : plan.path;
+    const target = isTerminal ? (plan.compact ? '' : plan.command) : plan.path;
     const diffLines = isTerminal
       ? String(plan.preview || plan.command || '').split('\n')
       : String(plan.diff?.text || '')
@@ -3364,22 +3366,33 @@ class GrauqueApp {
       if (line.startsWith('+')) return `<div class="diff-line add">${escaped}</div>`;
       if (line.startsWith('-')) return `<div class="diff-line del">${escaped}</div>`;
       if (line.startsWith('@@')) return `<div class="diff-line hunk">${escaped}</div>`;
+      if (line.startsWith('$')) return `<div class="diff-line cmd">${escaped}</div>`;
       return `<div class="diff-line">${escaped}</div>`;
     }).join('');
+    const icon = isTerminal
+      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-6-6-6"></path><path d="M12 19h8"></path></svg>'
+      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>';
+    const kicker = isTerminal ? 'Terminal permission' : 'File change';
+    const summary = plan.summary && plan.summary !== title ? plan.summary : '';
+    const approveLabel = isTerminal && /^Commit & push/.test(String(plan.summary || '')) ? 'Commit & push' : 'Allow';
 
     card.innerHTML = `
       <div class="approval-head">
-        <span class="approval-title">${this.escapeHtml(title)}${target ? ` ${this.escapeHtml(target)}` : ''}</span>
+        <span class="approval-icon" aria-hidden="true">${icon}</span>
+        <div class="approval-heading">
+          <div class="approval-kicker">${kicker}</div>
+          <div class="approval-title">${this.escapeHtml(title)}${target ? ` <span class="approval-target">${this.escapeHtml(target)}</span>` : ''}</div>
+        </div>
         ${isTerminal ? '' : `<span class="approval-count">+${plan.additions ?? 0} −${plan.deletions ?? 0}</span>`}
       </div>
-      ${plan.summary && plan.summary !== title ? `<div class="approval-summary">${this.escapeHtml(plan.summary)}</div>` : ''}
-      <details class="approval-diff-details">
-        <summary>${isTerminal ? 'View command' : 'View changes'}</summary>
+      ${summary ? `<div class="approval-summary">${this.escapeHtml(summary)}</div>` : ''}
+      <details class="approval-diff-details"${isTerminal ? ' open' : ''}>
+        <summary>${isTerminal ? 'Command' : 'View changes'}</summary>
         <div class="approval-diff">${diffHtml || '<div class="diff-line">No changes to show.</div>'}</div>
       </details>
       <div class="approval-actions">
-        <button class="btn-secondary approval-cancel">Cancel</button>
-        <button class="btn-primary approval-allow">Allow</button>
+        <button type="button" class="btn-secondary approval-cancel">Cancel</button>
+        <button type="button" class="btn-primary approval-allow">${approveLabel}</button>
       </div>
     `;
 

@@ -457,9 +457,7 @@ function describePlan(parsed) {
 
 function planTitle(parsed) {
   if (parsed.sub === 'clone') return 'Clone repository';
-  if (parsed.sub === 'push') return 'Push to remote';
-  if (parsed.sub === 'add') return 'Stage changes';
-  return describePlan(parsed);
+  return '';
 }
 
 function stagePlan(root, command, parsed) {
@@ -487,7 +485,8 @@ function publicPlan(plan) {
     kind: 'terminal',
     command: plan.command,
     path: plan.command,
-    title: plan.title || plan.command,
+    title: plan.title || '',
+    compact: Boolean(plan.compact),
     summary: plan.summary,
     preview: plan.preview,
     additions: 0,
@@ -595,6 +594,7 @@ function planPublish(root, options = {}) {
     cwdRelative: ctx.relative,
     command,
     title: 'Commit & push',
+    compact: true,
     summary: `Commit & push: ${message}`,
     preview: lines.join('\n'),
     message,
