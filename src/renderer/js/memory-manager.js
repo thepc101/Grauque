@@ -587,7 +587,11 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
     });
   }
 
-  showToast(message) {
+  showToast(message, options = {}) {
+    if (this.app && typeof this.app.showToast === 'function') {
+      this.app.showToast(message, options);
+      return;
+    }
     if (typeof document === 'undefined') return;
     if (typeof document.createElement !== 'function' || !document.body) return;
     let toast = document.getElementById('grauque-toast');

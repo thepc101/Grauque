@@ -300,6 +300,21 @@ assert(/\.update-pill\.is-available::before,\s*\.update-pill\.is-downloading::be
 assert(/@keyframes\s+update-shine\s*\{/.test(css), 'shine border keyframes exist');
 assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.update-pill::before\s*\{[^}]*animation:\s*none/s.test(css), 'reduced motion stills the shine border');
 
+// 4.4.0: BeUI components adapted beside Morphing Tabs — Thinking Shimmer,
+// Agent Progress, and Animated Toast Stack.
+assert(/\.status-label\s*\{[^}]*background-clip:\s*text/s.test(css) && /\.status-label\s*\{[^}]*animation:\s*status-shimmer/s.test(css), 'thinking shimmer runs on the live status label');
+assert(/@keyframes\s+status-shimmer\s*\{/.test(css), 'thinking shimmer keyframes exist');
+assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.status-label\s*\{[^}]*animation:\s*none[^}]*background:\s*none/s.test(css), 'reduced motion stills the thinking shimmer');
+assert(/\.status-elapsed\s*\{[^}]*font-variant-numeric:\s*tabular-nums/s.test(css), 'agent progress timer uses tabular numerals');
+assert(html.indexOf('js/agent-progress.js') !== -1 && html.indexOf('js/agent-progress.js') < html.indexOf('js/app.js'), 'agent progress helper loads before app');
+assert(app.includes('AgentProgress.formatElapsed'), 'live status uses the Agent Progress formatter');
+assert(app.includes('status-elapsed'), 'live status renders the elapsed timer');
+assert(html.indexOf('js/toast-stack.js') !== -1 && html.indexOf('js/toast-stack.js') < html.indexOf('js/app.js'), 'toast stack helper loads before app');
+assert(html.includes('id="toast-stack"'), 'toast stack container exists');
+assert(app.includes('new window.ToastStack('), 'app creates the toast stack');
+assert(css.includes('.toast-stack') && css.includes('.toast-item') && /@keyframes\s+toast-enter\s*\{/.test(css), 'toast stack styles exist');
+assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.toast-item\s*\{[^}]*animation:\s*none/s.test(css), 'reduced motion stills toast enter animation');
+
 // Hidden means hidden: no CSS display rule may resurrect a hidden shell.
 assert(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), 'hidden attribute always wins over display rules');
 

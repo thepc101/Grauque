@@ -2481,7 +2481,16 @@ class GrauqueApp {
     this.showToast('Response saved as Markdown');
   }
 
-  showToast(message) {
+  showToast(message, options = {}) {
+    if (typeof window.ToastStack === 'function') {
+      if (!this.toastStack) {
+        this.toastStack = new window.ToastStack({
+          container: document.getElementById('toast-stack')
+        });
+      }
+      this.toastStack.show(message, options);
+      return;
+    }
     let toast = document.getElementById('grauque-toast');
     if (!toast) {
       toast = document.createElement('div');
@@ -2647,6 +2656,7 @@ class GrauqueApp {
         <div class="assistant-content-wrapper">
           <div class="assistant-status" id="status-row-${assistantIndex}">
             <span class="status-label" id="status-${assistantIndex}">Thinking</span>
+            <span class="status-elapsed" id="elapsed-${assistantIndex}"></span>
             <span class="status-speed" id="speed-${assistantIndex}"></span>
           </div>
           <div id="reasoning-wrapper-${assistantIndex}"></div>
@@ -2670,7 +2680,9 @@ class GrauqueApp {
       assistantMsg,
       startedAt: Date.now(),
       steps: [],
-      cancelled: false
+      cancelled: false,
+      timer: null,
+      updateElapsed: null
     };
     this.activeRun = runState;
     const runStartedAt = this.activeRun.startedAt;
@@ -2685,6 +2697,7 @@ class GrauqueApp {
     const reasoningWrapEl = () => runEl('reasoning-wrapper');
     const speedEl = () => runEl('speed');
     const statusEl = () => runEl('status');
+    const elapsedEl = () => runEl('elapsed');
 
     // Calm, text-only status — no blinking lights, ChatGPT-quiet.
     const setStatus = (label) => {
@@ -2692,10 +2705,30 @@ class GrauqueApp {
       if (status && typeof label === 'string') status.textContent = label;
     };
 
+    // Agent Progress: a live tabular timer beside the working verb.
+    const formatElapsed = (ms) => (
+      window.AgentProgress && typeof window.AgentProgress.formatElapsed === 'function'
+        ? window.AgentProgress.formatElapsed(ms)
+        : ''
+    );
+    const updateElapsed = () => {
+      const el = elapsedEl();
+      if (!el) return;
+      const text = formatElapsed(Date.now() - runStartedAt);
+      if (text) el.textContent = text;
+    };
+    runState.updateElapsed = updateElapsed;
+    updateElapsed();
+    runState.timer = setInterval(updateElapsed, 1000);
+
     // A moment of visible thinking — the orb runs while the model works,
     // and the answer reveals the moment content arrives. No artificial delay.
     let finalized = false;
     const finishRun = () => {
+      if (runState.timer) {
+        clearInterval(runState.timer);
+        runState.timer = null;
+      }
       if (this.activeRun && this.activeRun.chatId === chat.id) this.activeRun = null;
     };
     // Safety net: a stalled stream or tool must never leave the app thinking
@@ -3842,10 +3875,12 @@ class GrauqueApp {
     statusRow.id = `status-row-${assistantIndex}`;
     statusRow.innerHTML = `
       <span class="status-label" id="status-${assistantIndex}">Working</span>
+      <span class="status-elapsed" id="elapsed-${assistantIndex}"></span>
       <span class="status-speed" id="speed-${assistantIndex}"></span>
     `;
     const anchor = document.getElementById(`reasoning-wrapper-${assistantIndex}`) || body;
     body.parentElement.insertBefore(statusRow, anchor);
+    if (typeof this.activeRun.updateElapsed === 'function') this.activeRun.updateElapsed();
 
     // A pending write approval re-appears exactly where it was.
     if (assistantMsg?.pendingApproval && typeof this.showApprovalCard === 'function') {

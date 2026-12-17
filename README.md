@@ -43,7 +43,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Project workspace memory** | Opening a project chat restores its folder and branch automatically, so terminal, git, and file tools are available without reselecting the project. |
 | **Token-efficient agent** | Tool schemas and outputs stay compact, repeated steps reuse their results, and agent rounds pace themselves to Groq's per-minute token window so git tasks finish without tripping the speed limit. |
 | **Ship to GitHub** | Grauque can build an app end to end: read the folder, write, edit, or delete files, verify with git, then **Create GitHub repo** to initialize, commit, create the repository with the GitHub CLI, and push in one approval — or **Publish** to push changes to an existing remote. New repositories default to private. |
-| **Voice** | Tap the mic and talk. Groq Whisper transcribes it in real time. |
+| **Voice** | Tap the mic and talk. Grauque records the note and Groq Whisper transcribes it before it lands in the composer. |
 
 ### Read
 
@@ -87,6 +87,15 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **⌥ Space fallback** | The same quick prompt without Accessibility permission. |
 | **Stays out of the way** | Dismiss with Escape and get back to your work. |
 
+### Interface
+
+| | |
+|---|---|
+| **Morphing sidebar tabs** | Chats and Projects share one gliding active pill; Arrow keys, Home, and End move selection and focus. |
+| **Live status** | While a reply or agent run is working, the status label shimmers and a tabular timer tracks elapsed time. |
+| **Stacked toasts** | Confirmations and errors stack up to three at a time, pause their countdown while hovered, and support optional actions. |
+| **Shine-ringed update pill** | An update that is available, downloading, or ready wears a slow masked shine border; up to date stays hidden. |
+
 ---
 
 ## Smooth by design
@@ -97,7 +106,7 @@ The living ASCII field is paced by a deadline scheduler at **30 fps**, in both H
 - The field pauses completely behind Settings, so drawing never competes with a panel you are reading.
 - **Reduce Motion** keeps the field alive at a gentle drift instead of freezing it.
 - On slower machines, quality adapts one cell step at a time only when frames genuinely miss the deadline or the draw itself is too slow; the tuned look returns when there is headroom.
-- No WebGL, no video, no animation library — just Canvas 2D and a scheduler that does not fight the display.
+- The field uses no WebGL, no video, and no animation library — just Canvas 2D and a scheduler that does not fight the display.
 
 <p align="center">
   <img src="assets/screenshots/grauque-chat.png" width="860" alt="A PDF chat — the document chip, a question, and an answer grounded in it" style="border-radius: 14px;" /><br>
@@ -124,7 +133,7 @@ The living ASCII field is paced by a deadline scheduler at **30 fps**, in both H
 ## Privacy
 
 - **Your API key stays on this Mac.** It is stored in Grauque's local settings file and sent only to Groq when you make a request.
-- **No telemetry, no analytics, no accounts.** Grauque does not phone home.
+- **No telemetry, no analytics, no accounts.** The only automatic network check is the GitHub release check for app updates.
 - **Files are read-only until you approve a change.** The agent can list and read inside the workspace you choose; writes, edits, and deletions go through a reviewable diff first. Its terminal cannot leave that folder, cannot run a shell, and asks before any clone, init, pull, checkout, remote change, `git add`, `commit`, or `push`. **Publish** previews the changes and runs stage, commit, and push as one approved step. **Create GitHub repo** previews the files and runs `gh repo create` as one approved step, and requires the GitHub CLI to be signed in.
 - **Searches leave from your Mac.** Web queries go to the search provider directly, and the pages Grauque reads are the ones cited in the answer.
 - **Everything else is local.** Chats, projects, memories, and skills live under `~/Library/Application Support/Grauque/`; exports are written to your Downloads folder.
@@ -257,7 +266,17 @@ Requires macOS with Xcode Command Line Tools. Node 18+ works; Node 20+ is recomm
 
 ## Credits
 
-Inference by [Groq](https://groq.com) · math by [KaTeX](https://katex.org) · markdown by [markdown-it](https://github.com/markdown-it/markdown-it) ·
-status animations by [Thinking Orbs](https://thinkingorbs.com) © [Yogesh](https://yogesharc.com), MIT
+Inference by [Groq](https://groq.com).
+
+Runtime libraries:
+- Math by [KaTeX](https://katex.org) — MIT.
+- Markdown by [markdown-it](https://github.com/markdown-it/markdown-it) — MIT.
+- Code highlighting by [PrismJS](https://prismjs.com) — MIT.
+- Diffs by [jsdiff](https://github.com/kpdecker/jsdiff) (`diff`) — BSD-3-Clause.
+- Status animations by [Thinking Orbs](https://thinkingorbs.com) © [Yogesh](https://yogesharc.com) — MIT.
+
+Interface components adapted from [Craftwork](https://craftwork.design/components) (MIT):
+- [BeUI](https://github.com/starc007/ui-components) by Saurabh Chauhan — MIT: [Morphing Tabs](https://craftwork.design/components/beui/morphing-tabs), [Thinking Shimmer](https://craftwork.design/components/beui/thinking-shimmer), [Agent Progress](https://craftwork.design/components/beui/agent-progress), and [Animated Toast Stack](https://craftwork.design/components/beui/animated-toast-stack).
+- [Magic UI](https://github.com/magicuidesign/magicui) — MIT: [Shine Border](https://craftwork.design/components/magic-ui/shine-border).
 
 MIT — see [LICENSE](LICENSE).
