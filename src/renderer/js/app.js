@@ -136,8 +136,6 @@ class GrauqueApp {
     this.quizPanel = document.getElementById('quiz-panel');
     this.quizPanelTitle = document.getElementById('quiz-panel-title');
     this.quizPanelBody = document.getElementById('quiz-panel-body');
-    this.quizRestoreTab = document.getElementById('quiz-restore-tab');
-    this.btnMinimizeQuiz = document.getElementById('btn-minimize-quiz');
     this.btnCloseQuiz = document.getElementById('btn-close-quiz');
     this.currentQuizData = null;
     this.quizQuestionCount = 10;
@@ -995,10 +993,8 @@ class GrauqueApp {
       });
     });
 
-    // Quiz side panel — minimize to a small pill, restore, close
-    this.btnMinimizeQuiz?.addEventListener('click', () => this.minimizeQuizPanel());
+    // Quiz side panel — close only; the X ends the sector.
     this.btnCloseQuiz?.addEventListener('click', () => this.closeQuizPanel());
-    this.quizRestoreTab?.addEventListener('click', () => this.restoreQuizPanel());
 
     // Memory modal
     // Destructive actions ask once, in the app's own voice.
@@ -4156,31 +4152,16 @@ class GrauqueApp {
       this.quizPanelBody.scrollTop = 0;
     }
     this.quizPanel.classList.add('open');
-    this.quizPanel.classList.remove('minimized');
     this.quizPanel.setAttribute('aria-hidden', 'false');
-    if (this.quizRestoreTab) this.quizRestoreTab.hidden = true;
     requestAnimationFrame(() => {
       this.quizPanelBody?.querySelector('.interactive-quiz-container')?.focus({ preventScroll: true });
     });
   }
 
-  minimizeQuizPanel() {
-    if (!this.quizPanel?.classList.contains('open')) return;
-    this.quizPanel.classList.add('minimized');
-    if (this.quizRestoreTab) this.quizRestoreTab.hidden = false;
-  }
-
-  restoreQuizPanel() {
-    if (!this.quizPanel?.classList.contains('open')) return;
-    this.quizPanel.classList.remove('minimized');
-    if (this.quizRestoreTab) this.quizRestoreTab.hidden = true;
-  }
-
   closeQuizPanel() {
     if (!this.quizPanel) return;
-    this.quizPanel.classList.remove('open', 'minimized');
+    this.quizPanel.classList.remove('open');
     this.quizPanel.setAttribute('aria-hidden', 'true');
-    if (this.quizRestoreTab) this.quizRestoreTab.hidden = true;
   }
 
   // In chat, a quiz becomes a quiet line with an open button; the quiz itself

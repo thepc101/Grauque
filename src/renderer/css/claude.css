@@ -3843,7 +3843,7 @@ input:checked + .toggle-slider::before {
 }
 
 /* ==========================================================================
-   Quiz side panel — Gemini-style, minimizes to a grip at the screen edge
+   Quiz side panel — docks beside the chat; close with X
    ========================================================================== */
 
 .quiz-panel {
@@ -3875,47 +3875,6 @@ input:checked + .toggle-slider::before {
   visibility: visible;
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s;
   pointer-events: auto;
-}
-
-.quiz-panel.minimized {
-  transform: translateX(calc(100% + 24px));
-  visibility: hidden;
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.28s;
-  pointer-events: none;
-}
-
-/* While minimized, this little pill is the way back in. */
-.quiz-restore-tab {
-  position: fixed;
-  right: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 61;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 13px;
-  background: rgba(17, 20, 31, 0.96);
-  backdrop-filter: blur(40px) saturate(1.8);
-  -webkit-backdrop-filter: blur(40px) saturate(1.8);
-  border: 1px solid var(--hairline-strong);
-  border-radius: 999px;
-  box-shadow: var(--inset-light), 0 12px 32px rgba(0, 0, 0, 0.45);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.12s ease, background 0.12s ease;
-}
-
-.quiz-restore-tab:hover {
-  background: rgba(54, 54, 58, 0.96);
-  transform: translateY(-50%) scale(1.04);
-}
-
-.quiz-restore-tab[hidden] {
-  display: none;
 }
 
 .quiz-panel-header {
@@ -7499,21 +7458,11 @@ body.glyph-off .glyph-field {
 
 .code-panel.open,
 .canvas-panel.open,
-.quiz-panel.open:not(.minimized) {
+.quiz-panel.open {
   visibility: visible;
   border-left-width: 1px;
   pointer-events: auto;
   transition: width 0.24s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
-}
-
-.quiz-panel.minimized,
-.quiz-panel.open.minimized {
-  visibility: hidden;
-  width: 0;
-  border-left-width: 0;
-  pointer-events: none;
-  transform: none;
-  transition: width 0.24s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.24s;
 }
 
 .code-panel.open {
@@ -7524,7 +7473,7 @@ body.glyph-off .glyph-field {
   width: clamp(380px, 44vw, 580px);
 }
 
-.quiz-panel.open:not(.minimized) {
+.quiz-panel.open {
   width: clamp(360px, 38vw, 460px);
 }
 
@@ -7624,36 +7573,8 @@ body.glyph-off .glyph-field {
   border: none;
 }
 
-.quiz-restore-tab {
-  position: fixed;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 61;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 10px 10px 12px;
-  background: #10121b;
-  border: 1px solid var(--sidebar-border);
-  border-right: none;
-  border-radius: 8px 0 0 8px;
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.25);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.12s ease;
-}
-
-.quiz-restore-tab:hover {
-  background: #181b27;
-  transform: translateY(-50%);
-}
-
 @media (max-width: 1120px) {
-  .app-container:has(.code-panel.open, .canvas-panel.open, .quiz-panel.open:not(.minimized)) > .sidebar {
+  .app-container:has(.code-panel.open, .canvas-panel.open, .quiz-panel.open) > .sidebar {
     display: none;
   }
 }

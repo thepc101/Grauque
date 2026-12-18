@@ -339,11 +339,12 @@ assert(quizManagerSrc.includes('quiz-question-rail') && quizManagerSrc.includes(
 assert(quizManagerSrc.includes('quiz-view-switch') && quizManagerSrc.includes('quiz-difficulty-badge'), 'quiz top bar uses a segmented view switch and difficulty badge');
 assert(quizManagerSrc.includes('kbd class="spell-kbd"') && quizManagerSrc.includes('1</kbd>') && quizManagerSrc.includes('4</kbd>'), 'quiz keyboard hints use Spell UI keycaps');
 assert(css.includes('.quiz-question-tab') && css.includes('.quiz-question-rail') && !css.includes('.quiz-step-pill'), 'old circular quiz pills are removed');
-assert(/\.code-panel\.open\s*\{[^}]*width:\s*clamp\(360px,\s*40vw,\s*540px\)/s.test(css) && /\.canvas-panel\.open\s*\{[^}]*width:\s*clamp\(380px,\s*44vw,\s*580px\)/s.test(css) && /\.quiz-panel\.open:not\(\.minimized\)\s*\{[^}]*width:\s*clamp\(360px,\s*38vw,\s*460px\)/s.test(css), 'side panels dock as flexible sectors');
+assert(/\.code-panel\.open\s*\{[^}]*width:\s*clamp\(360px,\s*40vw,\s*540px\)/s.test(css) && /\.canvas-panel\.open\s*\{[^}]*width:\s*clamp\(380px,\s*44vw,\s*580px\)/s.test(css) && /\.quiz-panel\.open\s*\{[^}]*width:\s*clamp\(360px,\s*38vw,\s*460px\)/s.test(css), 'side panels dock as flexible sectors');
+assert(!html.includes('btn-minimize-quiz') && !html.includes('quiz-restore-tab') && !/minimiz/i.test(css) && !/minimiz/i.test(app), 'code and quiz sectors have no minimize control — only the close X');
 assert(/\.code-panel,\s*\.canvas-panel,\s*\.quiz-panel\s*\{[^}]*position:\s*relative/s.test(css), 'side panels are in-flow sectors, not fixed overlays');
 const openCodeFn = app.slice(app.indexOf('openCodePanelFromMessage(msg, idx) {'), app.indexOf('renderCodePanelBlock(block) {'));
 assert(openCodeFn.includes('this.closeQuizPanel()'), 'opening the code panel closes the quiz sector');
-const openQuizFn = app.slice(app.indexOf('openQuizPanel(quizData) {'), app.indexOf('minimizeQuizPanel() {'));
+const openQuizFn = app.slice(app.indexOf('openQuizPanel(quizData) {'), app.indexOf('renderQuizLauncher(bodyEl, quizData, launcherId) {'));
 assert(openQuizFn.includes('this.closeCodePanel()') && openQuizFn.includes('this.closeCanvas()'), 'opening the quiz closes other side sectors');
 const studioSrc = read('src/renderer/js/student-studio.js');
 assert(studioSrc.includes('audio-wave-slider') && studioSrc.includes('audio-wave-bars') && studioSrc.includes('paintWave') && studioSrc.includes('length: 32'), 'audio overview uses the 32-bar wave scrubber');

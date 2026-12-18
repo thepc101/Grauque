@@ -96,7 +96,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Stacked toasts** | Confirmations and errors stack up to three at a time, pause their countdown while hovered, and support optional actions. |
 | **Shine-ringed update pill** | An update that is available, downloading, or ready wears a slow masked shine border; up to date stays hidden. |
 | **Settings** | A calm, solid-surface settings workspace: keyboard-shortcut keycaps that light up while pressed, copy buttons for workspace and skills paths, an inline API-key visibility toggle, and a loading ring on connection tests. No gradients. |
-| **Docked side panels** | Code, canvas, and quiz panels dock as full-height sectors of the window. The chat and composer shrink to fit beside them instead of being covered. Only one side sector is open at a time. |
+| **Docked side panels** | Code, canvas, and quiz panels dock as full-height sectors of the window. The chat and composer shrink to fit beside them instead of being covered. Only one side sector is open at a time, and each closes with its X. |
 | **Quiz** | A docked quiz sector with a linear question rail (rectangular numbered tabs with real status icons), a One by one / All questions segmented switch, a difficulty badge, quiet answer cards, an inline explanation, a redesigned summary, and Spell UI keycaps for the 1–4 / Enter shortcuts. |
 | **Audio overviews** | The local macOS speech player uses a 32-bar wave scrubber adapted from BeUI's Wave Slider: equalizer bars crest around the playhead, filled bars track progress, and the hidden native range input keeps pointer, keyboard, and screen-reader support. |
 

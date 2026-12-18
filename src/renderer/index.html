@@ -353,7 +353,7 @@
   </aside>
 
 
-  <!-- Quiz side panel — opens beside the chat, minimizes to a small pill -->
+  <!-- Quiz side panel — docks beside the chat; close with X -->
   <div class="quiz-panel" id="quiz-panel" aria-hidden="true">
     <div class="quiz-panel-header">
       <div class="quiz-panel-title-group">
@@ -364,11 +364,6 @@
         </svg>
         <span class="quiz-panel-title" id="quiz-panel-title">Quiz</span>
       </div>
-      <button class="quiz-panel-btn" id="btn-minimize-quiz" title="Minimize" aria-label="Minimize quiz">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-      </button>
       <button class="quiz-panel-btn" id="btn-close-quiz" title="Close" aria-label="Close quiz">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -443,15 +438,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Shown only while the quiz panel is minimized, so it always has a way back -->
-  <button class="quiz-restore-tab" id="quiz-restore-tab" title="Open quiz" aria-label="Open quiz" hidden>
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"></path>
-      <path d="M8 9h8M8 13h5"></path>
-    </svg>
-    <span>Quiz</span>
-  </button>
 
   <!-- Settings — full screen, ChatGPT-style -->
   <div class="modal-overlay settings-overlay" id="settings-modal">
