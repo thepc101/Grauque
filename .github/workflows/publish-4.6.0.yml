@@ -1,0 +1,80 @@
+name: Publish Grauque 4.6.0
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: contains(github.event.head_commit.message, '[publish-4.6.0]')
+    runs-on: macos-latest
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Intel and Apple Silicon DMGs
+        run: |
+          set +e
+          (
+            npm run compile-helper &&
+            npx electron-builder --mac dmg --x64 --publish never &&
+            npx electron-builder --mac dmg --arm64 --publish never
+          ) > /tmp/build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            sed 's/\r//g' /tmp/build.log | tail -n 60 | while IFS= read -r line; do
+              echo "::error title=Build failure::${line}"
+            done
+            exit $code
+          fi
+          tail -n 20 /tmp/build.log
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes-4.6.0.md <<'EOF'
+          # Grauque 4.6.0 — Prompt Library, menu-bar usage & sharper UI
+
+          A feature release across the composer, chat, menu bar, and interface.
+
+          ## What changed
+
+          - **Menu-bar AI usage popover:** clicking the Grauque mark in the macOS menu bar opens a minimal 360×334 window docked flush beneath the menu bar. Built from HeroUI Card, Meter, Separator, and Button patterns with a subtle clipped liquid-glass refraction layer, it shows the Groq token window plus local daily request/token counts. The label follows the model actually used (including automatic vision requests), rate-limit data carries that model, and real Groq token usage is used when supplied. Clicking the tray icon again or clicking away dismisses it; Option+Space and double-Option still open the quick prompt.
+          - **Quick prompt refresh:** the Option+Space / double-Option command bar now shares the same minimal HeroUI Card, Separator, and Kbd + liquid-glass refraction theme, without an Option+Space hint inside the popup.
+          - **Prompt Library (Cult UI):** a searchable, keyboard-friendly composer popover with 15 Study / Code / Read / Write starters, arrow-key navigation, clear search, and Enter-to-insert.
+          - **Halo Dropzone + File Icons (Cult UI):** drag a PDF or image anywhere over the window for an animated drop overlay; file-type glyphs now follow documents through the composer, message chips, and canvas tabs.
+          - **Chat flow (assistant-ui):** a quiet “Latest” scroll anchor with unread dot, a Quote/Copy selection toolbar, ArrowUp/ArrowDown input history, and per-reply timing/token stats.
+          - **Quiet surfaces (HeroUI):** fading scroll edges (ScrollShadow), custom tooltips replacing native title bubbles, animated Disclosure chevrons for reasoning/agent/Advanced sections, Prompt Library clear search, and a slim quiz progress meter.
+          - **Iconly Pro icons:** interface controls across sidebar, composer, settings, panels, quiz, flashcards, audio, memory, sources, and usage popover now use icons from Iconly Pro's free Outline set, credited in README and third-party notices.
+
+          ## Verification
+
+          - New Node tests cover the usage store/popover (including model-accurate and real token-usage reporting), Prompt Library, File Icons, Iconly registry, ScrollShadow, Tooltip, Disclosure, credits, and regression pins.
+          - Browser preview checks confirmed icon hydration, Prompt Library search/clear/Escape, Settings Disclosure/ScrollShadow, tooltip behavior, and the 360×334 HeroUI usage popover with liquid-glass refraction, no clipping, no caret, and no checkmark.
+          - Audit notes: `docs/audits/2026-12-18-4.6.0-ui-features-audit.md`.
+
+          ## Downloads
+
+          - **Apple Silicon:** `Grauque-4.6.0-arm64.dmg`
+          - **Intel:** `Grauque-4.6.0.dmg`
+
+          Builds are unsigned; on first launch right-click Grauque → Open, or allow it in System Settings → Privacy & Security.
+          EOF
+          gh release create v4.6.0 \
+            dist/Grauque-4.6.0.dmg \
+            dist/Grauque-4.6.0-arm64.dmg \
+            --title "Grauque 4.6.0 — Prompt Library, menu-bar usage & sharper UI" \
+            --notes-file /tmp/release-notes-4.6.0.md

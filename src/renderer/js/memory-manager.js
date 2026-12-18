@@ -544,10 +544,7 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
     if (memories.length === 0) {
       container.innerHTML = `
         <div class="memory-empty-state">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted); margin-bottom:8px;">
-            <path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7z"></path>
-            <line x1="9" y1="21" x2="15" y2="21"></line>
-          </svg>
+          ${window.Iconly.svg('info-square', { size: 32, className: 'memory-empty-icon', style: 'color:var(--text-muted); margin-bottom:8px;' })}
           <div style="font-size:13.5px; font-weight:600; color:var(--text-primary); margin-bottom:4px;">No memories yet</div>
           <div style="font-size:12px; color:var(--text-muted); max-width:320px; line-height:1.4;">
             Grauque will remember useful details as you chat.

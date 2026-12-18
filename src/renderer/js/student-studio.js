@@ -213,26 +213,14 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
             <span>Review only</span>
           </button>
           <button class="deck-icon-btn" id="${deckId}-btn-shuffle" title="Shuffle cards" aria-label="Shuffle cards">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="16 3 21 3 21 8"></polyline>
-              <line x1="4" y1="20" x2="21" y2="3"></line>
-              <polyline points="21 16 21 21 16 21"></polyline>
-              <line x1="15" y1="15" x2="21" y2="21"></line>
-              <line x1="4" y1="4" x2="9" y2="9"></line>
-            </svg>
+            ${window.Iconly.svg('swap', { size: 13 })}
           </button>
           <button class="deck-tool-btn deck-quiz-btn" id="${deckId}-btn-quiz" title="Turn this deck into a quiz">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-            </svg>
+            ${window.Iconly.svg('tick-square', { size: 12 })}
             <span>Quiz</span>
           </button>
           <button class="deck-icon-btn" id="${deckId}-btn-anki" title="Export for Anki (.txt)" aria-label="Export for Anki">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="7 10 12 15 17 10"></polyline>
-              <line x1="12" y1="15" x2="12" y2="3"></line>
-            </svg>
+            ${window.Iconly.svg('download', { size: 13 })}
           </button>
         </div>
       </div>
@@ -263,19 +251,13 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       <div class="deck-controls">
         <div class="deck-nav-buttons">
           <button class="deck-ctrl-btn" id="${deckId}-btn-prev" title="Previous card (←)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="19" y1="12" x2="5" y2="12"></line>
-              <polyline points="12 19 5 12 12 5"></polyline>
-            </svg>
+            ${window.Iconly.svg('arrow-left', { size: 14 })}
           </button>
           <button class="deck-flip-trigger-btn" id="${deckId}-btn-flip">
             <span>Show answer</span>
           </button>
           <button class="deck-ctrl-btn" id="${deckId}-btn-next" title="Next card (→)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
+            ${window.Iconly.svg('arrow-right', { size: 14 })}
           </button>
         </div>
 
@@ -532,11 +514,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       <div class="audio-overview-card">
         <div class="audio-card-header">
           <div class="audio-icon-pulse" id="${audioId}-pulse">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-              <line x1="12" y1="19" x2="12" y2="22"></line>
-            </svg>
+            ${window.Iconly.svg('voice', { size: 17 })}
           </div>
           <div class="audio-title-meta">
             <span class="audio-badge">Audio Overview</span>
@@ -544,17 +522,11 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
           </div>
           <div class="audio-header-actions">
             <button class="audio-quiz-btn" id="${audioId}-quiz" title="Quiz me on this overview">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-              </svg>
+              ${window.Iconly.svg('tick-square', { size: 12 })}
               <span>Quiz</span>
             </button>
             <button class="audio-download-btn" id="${audioId}-download" title="Save audio (.m4a)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
+              ${window.Iconly.svg('download', { size: 13 })}
               <span>Save</span>
             </button>
           </div>

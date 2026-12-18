@@ -77,4 +77,72 @@ for (const component of ['Keyboard Shortcuts', 'Copy Button', 'Label Input', 'Sp
   assert(credits.includes(component), `README credits Spell UI ${component}`);
 }
 
+// Cult UI (MIT) adaptations: Prompt Library, Halo Dropzone, File Icons.
+const promptLibrary = read('src/renderer/js/prompt-library.js');
+const fileIcons = read('src/renderer/js/file-icons.js');
+const indexHtml = read('src/renderer/index.html');
+const cssComments = htmlComments(css);
+for (const [name, source] of [['Prompt Library', promptLibrary], ['File Icons', fileIcons]]) {
+  assert(new RegExp(`adapted from Cult UI "${name}"`).test(source), `${name} source credits Cult UI`);
+  assert(/Copyright \(c\) 2023 Jordan-Gilliam/.test(source) && /MIT/.test(source), `${name} keeps the Cult UI MIT copyright`);
+  assert(source.includes(`cult-ui.com/docs/components/${name.toLowerCase().replace(/ /g, '-')}`), `${name} links its component docs`);
+}
+assert(/adapted from Cult UI "Halo Dropzone"/.test(indexHtml) && indexHtml.includes('Copyright (c) 2023 Jordan-Gilliam'), 'Halo Dropzone markup credits Cult UI');
+assert(css.includes('Cult UI adaptations') && css.includes('Copyright (c) 2023 Jordan-Gilliam') && css.includes('cult-ui.com/docs/components/prompt-library') && css.includes('cult-ui.com/docs/components/halo-dropzone') && css.includes('cult-ui.com/docs/components/file-icons'), 'CSS credits all Cult UI components');
+assert(credits.includes('Cult UI') && credits.includes('cult-ui.com') && credits.includes('Jordan-Gilliam'), 'README credits Cult UI');
+for (const component of ['Prompt Library', 'Halo Dropzone', 'File Icons']) {
+  assert(credits.includes(component), `README credits Cult UI ${component}`);
+}
+
+// assistant-ui (MIT) chat refinements.
+assert(css.includes('assistant-ui adaptations') && css.includes('Copyright (c) 2026 AgentbaseAI Inc.') && css.includes('assistant-ui.com/elements/scroll-anchor') && css.includes('assistant-ui.com/docs/guides/quoting') && css.includes('assistant-ui.com/docs/guides/message-timing'), 'CSS credits assistant-ui refinements');
+assert(indexHtml.includes('assistant-ui "Scroll anchor"') && indexHtml.includes('Copyright (c) 2026 AgentbaseAI Inc.'), 'scroll anchor markup credits assistant-ui');
+assert(credits.includes('assistant-ui') && credits.includes('AgentbaseAI Inc.') && credits.includes('assistant-ui.com/elements/scroll-anchor'), 'README credits assistant-ui');
+for (const feature of ['Scroll anchor', 'Quote selection', 'Input history', 'Message timing']) {
+  assert(credits.includes(feature), `README credits assistant-ui ${feature}`);
+}
+
+// HeroUI (Apache-2.0) adaptations.
+const scrollShadow = read('src/renderer/js/scroll-shadow.js');
+const tooltipLayer = read('src/renderer/js/tooltip-layer.js');
+const disclosure = read('src/renderer/js/disclosure.js');
+for (const [name, slug, source] of [
+  ['ScrollShadow', 'scroll-shadow', scrollShadow],
+  ['Tooltip', 'tooltip', tooltipLayer],
+  ['Disclosure', 'disclosure', disclosure],
+]) {
+  assert(new RegExp(`adapted from HeroUI "${name}"`).test(source), `${name} source credits HeroUI`);
+  assert(/Copyright 2025 NextUI Inc\./.test(source), `${name} keeps the HeroUI copyright`);
+  assert(/Apache License, Version 2\.0/.test(source) && source.includes('heroui-inc/heroui/blob/v3/LICENSE'), `${name} keeps the Apache-2.0 pointer`);
+  assert(source.includes(`heroui.com/docs/react/components/${slug}`), `${name} links its component docs`);
+}
+assert(css.includes('HeroUI adaptations') && css.includes('Apache-2.0') && css.includes('Copyright 2025 NextUI Inc.') && /heroui\.com\/docs\/react\/components\/scroll-shadow/.test(css) && /heroui\.com\/docs\/react\/components\/tooltip/.test(css) && /heroui\.com\/docs\/react\/components\/disclosure/.test(css) && /heroui\.com\/docs\/react\/components\/search-field/.test(css) && /heroui\.com\/docs\/react\/components\/meter/.test(css), 'CSS credits HeroUI components');
+assert(read('src/renderer/js/quiz-manager.js').includes('HeroUI "Meter"'), 'quiz meter credits HeroUI Meter');
+assert(credits.includes('HeroUI') && credits.includes('NextUI Inc.') && /Apache License 2\.0|Apache-2\.0/.test(credits), 'README credits HeroUI');
+for (const component of ['ScrollShadow', 'Tooltip', 'Disclosure', 'SearchField', 'Meter', 'Card', 'Separator', 'Button', 'Kbd']) {
+  assert(credits.includes(component), `README credits HeroUI ${component}`);
+}
+const usagePopoverHtml = read('src/renderer/usage-popover.html');
+assert(usagePopoverHtml.includes('HeroUI Card, Meter, Separator') && usagePopoverHtml.includes('and Button patterns') && usagePopoverHtml.includes('filter: url(#liquid-glass)'), 'usage popover notes its HeroUI composition and glass refraction');
+const quickPromptHtml = read('src/renderer/quick-prompt.html');
+assert(quickPromptHtml.includes('HeroUI Card, Separator, and Kbd') && quickPromptHtml.includes('filter: url(#liquid-glass)'), 'quick prompt notes its HeroUI composition and glass refraction');
+const notices = read('THIRD_PARTY_NOTICES.md');
+assert(notices.includes('HeroUI') && notices.includes('Apache License') && notices.includes('Version 2.0') && notices.includes('Copyright 2025 NextUI Inc.'), 'third-party notices include the Apache-2.0 HeroUI license');
+assert(credits.includes('THIRD_PARTY_NOTICES.md'), 'README links the full third-party notices');
+
+// Iconly Pro interface icons.
+const iconly = read('src/renderer/js/iconly.js');
+assert(iconly.includes('Iconly Pro') && iconly.includes('iconly.pro') && iconly.includes('web.iconly.pro/?is_free=1') && iconly.includes('Outline'), 'Iconly source records provenance');
+assert(indexHtml.includes('js/iconly.js') && indexHtml.includes('data-iconly="'), 'index hydrates Iconly icons');
+assert(indexHtml.indexOf('js/iconly.js') < indexHtml.indexOf('js/app.js'), 'Iconly registry loads before app');
+assert(appSourceIncludesIconly(), 'dynamic UI icons use the Iconly registry');
+assert(credits.includes('Iconly Pro') && credits.includes('iconly.pro') && credits.includes('web.iconly.pro'), 'README credits Iconly Pro');
+assert(notices.includes('Iconly Pro') && notices.includes('is_free=1'), 'third-party notices credit Iconly Pro');
+assert(css.includes('Iconly Pro') && css.includes('iconly-icon'), 'CSS documents the Iconly icon classes');
+
+function appSourceIncludesIconly() {
+  return ['src/renderer/js/app.js', 'src/renderer/js/quiz-manager.js', 'src/renderer/js/student-studio.js', 'src/renderer/js/memory-manager.js']
+    .every((file) => read(file).includes('window.Iconly.svg('));
+}
+
 console.log('PASS credits audit');

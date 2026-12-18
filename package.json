@@ -1,7 +1,7 @@
 {
   "name": "grauque",
   "productName": "Grauque",
-  "version": "4.5.5",
+  "version": "4.6.0",
   "description": "A pristine Groq-powered agent for macOS: projects, branches, approved file writes, automatic memory, skills, and local web search.",
   "main": "src/main/main.js",
   "scripts": {
@@ -9,7 +9,7 @@
     "compile-helper": "clang -arch x86_64 -arch arm64 -framework Cocoa -framework ApplicationServices src/main/native/opt-tap-listener.m -o bin/opt-tap-listener && clang -arch x86_64 -arch arm64 -framework Foundation -framework PDFKit -framework Vision -O2 src/main/native/pdf-extract.m -o bin/pdf-extract",
     "pack": "electron-builder --dir",
     "dist": "npm run compile-helper && electron-builder --mac dmg --x64 && electron-builder --mac dmg --arm64",
-    "test": "node tests/regression.test.js && node tests/sidebar-tabs.test.js && node tests/agent-progress.test.js && node tests/toast-stack.test.js && node tests/keycaps.test.js && node tests/copy-button.test.js && node tests/settings-design.test.js && node tests/credits.test.js && node tests/agent-tool-cache.test.js && node tests/credit-efficiency.test.js && node tests/glyph-core.test.js && node tests/pdf-generation.test.js && node tests/pdf-context.test.js && node tests/pdf-parser.test.js && node tests/updater-core.test.js && node tests/state-store.test.js && node tests/agent-tools.test.js && node tests/workspace-terminal.test.js && node tests/agent-web.test.js && node tests/http-text.test.js && node tests/agent-runtime.test.js && node tests/groq-agent.test.js && node tests/data-export.test.js && node tests/memory-manager.test.js && node tests/web-search.test.js && node tests/markdown-renderer.test.js && node tests/double-option-listener.test.js"
+    "test": "node tests/regression.test.js && node tests/sidebar-tabs.test.js && node tests/agent-progress.test.js && node tests/toast-stack.test.js && node tests/keycaps.test.js && node tests/copy-button.test.js && node tests/settings-design.test.js && node tests/credits.test.js && node tests/agent-tool-cache.test.js && node tests/credit-efficiency.test.js && node tests/glyph-core.test.js && node tests/pdf-generation.test.js && node tests/pdf-context.test.js && node tests/pdf-parser.test.js && node tests/updater-core.test.js && node tests/state-store.test.js && node tests/agent-tools.test.js && node tests/workspace-terminal.test.js && node tests/agent-web.test.js && node tests/http-text.test.js && node tests/agent-runtime.test.js && node tests/groq-agent.test.js && node tests/data-export.test.js && node tests/memory-manager.test.js && node tests/web-search.test.js && node tests/markdown-renderer.test.js && node tests/double-option-listener.test.js && node tests/usage-store.test.js && node tests/usage-popover.test.js && node tests/prompt-library.test.js && node tests/file-icons.test.js && node tests/iconly.test.js && node tests/scroll-shadow.test.js && node tests/tooltip-layer.test.js && node tests/disclosure.test.js"
   },
   "author": "pc <123230543+thepc101@users.noreply.github.com>",
   "license": "MIT",
@@ -79,7 +79,8 @@
     },
     "files": [
       "src/**/*",
-      "package.json"
+      "package.json",
+      "THIRD_PARTY_NOTICES.md"
     ]
   }
 }

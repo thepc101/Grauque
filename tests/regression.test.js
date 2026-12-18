@@ -112,9 +112,10 @@ const updateFlow = app.slice(app.indexOf('async initUpdateUi'), app.indexOf('ren
 assert(!/\balert\(|\bconfirm\(/.test(updateFlow), 'the update flow stays inside the app');
 
 // Menu bar item: the logo lives in the macOS menu bar; a click opens the
-// quick prompt, exactly like Option+Space.
+// AI usage popover. Option+Space and double-Option still open the quick prompt.
 assert(mainProc.includes('new Tray'), 'menu bar item created');
-assert(/\.on\('click'[^\n]{0,40}\(\) => showQuickPrompt\(\)\)/.test(mainProc), 'menu bar click opens the quick prompt');
+assert(/\.on\('click'[^\n]{0,40}\(\) => toggleUsagePopover\(\)\)/.test(mainProc), 'menu bar click opens the AI usage popover');
+assert(mainProc.includes("globalShortcut.register('Alt+Space'") && mainProc.includes('showQuickPrompt()'), 'Option+Space still opens the quick prompt');
 assert(require('../package.json').build.mac.extraResources.some(r => r.from === 'build/tray-icon.png'), 'tray icon packaged');
 assert(require('../package.json').build.mac.extraResources.some(r => r.from === 'build/tray-icon@2x.png'), 'retina tray icon packaged');
 assert(require('fs').existsSync('build/tray-icon.png') && require('fs').existsSync('build/tray-icon@2x.png'), 'tray icons exist at build time');
@@ -327,7 +328,7 @@ assert(!css.includes('--sidebar-bg: #171717') && !css.includes('--sidebar-bg: #2
 assert(!html.includes('M15 12H9c0-3 3-3 6-3'), 'malformed branch icon path is removed');
 assert(html.includes('d="M18 9a9 9 0 0 1-9 9"') && html.includes('<circle cx="18" cy="6" r="3">') && html.includes('<circle cx="6" cy="18" r="3">'), 'branch selector uses a standard git-branch icon');
 assert(!css.includes('.branch-row.selected::after'), 'branch menu no longer draws a CSS check glyph');
-assert(app.includes('branch-check-icon') && app.includes('polyline points="20 6 9 17 4 12"'), 'branch menu renders a real check icon');
+assert(app.includes('branch-check-icon') && app.includes("Iconly.svg('tick-square'"), 'branch menu renders a real check icon');
 
 // 4.5.2: quiz redesign, docked side sectors, and wave audio scrubber.
 const shellStart = html.indexOf('<div class="app-container">');
@@ -419,7 +420,7 @@ assert(glyphAnimals.includes('glyph-tweaks-host'), 'engine mounts its controls i
 assert(!glyphAnimals.includes('wild-tab:tweaks-open'), 'no floating-panel open state');
 assert(html.includes('id="glyph-moods"') && html.includes('data-glyph-preset="calm"') && html.includes('data-glyph-preset="lively"'), 'plain-language moods lead the Home pane');
 assert(glyphAnimals.includes('MOOD_KEYS') && glyphAnimals.includes('applyMood'), 'moods drive the tuning schema');
-assert(html.includes('<details class="glyph-advanced"') && html.includes('id="glyph-tweaks-host"'), 'fine controls live under Advanced');
+assert(html.includes('<details class="glyph-advanced disclosure"') && html.includes('id="glyph-tweaks-host"'), 'fine controls live under Advanced');
 assert(html.includes('id="settings-save-hint"') && app.includes('Home changes save as you go.'), 'Home footer explains automatic saving');
 assert(css.includes('.glyph-mood.active'), 'the selected mood is visibly marked');
 
@@ -480,12 +481,54 @@ assert(app.includes("this.settings.model !== 'qwen/qwen3.8-27b'") && mainProc.in
 assert(read('src/renderer/js/markdown-renderer.js').includes('safeLangAttr'), 'markdown code fence language is escaped');
 assert(!read('index.html').includes('petalyx') && read('index.html').toLowerCase().includes('grauque'), 'landing page is branded for Grauque');
 
-// Quick prompt: no clipped transparent-window backdrop/shadow halo; larger,
-// higher-contrast text for quick reading.
+// Quick prompt: minimal HeroUI Card + liquid-glass refraction, readable input,
+// no clipped transparent-window blur/outer-shadow halo, and no Option+Space hint.
 const quickPromptHtml = read('src/renderer/quick-prompt.html');
-assert(!quickPromptHtml.includes('backdrop-filter'), 'quick prompt has no rectangular backdrop-filter halo');
+assert(!quickPromptHtml.includes('backdrop-filter'), 'quick prompt has no rectangular window blur halo');
 assert(!/\.quick-box\s*\{[^}]*0 24px 64px/.test(quickPromptHtml), 'quick prompt has no clipped outer drop shadow');
-assert(quickPromptHtml.includes('background: #1b1c20') && quickPromptHtml.includes('font-size: 19px'), 'quick prompt uses a solid surface and larger input text');
-assert(quickPromptHtml.includes('color: #d0d1d8') && quickPromptHtml.includes('color: #b0b1ba'), 'quick prompt footer text has readable contrast');
+assert(quickPromptHtml.includes('class="card quick-box"') && quickPromptHtml.includes('class="separator separator--horizontal"') && quickPromptHtml.includes('class="kbd"'), 'quick prompt uses HeroUI Card/Separator/Kbd patterns');
+assert(quickPromptHtml.includes('filter: url(#liquid-glass)') && quickPromptHtml.includes('feDisplacementMap'), 'quick prompt uses clipped liquid-glass refraction');
+assert(quickPromptHtml.includes('font-size: 19px') && quickPromptHtml.includes('Ask Grauque anything…'), 'quick prompt keeps readable 19px input text');
+assert(quickPromptHtml.includes('--foreground: #f4f5f7') && quickPromptHtml.includes('--muted: #9aa0b0') && quickPromptHtml.includes('color: #d0d1d8'), 'quick prompt keeps readable local contrast tokens');
+assert(!quickPromptHtml.includes('⌥') && !quickPromptHtml.includes('Option+Space'), 'quick prompt does not advertise the Option+Space shortcut');
+
+// 4.6.0 UI features: Cult UI approach A (Prompt Library, Halo Dropzone, File
+// Icons), assistant-ui chat refinements, HeroUI scroll edges/tooltips/
+// disclosures/search/meter, and the menu-bar AI usage popover.
+assert(html.includes('id="btn-prompt-library"') && html.includes('id="prompt-library-pop"'), 'Prompt Library trigger and popover exist');
+assert(html.includes('id="btn-prompt-library-clear"') && html.includes('class="prompt-library-clear"'), 'Prompt Library has a clear-search button');
+assert(html.includes('id="halo-dropzone"') && html.includes('halo-dropzone-rim') && html.includes('id="halo-dropzone-glyphs"'), 'Halo Dropzone overlay exists');
+assert(html.includes('id="pdf-file-icon"') && html.includes('js/file-icons.js') && html.includes('js/prompt-library.js'), 'file icons and prompt library scripts are loaded');
+assert(html.indexOf('js/file-icons.js') < html.indexOf('js/app.js') && html.indexOf('js/prompt-library.js') < html.indexOf('js/app.js'), 'new UI scripts load before app');
+assert(app.includes('new window.PromptLibrary') && app.includes('window.FileIcons.svgFor'), 'app wires Prompt Library and File Icons');
+assert(app.includes('isSupportedAttachment') && app.includes('handleChosenFile') && app.includes("window.addEventListener('drop'"), 'window-level Halo Dropzone drop handling exists');
+assert(app.includes('insertPrompt(promptText)') && app.includes('window.FileIcons.svgFor(path)'), 'composer insertion and canvas tab icons are wired');
+assert(app.includes('svgFor(msg.pdf.sourcePath'), 'PDF chips use file icons');
+
+assert(html.includes('id="scroll-anchor-btn"') && html.includes('id="selection-toolbar"'), 'scroll anchor and selection toolbar markup exist');
+assert(html.includes('id="btn-quote-selection"') && html.includes('id="btn-copy-selection"'), 'selection toolbar exposes quote and copy');
+assert(app.includes('isNearBottom(threshold = 120)') && app.includes('scrollToBottom({ force = true, smooth = false } = {})'), 'scroll anchoring guards the reader position');
+assert(app.includes('navigateInputHistory') && app.includes('getInputHistory'), 'composer input history is wired');
+assert(app.includes('quoteSelection()') && app.includes('updateSelectionToolbar()'), 'selection quote/copy handlers are wired');
+assert(app.includes('formatMessageTiming') && app.includes('renderMessageTiming'), 'message timing stats render under replies');
+assert(app.includes('assistantMsg.metrics = finalMetrics'), 'final response metrics are persisted for timing');
+assert(!html.includes('home-suggestions') && !html.includes('Suggested prompts') && !app.includes('home-suggestions'), 'no starter prompt chips were added');
+
+assert(html.includes('class="messages-container" id="messages-container" data-scroll-shadow"') || /id="messages-container"[^>]*data-scroll-shadow|data-scroll-shadow[^>]*id="messages-container"/.test(html), 'messages container opts into ScrollShadow');
+assert(html.includes('class="sidebar-history" data-scroll-shadow') && html.includes('class="settings-content" data-scroll-shadow'), 'sidebar and settings opt into ScrollShadow');
+assert(/id="prompt-library-list"[^>]*data-scroll-shadow/.test(html) && /id="quiz-panel-body"[^>]*data-scroll-shadow/.test(html), 'prompt list and quiz panel opt into ScrollShadow');
+for (const script of ['js/scroll-shadow.js', 'js/disclosure.js', 'js/tooltip-layer.js']) {
+  assert(html.includes(script) && html.indexOf(script) < html.indexOf('js/app.js'), `${script} loads before app`);
+}
+assert(html.includes('class="settings-advanced disclosure" data-disclosure') && html.includes('class="glyph-advanced disclosure" data-disclosure'), 'settings details use Disclosure');
+assert(app.includes('disclosureIndicator()') && app.includes('reasoning-details disclosure') && app.includes('agent-activity disclosure'), 'reasoning and agent panels use Disclosure');
+assert(app.includes('window.ScrollShadow?.refresh?.(this.messagesContainer)') && app.includes('window.ScrollShadow?.refresh?.(this.settingsContent)'), 'dynamic scroll surfaces refresh shadows');
+assert(quizManagerSrc.includes("meter.setAttribute('role', 'meter')") && quizManagerSrc.includes('quiz-meter-fill'), 'quiz progress uses the Meter pattern');
+assert(css.includes('HeroUI adaptations') && css.includes('Copyright 2025 NextUI Inc.') && css.includes('Apache-2.0'), 'CSS credits HeroUI');
+assert(css.includes('.scroll-shadow--vertical') && css.includes('.tooltip[data-entering="true"]') && css.includes('.disclosure-indicator') && css.includes('.quiz-meter-fill'), 'HeroUI adaptation styles exist');
+assert(css.includes('Cult UI adaptations') && css.includes('Copyright (c) 2023 Jordan-Gilliam') && css.includes('.halo-dropzone'), 'CSS credits and styles Cult UI components');
+assert(css.includes('assistant-ui adaptations') && css.includes('Copyright (c) 2026 AgentbaseAI Inc.') && css.includes('.scroll-anchor-btn') && css.includes('.selection-toolbar') && css.includes('.message-timing'), 'CSS credits and styles assistant-ui refinements');
+const usagePopoverMarkup = read('src/renderer/usage-popover.html');
+assert(usagePopoverMarkup.includes('usage-meter-track') && !usagePopoverMarkup.includes('usage-check') && !usagePopoverMarkup.includes('usage-caret') && read('src/main/main.js').includes('toggleUsagePopover'), 'menu-bar usage popover is present, checkmark-free, and docked without a caret');
 
 console.log('PASS release regression checks');

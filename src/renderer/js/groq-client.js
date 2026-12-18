@@ -37,6 +37,7 @@ class GroqClient {
   constructor(getSettingsFn) {
     this.getSettings = getSettingsFn;
     this.activeController = null;
+    this.onUsage = null;
   }
 
   cancelActiveRequest() {
@@ -871,17 +872,34 @@ class GroqClient {
 
   // Remember Groq's token-window headers so the next agent round can wait for
   // the reset instead of tripping a 429 mid-task.
-  updateRateBudgetFromResponse(response) {
+  updateRateBudgetFromResponse(response, model = '') {
     const get = (name) => response?.headers?.get?.(name);
     const remainingRaw = get('x-ratelimit-remaining-tokens');
     if (remainingRaw == null) return;
     const remainingTokens = Number.parseInt(remainingRaw, 10);
     if (!Number.isFinite(remainingTokens)) return;
+    const limitRaw = get('x-ratelimit-limit-tokens');
+    const limitTokens = Number.parseInt(limitRaw, 10);
     const resetMs = GroqClient.parseDurationMs(get('x-ratelimit-reset-tokens')) ?? 0;
+    const now = Date.now();
     this.rateBudget = {
       remainingTokens,
-      resetAt: Date.now() + Math.max(0, resetMs)
+      resetAt: now + Math.max(0, resetMs)
     };
+    if (typeof this.onUsage === 'function') {
+      try {
+        this.onUsage({
+          type: 'rate-window',
+          model: typeof model === 'string' ? model.trim().slice(0, 80) : '',
+          limitTokens: Number.isFinite(limitTokens) ? limitTokens : 0,
+          remainingTokens,
+          resetTokensMs: Math.max(0, resetMs),
+          resetAt: resetMs > 0 ? now + resetMs : null
+        });
+      } catch (_) {
+        // Usage reporting is best-effort and must never interrupt a response.
+      }
+    }
   }
 
   async waitForRateBudget(payloadBody, { signal, onStatus } = {}) {
@@ -949,6 +967,9 @@ class GroqClient {
     let finishReason = null;
     let toolCallAnnounced = false;
     let streamError = null;
+    let reportedRoundTokens = 0;
+    let responseModel = model;
+    const roundBaseTokens = stats.tokenCount;
 
     const countTokens = (text) => {
       stats.tokenCount += Math.max(1, Math.round((text || '').length / 4));
@@ -1017,6 +1038,14 @@ class GroqClient {
         err.streamError = true;
         streamError = err;
         return;
+      }
+      if (typeof parsed?.model === 'string' && parsed.model.trim()) {
+        responseModel = parsed.model.trim();
+      }
+      const reportedUsage = parsed?.usage || parsed?.x_groq?.usage;
+      const reportedTotal = Number(reportedUsage?.total_tokens);
+      if (Number.isFinite(reportedTotal) && reportedTotal > 0) {
+        reportedRoundTokens = Math.round(reportedTotal);
       }
       const choice = parsed.choices?.[0];
       if (choice?.finish_reason) finishReason = choice.finish_reason;
@@ -1112,7 +1141,7 @@ class GroqClient {
 
       // Measure the remaining token window before streaming this response so
       // the next agent round can pace itself.
-      this.updateRateBudgetFromResponse(response);
+      this.updateRateBudgetFromResponse(response, responseModel || model);
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');
@@ -1189,14 +1218,18 @@ class GroqClient {
         });
       }
 
-      // Final round — hand everything back.
+      // Final round — hand everything back. Prefer Groq's real token total
+      // when present; fall back to the streamed-text estimate otherwise.
+      if (reportedRoundTokens > 0) {
+        stats.tokenCount = roundBaseTokens + reportedRoundTokens;
+      }
       const totalElapsedSec = ((performance.now() - stats.startTime) / 1000).toFixed(1);
       const finalTokensPerSec = totalElapsedSec > 0 ? Math.round(stats.tokenCount / totalElapsedSec) : 0;
       const finalMetrics = {
         tokenCount: stats.tokenCount,
         elapsedSec: totalElapsedSec,
         tokensPerSec: finalTokensPerSec,
-        model,
+        model: responseModel || model,
         finishReason,
         truncated: finishReason === 'length'
       };

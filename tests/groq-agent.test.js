@@ -384,6 +384,47 @@ function jsonResponse(status, payload, headers = {}) {
   assert.strictEqual(headerClient.rateBudget.remainingTokens, 120);
   assert(headerClient.rateBudget.resetAt > Date.now() + 2000);
 
+  // Streaming reports the actual request model (including the vision override),
+  // attaches it to the rate-window snapshot, and prefers API token usage.
+  const visionUsageEvents = [];
+  const visionClient = new GroqClient(() => ({ apiKey: 'test' }));
+  visionClient.onUsage = (snapshot) => visionUsageEvents.push(snapshot);
+  global.fetch = async () => new Response(
+    `data: ${JSON.stringify(delta('Vision ready.'))}\n\n` +
+    `data: ${JSON.stringify({
+      model: 'qwen/qwen3.8-27b',
+      choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 90, completion_tokens: 31, total_tokens: 121 }
+    })}\n\n` +
+    'data: [DONE]\n\n',
+    {
+      status: 200,
+      headers: {
+        'content-type': 'text/event-stream',
+        'x-ratelimit-limit-tokens': '8000',
+        'x-ratelimit-remaining-tokens': '7879',
+        'x-ratelimit-reset-tokens': '12s'
+      }
+    }
+  );
+  const visionOutcome = await new Promise((resolve, reject) => {
+    visionClient.streamChat({
+      messages: [{ role: 'user', content: 'describe this image', imageUrl: 'data:image/png;base64,xx' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: (text, reasoning, metrics) => resolve({ text, metrics }),
+      onError: reject
+    });
+  });
+  assert.strictEqual(visionOutcome.text, 'Vision ready.');
+  assert.strictEqual(visionOutcome.metrics.model, 'qwen/qwen3.8-27b', 'vision override is the reported model');
+  assert.strictEqual(visionOutcome.metrics.tokenCount, 121, 'reported API total tokens replace the estimate');
+  assert.strictEqual(visionUsageEvents.length, 1);
+  assert.strictEqual(visionUsageEvents[0].type, 'rate-window');
+  assert.strictEqual(visionUsageEvents[0].model, 'qwen/qwen3.8-27b', 'rate window carries the actual model');
+  assert.strictEqual(visionUsageEvents[0].limitTokens, 8000);
+  assert.strictEqual(visionUsageEvents[0].remainingTokens, 7879);
+  assert.strictEqual(visionUsageEvents[0].resetTokensMs, 12000);
+
   // Repeating the exact same tool call reuses the cached result instead of
   // executing it again.
   requests.length = 0;

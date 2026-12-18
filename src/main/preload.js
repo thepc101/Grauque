@@ -11,6 +11,19 @@ contextBridge.exposeInMainWorld('grauqueApi', {
     ipcRenderer.on('quick-prompt:focus', (_event, data) => callback(data));
   },
 
+  // AI usage popover
+  reportUsage: (snapshot) => ipcRenderer.send('usage:report', snapshot),
+  getUsage: () => ipcRenderer.invoke('usage:get'),
+  onUsageUpdate: (callback) => {
+    ipcRenderer.on('usage:update', (_event, data) => callback(data));
+  },
+  onUsagePopoverShown: (callback) => {
+    ipcRenderer.on('usage:popover-shown', (_event, data) => callback(data));
+  },
+  closeUsagePopover: () => ipcRenderer.send('usage:close'),
+  openMainWindow: () => ipcRenderer.send('usage:show-main'),
+  openQuickPrompt: () => ipcRenderer.send('usage:quick-prompt'),
+
   // Settings IPC
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (settings) => ipcRenderer.invoke('settings:save', settings),

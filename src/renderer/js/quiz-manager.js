@@ -307,13 +307,13 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       return { answeredCount, score, missed };
     };
 
-    const CHECK_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-    const X_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-    const TINY_CHECK_ICON = '<svg class="quiz-tab-status" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-    const TINY_X_ICON = '<svg class="quiz-tab-status" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-    const CHEVRON_LEFT_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>';
-    const CHEVRON_RIGHT_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>';
-    const HINT_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>';
+    const CHECK_ICON = window.Iconly.svg('tick-square', { size: 14 });
+    const X_ICON = window.Iconly.svg('close-square', { size: 14 });
+    const TINY_CHECK_ICON = window.Iconly.svg('tick-square', { size: 10, className: 'quiz-tab-status' });
+    const TINY_X_ICON = window.Iconly.svg('close-square', { size: 10, className: 'quiz-tab-status' });
+    const CHEVRON_LEFT_ICON = window.Iconly.svg('chevron-left', { size: 13 });
+    const CHEVRON_RIGHT_ICON = window.Iconly.svg('chevron-right', { size: 13 });
+    const HINT_ICON = window.Iconly.svg('info-square', { size: 13 });
     const DIFFICULTY_LABELS = { Beginner: 'Easier', Intermediate: 'Standard', Advanced: 'Harder' };
 
     const renderQuestionCard = (q, qIndex) => {
@@ -478,6 +478,19 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
         });
       });
       container.appendChild(header);
+
+      // Quiz progress — HeroUI "Meter" inspired track + fill (Apache-2.0).
+      const answeredFraction = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
+      const meter = document.createElement('div');
+      meter.className = 'quiz-meter';
+      meter.setAttribute('role', 'meter');
+      meter.setAttribute('aria-label', 'Quiz progress');
+      meter.setAttribute('aria-valuemin', '0');
+      meter.setAttribute('aria-valuemax', String(totalQuestions));
+      meter.setAttribute('aria-valuenow', String(answeredCount));
+      meter.setAttribute('aria-valuetext', `${answeredCount} of ${totalQuestions} answered`);
+      meter.innerHTML = `<div class="quiz-meter-fill" style="width: ${answeredFraction}%"></div>`;
+      container.appendChild(meter);
 
       // Linear question rail: rectangular tabs with status icons, not circles.
       const rail = document.createElement('div');

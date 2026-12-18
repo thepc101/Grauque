@@ -16,6 +16,11 @@ class GrauqueApp {
     this.speechAudio = null;
     this.speechRequestId = 0;
     this.historyMenuEl = null;
+    this.inputHistoryIndex = -1;
+    this.inputHistoryDraft = null;
+    this._historyNavigating = false;
+    this.scrollUnread = false;
+    this._selectionText = '';
 
     // Voice dictation state
     this.mediaRecorder = null;
@@ -27,6 +32,7 @@ class GrauqueApp {
     this.quizManager = new QuizManager(this);
     this.studentStudio = new StudentStudio(this);
     this.groqClient = new GroqClient(() => this.settings);
+    this.groqClient.onUsage = (snapshot) => this.reportUsage(snapshot);
 
     this.initElements();
     this.bindEvents();
@@ -63,6 +69,31 @@ class GrauqueApp {
     // Combined attachment input (image or PDF)
     this.btnAttachFile = document.getElementById('btn-attach-file');
     this.unifiedFileInput = document.getElementById('unified-file-input');
+    this.haloDropzone = document.getElementById('halo-dropzone');
+    this.haloDropzoneGlyphs = document.getElementById('halo-dropzone-glyphs');
+    this.btnPromptLibrary = document.getElementById('btn-prompt-library');
+    this.btnPromptLibraryClose = document.getElementById('btn-prompt-library-close');
+    this.btnPromptLibraryClear = document.getElementById('btn-prompt-library-clear');
+    this.promptLibraryPop = document.getElementById('prompt-library-pop');
+    this.promptLibrarySearch = document.getElementById('prompt-library-search-input');
+    this.promptLibraryList = document.getElementById('prompt-library-list');
+    this.promptLibrary = null;
+    if (window.PromptLibrary && this.promptLibraryPop && this.promptLibraryList) {
+      this.promptLibrary = new window.PromptLibrary({
+        root: this.promptLibraryPop,
+        searchInput: this.promptLibrarySearch,
+        list: this.promptLibraryList,
+        trigger: this.btnPromptLibrary,
+        clearButton: this.btnPromptLibraryClear,
+        onInsert: (promptText) => this.insertPrompt(promptText)
+      });
+    }
+    if (this.haloDropzoneGlyphs && window.FileIcons) {
+      this.haloDropzoneGlyphs.innerHTML =
+        `<span class="halo-dropzone-glyph">${window.FileIcons.svgFor('document.pdf')}</span>` +
+        `${window.Iconly.svg('plus', { size: 18, className: 'halo-dropzone-plus' })}` +
+        `<span class="halo-dropzone-glyph">${window.FileIcons.svgFor('photo.png')}</span>`;
+    }
 
     // Model
     this.bottomModelSelect = document.getElementById('bottom-model-select');
@@ -70,6 +101,11 @@ class GrauqueApp {
     this.modelMenuPop = document.getElementById('model-menu-pop');
     this.modelMenuLabel = document.getElementById('model-menu-label');
     this.messagesContainer = document.getElementById('messages-container');
+    this.inputArea = document.querySelector('.input-area');
+    this.scrollAnchorBtn = document.getElementById('scroll-anchor-btn');
+    this.selectionToolbar = document.getElementById('selection-toolbar');
+    this.btnQuoteSelection = document.getElementById('btn-quote-selection');
+    this.btnCopySelection = document.getElementById('btn-copy-selection');
     this.glyphGreeting = document.getElementById('glyph-greeting');
     this.settingGlyphAnimals = document.getElementById('setting-glyph-animals');
     this.welcomeWord = document.getElementById('welcome-word');
@@ -142,6 +178,10 @@ class GrauqueApp {
 
     // PDF attachment state
     this.pdfPreviewStrip = document.getElementById('pdf-preview-strip');
+    this.pdfFileIcon = document.getElementById('pdf-file-icon');
+    if (this.pdfFileIcon && window.FileIcons) {
+      this.pdfFileIcon.innerHTML = window.FileIcons.svgFor('document.pdf');
+    }
     this.pdfFileName = document.getElementById('pdf-file-name');
     this.pdfMetaBadge = document.getElementById('pdf-meta-badge');
     this.btnRemovePdf = document.getElementById('btn-remove-pdf');
@@ -188,6 +228,7 @@ class GrauqueApp {
     this.settingsPanes = Array.from(document.querySelectorAll('[data-settings-pane]'));
     this.settingsPaneTitle = document.getElementById('settings-pane-title');
     this.settingsPaneSubtitle = document.getElementById('settings-pane-subtitle');
+    this.settingsContent = document.querySelector('.settings-content');
 
     // Memory modal
     this.memoryManager = new MemoryManager(this);
@@ -230,6 +271,10 @@ class GrauqueApp {
     this.settingEnableMemory = document.getElementById('setting-enable-memory');
     this.btnClearMemories = document.getElementById('btn-clear-memories');
     this.memoryItemsContainer = document.getElementById('memory-items-container');
+    if (typeof ResizeObserver === 'function' && this.inputArea) {
+      this._inputAreaObserver = new ResizeObserver(() => this.updateScrollAnchor());
+      this._inputAreaObserver.observe(this.inputArea);
+    }
   }
 
   async init() {
@@ -600,18 +645,18 @@ class GrauqueApp {
 
     this.unifiedFileInput?.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
-      if (file) {
-        if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-          this.handlePdfSelected(file);
-        } else {
-          this.handleFileSelected(file);
-        }
-      }
+      if (file) this.handleChosenFile(file);
       this.unifiedFileInput.value = '';
+    });
+
+    this.btnPromptLibraryClose?.addEventListener('click', () => {
+      this.promptLibrary?.close({ restoreFocus: true });
+      this.chatInput?.focus();
     });
 
     // Composer: auto-expand + send
     this.chatInput?.addEventListener('input', () => {
+      if (!this._historyNavigating) this.inputHistoryIndex = -1;
       this.chatInput.style.height = 'auto';
       this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
       // Drafts are kept per chat, saved quietly a beat behind the typing.
@@ -649,6 +694,22 @@ class GrauqueApp {
           e.preventDefault();
           this.closeSlashMenu();
           return;
+        }
+      }
+      if (!this.slashMenuOpen() && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        const start = this.chatInput.selectionStart;
+        const end = this.chatInput.selectionEnd;
+        if (e.key === 'ArrowUp' && (this.inputHistoryIndex >= 0 || !this.chatInput.value || (start === 0 && end === 0))) {
+          if (this.navigateInputHistory(-1)) {
+            e.preventDefault();
+            return;
+          }
+        }
+        if (e.key === 'ArrowDown' && this.inputHistoryIndex >= 0) {
+          if (this.navigateInputHistory(1)) {
+            e.preventDefault();
+            return;
+          }
         }
       }
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -705,30 +766,45 @@ class GrauqueApp {
       }
     });
 
-    // Drag and drop image or PDF
-    this.inputBoxCard?.addEventListener('dragover', (e) => {
+    // Drag and drop image or PDF anywhere over the window — adapted from
+    // Cult UI "Halo Dropzone" (MIT, Copyright (c) 2023 Jordan-Gilliam).
+    const dragHasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+    let dragDepth = 0;
+    const showDropzone = () => {
+      if (this.haloDropzone) this.haloDropzone.hidden = false;
+    };
+    const hideDropzone = () => {
+      dragDepth = 0;
+      if (this.haloDropzone) this.haloDropzone.hidden = true;
+      this.inputBoxCard?.classList.remove('drag-over');
+    };
+    window.addEventListener('dragenter', (e) => {
+      if (!dragHasFiles(e)) return;
       e.preventDefault();
-      this.inputBoxCard.classList.add('drag-over');
+      dragDepth += 1;
+      showDropzone();
     });
-
-    this.inputBoxCard?.addEventListener('dragleave', () => {
-      this.inputBoxCard.classList.remove('drag-over');
-    });
-
-    this.inputBoxCard?.addEventListener('drop', (e) => {
+    window.addEventListener('dragover', (e) => {
+      if (!dragHasFiles(e)) return;
       e.preventDefault();
-      this.inputBoxCard.classList.remove('drag-over');
-      const files = e.dataTransfer?.files;
-      if (files && files.length > 0) {
-        for (const file of files) {
-          if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-            this.handlePdfSelected(file);
-            break;
-          } else if (file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|ico)$/i.test(file.name)) {
-            this.handleFileSelected(file);
-            break;
-          }
-        }
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      showDropzone();
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (!dragHasFiles(e)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) hideDropzone();
+    });
+    window.addEventListener('drop', (e) => {
+      if (!dragHasFiles(e)) return;
+      e.preventDefault();
+      hideDropzone();
+      const files = Array.from(e.dataTransfer?.files || []);
+      for (const file of files) {
+        if (this.handleChosenFile(file, { silent: true })) break;
+      }
+      if (files.length > 0 && !files.some((file) => this.isSupportedAttachment(file))) {
+        this.showToast('Attach a PDF or image.');
       }
     });
 
@@ -751,6 +827,33 @@ class GrauqueApp {
         openPdfChip(card);
       }
     });
+
+    // Scroll anchor: keep position while reading, offer a way back down.
+    this.messagesContainer?.addEventListener('scroll', () => {
+      this.updateScrollAnchor();
+      this.hideSelectionToolbar();
+    }, { passive: true });
+    this.scrollAnchorBtn?.addEventListener('click', () => {
+      this.scrollToBottom({ force: true, smooth: true });
+      this.scrollUnread = false;
+      this.scrollAnchorBtn?.classList.remove('has-unread');
+    });
+
+    // Quote / copy a selection within the conversation (assistant-ui Quote).
+    document.addEventListener('mouseup', (e) => {
+      if (e.target.closest?.('.selection-toolbar')) return;
+      requestAnimationFrame(() => this.updateSelectionToolbar());
+    });
+    document.addEventListener('keyup', (e) => {
+      if (e.shiftKey || e.metaKey || e.ctrlKey || ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
+        requestAnimationFrame(() => this.updateSelectionToolbar());
+      }
+    });
+    this.selectionToolbar?.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+    });
+    this.btnQuoteSelection?.addEventListener('click', () => this.quoteSelection());
+    this.btnCopySelection?.addEventListener('click', () => this.copySelection());
 
     // Welcome — the dotted-underlined word picks what to ask
     this.welcomeWord?.addEventListener('click', () => {
@@ -903,6 +1006,9 @@ class GrauqueApp {
       }
       if (this.branchPop?.classList.contains('open') && !e.target.closest('#branch-select')) {
         this.closeBranchPop();
+      }
+      if (this.promptLibrary?.isOpen && !this.promptLibrary.contains(e.target)) {
+        this.promptLibrary.close();
       }
     });
 
@@ -1098,6 +1204,56 @@ class GrauqueApp {
       this.sidebarTabsController.sync(activeTab?.getAttribute('data-sidebar-tab') || 'chats');
       requestAnimationFrame(() => this.sidebarTabsController?.refresh());
     }
+  }
+
+  isSupportedAttachment(file) {
+    if (!file) return false;
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) return true;
+    return file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|ico|heic)$/i.test(file.name || '');
+  }
+
+  handleChosenFile(file, { silent = false } = {}) {
+    if (!file) return false;
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      this.handlePdfSelected(file);
+      return true;
+    }
+    if (file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|ico|heic)$/i.test(file.name || '')) {
+      this.handleFileSelected(file);
+      return true;
+    }
+    if (!silent) this.showToast('Attach a PDF or image.');
+    return false;
+  }
+
+  insertPrompt(promptText) {
+    if (!this.chatInput) return;
+    const text = String(promptText || '');
+    const value = this.chatInput.value || '';
+    const start = Number.isInteger(this.chatInput.selectionStart) ? this.chatInput.selectionStart : value.length;
+    const end = Number.isInteger(this.chatInput.selectionEnd) ? this.chatInput.selectionEnd : start;
+    const needsNewline = value.length > 0 && start === value.length && !/\s$/.test(value) && text && !text.startsWith('\n');
+    const insertion = (needsNewline ? '\n' : '') + text;
+    const next = value.slice(0, start) + insertion + value.slice(end);
+    this.chatInput.value = next;
+    const caret = start + insertion.length;
+    this.chatInput.setSelectionRange(caret, caret);
+    this.chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+    this.closeSlashMenu();
+    this.chatInput.focus();
+  }
+
+  reportUsage(snapshot) {
+    if (!snapshot || !window.grauqueApi?.reportUsage) return;
+    try {
+      window.grauqueApi.reportUsage(snapshot);
+    } catch (_) {
+      // Usage stats are best-effort and never block chatting.
+    }
+  }
+
+  disclosureIndicator() {
+    return window.Iconly.svg('chevron-down', { size: 14, className: 'disclosure-indicator' });
   }
 
   async handleFileSelected(file) {
@@ -1444,6 +1600,9 @@ class GrauqueApp {
     // Attachments belong to the composer draft, not the next chat.
     this.clearAttachedImage();
     this.clearAttachedPdf();
+    this.hideSelectionToolbar();
+    this.inputHistoryIndex = -1;
+    this.inputHistoryDraft = null;
     this.closeSlashMenu();
     this.closeCanvas();
     this.canvasFiles = [];
@@ -1571,7 +1730,7 @@ class GrauqueApp {
     newRow.type = 'button';
     newRow.className = 'project-new-btn';
     newRow.innerHTML = `
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+      ${window.Iconly.svg('plus', { size: 13 })}
       <span>New project</span>
     `;
     this.projectsList.appendChild(newRow);
@@ -1590,9 +1749,7 @@ class GrauqueApp {
       row.className = 'project-row' + (project.id === activeId ? ' active' : '');
       row.setAttribute('data-project-id', project.id);
       row.innerHTML = `
-        <svg class="project-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-        </svg>
+        ${window.Iconly.svg('folder', { size: 15, className: 'project-icon' })}
         <span class="project-text">
           <span class="project-name">${this.escapeHtml(project.name || 'Project')}</span>
           <span class="project-path">${this.escapeHtml(project.path || '')}</span>
@@ -1708,7 +1865,7 @@ class GrauqueApp {
     const active = project.branch || '';
     this.branchPopRows.replaceChildren();
 
-    const branchCheck = `<svg class="branch-check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+    const branchCheck = window.Iconly.svg('tick-square', { size: 14, className: 'branch-check-icon' });
     const main = document.createElement('button');
     main.type = 'button';
     main.className = 'workspace-menu-row branch-row' + (active === '' ? ' selected' : '');
@@ -1793,7 +1950,7 @@ class GrauqueApp {
       back.type = 'button';
       back.className = 'project-back-row';
       back.innerHTML = `
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+        ${window.Iconly.svg('arrow-left', { size: 13 })}
         <span>All chats</span>
       `;
       back.addEventListener('click', () => this.exitProject());
@@ -1824,7 +1981,7 @@ class GrauqueApp {
     const heading = document.createElement('div');
     heading.className = 'history-section-title';
     heading.innerHTML = isPinned
-      ? `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 17h14v-2l-3-4V4h1V2H7v2h1v7l-3 4v2z"></path></svg><span>${title}</span>`
+      ? `${window.Iconly.svg('bookmark', { size: 11 })}<span>${title}</span>`
       : `<span>${title}</span>`;
     this.chatHistoryList.appendChild(heading);
     chats.forEach(chat => this.chatHistoryList.appendChild(this.createHistoryItem(chat)));
@@ -1835,11 +1992,9 @@ class GrauqueApp {
     item.className = 'history-item' + (chat.id === this.activeConversationId ? ' active' : '') + (chat.pinned ? ' pinned' : '');
     item.innerHTML = `
       <span class="history-title" id="title-${chat.id}" title="${this.escapeHtml(chat.title)}">${this.escapeHtml(chat.title)}</span>
-      ${chat.pinned ? `<svg class="history-pin-mark" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-label="Pinned"><path d="M5 17h14v-2l-3-4V4h1V2H7v2h1v7l-3 4v2z"></path></svg>` : ''}
+      ${chat.pinned ? window.Iconly.svg('bookmark', { size: 11, className: 'history-pin-mark', ariaLabel: 'Pinned' }) : ''}
       <button class="history-menu-btn" type="button" aria-haspopup="menu" aria-label="Chat options">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle>
-        </svg>
+        ${window.Iconly.svg('more-square', { size: 15 })}
       </button>
     `;
 
@@ -1869,22 +2024,16 @@ class GrauqueApp {
     menu.setAttribute('role', 'menu');
     menu.innerHTML = `
       <button type="button" role="menuitem" data-action="pin">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="${chat.pinned ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 17h14v-2l-3-4V4h1V2H7v2h1v7l-3 4v2z"></path>
-        </svg>
+        ${window.Iconly.svg('bookmark', { size: 14 })}
         <span>${chat.pinned ? 'Unpin' : 'Pin'}</span>
       </button>
       <button type="button" role="menuitem" data-action="rename">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-        </svg>
+        ${window.Iconly.svg('edit', { size: 14 })}
         <span>Rename</span>
       </button>
       <div class="history-menu-sep"></div>
       <button type="button" role="menuitem" data-action="delete" class="danger">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-        </svg>
+        ${window.Iconly.svg('delete', { size: 14 })}
         <span>Delete</span>
       </button>
     `;
@@ -1990,6 +2139,7 @@ class GrauqueApp {
   }
 
   renderMessages(messages) {
+    this.hideSelectionToolbar();
     this.studentStudio?.stopAudioOverview?.();
     this.stopSpeaking();
     this.messagesContainer.innerHTML = '';
@@ -2006,6 +2156,7 @@ class GrauqueApp {
     });
 
     this.scrollToBottom();
+    this.updateScrollAnchor();
   }
 
   appendMessageElement(msg, idx, precedingUserText = '') {
@@ -2025,14 +2176,12 @@ class GrauqueApp {
         const openAttrs = canOpen
           ? ` data-pdf-path="${this.escapeHtml(msg.pdf.sourcePath)}" role="button" tabindex="0" title="Open in Preview"`
           : '';
+        const pdfGlyph = window.FileIcons
+          ? window.FileIcons.svgFor(msg.pdf.sourcePath || msg.pdf.title || 'document.pdf')
+          : window.Iconly.svg('document', { size: 15 });
         pdfHtml = `
           <div class="msg-attached-pdf${canOpen ? ' is-openable' : ''}"${openAttrs}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-            </svg>
+            ${pdfGlyph}
             <span class="msg-pdf-name">${this.escapeHtml(msg.pdf.title || 'Document.pdf')}</span>
             <span class="msg-pdf-pages">(${msg.pdf.totalPages || 1} pg${msg.pdf.totalPages === 1 ? '' : 's'})</span>
           </div>
@@ -2048,10 +2197,7 @@ class GrauqueApp {
           </div>
           <div class="user-actions-bar">
             <button class="msg-action-btn btn-edit-user" data-idx="${idx}" title="Edit prompt">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 20h9"></path>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-              </svg>
+              ${window.Iconly.svg('edit', { size: 12 })}
               <span>Edit</span>
             </button>
             <button class="msg-action-btn btn-copy-user" data-idx="${idx}" title="Copy prompt">
@@ -2079,8 +2225,8 @@ class GrauqueApp {
       let reasoningHtml = '';
       if (msg.reasoning && msg.reasoning.trim()) {
         reasoningHtml = `
-          <details class="reasoning-details">
-            <summary>Thought for a moment</summary>
+          <details class="reasoning-details disclosure" data-disclosure>
+            <summary aria-expanded="false">Thought for a moment${this.disclosureIndicator()}</summary>
             <div class="reasoning-content">${this.escapeHtml(msg.reasoning)}</div>
           </details>
         `;
@@ -2120,6 +2266,7 @@ class GrauqueApp {
       }
 
       this.wireAssistantActionButtons(row, idx, msg);
+      this.renderMessageTiming(row, msg);
       this.renderSourcesUI(row, msg, idx);
 
       // A finished agent run keeps its step list under the answer.
@@ -2202,9 +2349,7 @@ class GrauqueApp {
     toggle.className = 'msg-action-btn sources-toggle-btn';
     toggle.setAttribute('aria-expanded', 'false');
     toggle.innerHTML = `
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z"></path>
-      </svg>
+      ${window.Iconly.svg('earth', { size: 13 })}
       <span>Sources</span>
       <span class="sources-count">${sources.length}</span>
     `;
@@ -2348,6 +2493,7 @@ class GrauqueApp {
         </button>
       `;
       this.wireAssistantActionButtons(row, idx, msg);
+      this.renderMessageTiming(row, msg);
     }
   }
 
@@ -2580,6 +2726,8 @@ class GrauqueApp {
 
     this.chatInput.value = '';
     this.chatInput.style.height = 'auto';
+    this.inputHistoryIndex = -1;
+    this.inputHistoryDraft = null;
     this.stateStore?.clearDraft(this.activeConversationId);
     this.clearAttachedImage();
     this.clearAttachedPdf();
@@ -2801,8 +2949,8 @@ class GrauqueApp {
         let contentEl = reasoningWrap.querySelector('.reasoning-content');
         if (!contentEl) {
           reasoningWrap.innerHTML = `
-            <details class="reasoning-details" open>
-              <summary>Thinking</summary>
+            <details class="reasoning-details disclosure" data-disclosure open>
+              <summary aria-expanded="true">Thinking${this.disclosureIndicator()}</summary>
               <div class="reasoning-content"></div>
             </details>
           `;
@@ -2824,6 +2972,8 @@ class GrauqueApp {
       const scroller = this.messagesContainer;
       if (scroller && (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140)) {
         this.scrollToBottom();
+      } else if (scroller) {
+        this.markScrollUnread();
       }
     };
 
@@ -3025,7 +3175,13 @@ class GrauqueApp {
           assistantMsg.content = fullText;
           assistantMsg.reasoning = fullReasoning;
           assistantMsg.metrics = finalMetrics;
+          assistantMsg.model = finalMetrics?.model || assistantMsg.model || modelToUse;
           chat.updatedAt = Date.now();
+          this.reportUsage({
+            type: 'response',
+            tokens: Number(finalMetrics?.tokenCount) || 0,
+            model: finalMetrics?.model || modelToUse
+          });
 
           // The live status line disappears once the answer lands.
           document.getElementById(`status-row-${assistantIndex}`)?.remove();
@@ -3069,6 +3225,7 @@ class GrauqueApp {
               originalMsg.content = combinedText;
               originalMsg.reasoning = `${originalMsg.reasoning || ''}${fullReasoning}`;
               originalMsg.metrics = finalMetrics;
+              originalMsg.model = finalMetrics?.model || originalMsg.model || modelToUse;
               originalMsg.truncated = Boolean(finalMetrics.truncated);
               originalMsg.isAudioOverview = audioMode || this.looksLikeAudioOverview(originalMsg.content);
               originalMsg.audioTitle = this.audioOverviewTitle(userText);
@@ -3099,8 +3256,8 @@ class GrauqueApp {
           if (fullReasoning && reasoningWrap) {
             const seconds = Math.max(1, Math.round(parseFloat(finalMetrics.elapsedSec) || 0));
             reasoningWrap.innerHTML = `
-              <details class="reasoning-details">
-                <summary>Thought for ${seconds}s</summary>
+              <details class="reasoning-details disclosure" data-disclosure>
+                <summary aria-expanded="false">Thought for ${seconds}s${this.disclosureIndicator()}</summary>
                 <div class="reasoning-content">${this.escapeHtml(fullReasoning)}</div>
               </details>
             `;
@@ -3163,7 +3320,9 @@ class GrauqueApp {
             ) || `Worked · ${assistantMsg.activity.length} steps`;
             this.renderAgentActivity(assistantMsg, assistantIndex);
           }
-          this.scrollToBottom();
+          this.scrollToBottom({ force: false });
+          this.updateScrollAnchor();
+          window.ScrollShadow?.refresh?.(this.messagesContainer);
         };
 
         finalize();
@@ -3582,7 +3741,8 @@ class GrauqueApp {
     let activity = document.getElementById(`agent-activity-${idx}`);
     if (!activity) {
       activity = document.createElement('details');
-      activity.className = 'agent-activity';
+      activity.className = 'agent-activity disclosure';
+      activity.setAttribute('data-disclosure', '');
       activity.id = `agent-activity-${idx}`;
       const actionsBar = document.getElementById(`actions-${idx}`);
       if (actionsBar?.parentElement) {
@@ -3608,7 +3768,7 @@ class GrauqueApp {
       </div>
     `).join('');
 
-    activity.innerHTML = `<summary>${this.escapeHtml(summary)}</summary><div class="agent-activity-body">${rows}</div>`;
+    activity.innerHTML = `<summary aria-expanded="${activity.open ? 'true' : 'false'}">${this.escapeHtml(summary)}${this.disclosureIndicator()}</summary><div class="agent-activity-body">${rows}</div>`;
 
     activity.querySelectorAll('.btn-canvas-open').forEach((button) => {
       button.addEventListener('click', () => this.openCanvasFile(button.getAttribute('data-path')));
@@ -3664,7 +3824,9 @@ class GrauqueApp {
         tab.type = 'button';
         tab.className = 'canvas-tab' + (path === filePath ? ' active' : '');
         tab.setAttribute('data-path', path);
-        tab.textContent = path.split('/').pop() || path;
+        const name = path.split('/').pop() || path;
+        const icon = window.FileIcons ? window.FileIcons.svgFor(path) : '';
+        tab.innerHTML = `${icon}<span class="canvas-tab-name">${this.escapeHtml(name)}</span>`;
         this.canvasTabs.appendChild(tab);
       }
     } else if (this.canvasTabs) {
@@ -3918,8 +4080,188 @@ class GrauqueApp {
     }
   }
 
-  scrollToBottom() {
-    this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
+  isNearBottom(threshold = 120) {
+    const scroller = this.messagesContainer;
+    if (!scroller) return true;
+    return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= threshold;
+  }
+
+  updateScrollAnchor() {
+    if (!this.scrollAnchorBtn) return;
+    const welcome = document.body.classList.contains('state-welcome');
+    const near = this.isNearBottom(110);
+    const show = !welcome && !near;
+    this.scrollAnchorBtn.hidden = !show;
+    if (show && this.inputArea) {
+      this.scrollAnchorBtn.style.bottom = `${this.inputArea.offsetHeight + 10}px`;
+    }
+    if (near) {
+      this.scrollUnread = false;
+      this.scrollAnchorBtn.classList.remove('has-unread');
+    }
+  }
+
+  markScrollUnread() {
+    if (!this.scrollAnchorBtn || document.body.classList.contains('state-welcome')) return;
+    this.scrollUnread = true;
+    this.updateScrollAnchor();
+    window.ScrollShadow?.refresh?.(this.messagesContainer);
+    if (!this.isNearBottom(110)) this.scrollAnchorBtn.classList.add('has-unread');
+  }
+
+  scrollToBottom({ force = true, smooth = false } = {}) {
+    const scroller = this.messagesContainer;
+    if (!scroller) return;
+    if (!force && !this.isNearBottom(120)) return;
+    if (smooth && typeof scroller.scrollTo === 'function') {
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+      this.scrollUnread = false;
+      this.scrollAnchorBtn?.classList.remove('has-unread');
+      if (this.scrollAnchorBtn) this.scrollAnchorBtn.hidden = true;
+      return;
+    }
+    scroller.scrollTop = scroller.scrollHeight;
+    this.scrollUnread = false;
+    this.scrollAnchorBtn?.classList.remove('has-unread');
+    this.updateScrollAnchor();
+  }
+
+  // Input history — ArrowUp/ArrowDown recalls sent prompts (assistant-ui Input history).
+  getInputHistory() {
+    const chat = this.conversations.find(c => c.id === this.activeConversationId);
+    if (!chat || !Array.isArray(chat.messages)) return [];
+    return chat.messages
+      .filter(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim())
+      .map(m => m.content);
+  }
+
+  setComposerValue(value) {
+    if (!this.chatInput) return;
+    this._historyNavigating = true;
+    this.chatInput.value = value;
+    this.chatInput.style.height = 'auto';
+    this.chatInput.style.height = Math.min(this.chatInput.scrollHeight, 200) + 'px';
+    this.chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+    this._historyNavigating = false;
+    this.chatInput.focus();
+    const end = value.length;
+    this.chatInput.setSelectionRange(end, end);
+  }
+
+  navigateInputHistory(direction) {
+    const history = this.getInputHistory();
+    if (history.length === 0) return false;
+    if (this.inputHistoryIndex === -1) {
+      if (direction > 0) return false;
+      this.inputHistoryDraft = this.chatInput.value;
+      this.inputHistoryIndex = history.length - 1;
+    } else {
+      const next = this.inputHistoryIndex + direction;
+      if (next < 0) {
+        this.inputHistoryIndex = 0;
+      } else if (next >= history.length) {
+        this.inputHistoryIndex = -1;
+        this.setComposerValue(this.inputHistoryDraft || '');
+        return true;
+      } else {
+        this.inputHistoryIndex = next;
+      }
+    }
+    this.setComposerValue(history[this.inputHistoryIndex]);
+    return true;
+  }
+
+  // Message timing & token stats (assistant-ui Message timing).
+  formatMessageTiming(msg) {
+    const metrics = msg && msg.metrics;
+    if (!metrics || typeof metrics !== 'object') return '';
+    const parts = [];
+    const modelLabel = this.getModelDisplayName(msg.model || metrics.model);
+    if (modelLabel) parts.push(modelLabel);
+    const elapsed = Number.parseFloat(metrics.elapsedSec);
+    if (Number.isFinite(elapsed) && elapsed > 0) {
+      parts.push(`${elapsed >= 10 ? elapsed.toFixed(0) : elapsed.toFixed(1)}s`);
+    }
+    const speed = Number.parseInt(metrics.tokensPerSec, 10);
+    if (Number.isFinite(speed) && speed > 0) parts.push(`${speed} t/s`);
+    const tokens = Number.parseInt(metrics.tokenCount, 10);
+    if (Number.isFinite(tokens) && tokens > 0) parts.push(`${tokens} tok`);
+    return parts.join(' · ');
+  }
+
+  renderMessageTiming(row, msg) {
+    const actions = row?.querySelector('.assistant-actions-bar');
+    if (!actions || actions.querySelector('.message-timing')) return;
+    const text = this.formatMessageTiming(msg);
+    if (!text) return;
+    const timing = document.createElement('span');
+    timing.className = 'message-timing';
+    timing.title = 'Response timing and token estimate';
+    timing.textContent = text;
+    actions.insertBefore(timing, actions.firstChild);
+  }
+
+  // Selection toolbar (assistant-ui Quote / Selection toolbar).
+  updateSelectionToolbar() {
+    if (!this.selectionToolbar || !this.messagesContainer) return;
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+      this.hideSelectionToolbar();
+      return;
+    }
+    const text = selection.toString().trim();
+    if (!text) {
+      this.hideSelectionToolbar();
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    const ancestor = node.nodeType === 1 ? node : node.parentElement;
+    if (!ancestor || !this.messagesContainer.contains(ancestor) ||
+        ancestor.closest('button, textarea, input, .hidden-structured-data, .selection-toolbar')) {
+      this.hideSelectionToolbar();
+      return;
+    }
+    this._selectionText = text.slice(0, 4000);
+    const rect = range.getBoundingClientRect();
+    this.selectionToolbar.hidden = false;
+    const width = this.selectionToolbar.offsetWidth || 150;
+    const height = this.selectionToolbar.offsetHeight || 34;
+    let left = rect.left + rect.width / 2 - width / 2;
+    left = Math.max(8, Math.min(window.innerWidth - width - 8, left));
+    let top = rect.top - height - 8;
+    if (top < 8) top = Math.min(window.innerHeight - height - 8, rect.bottom + 8);
+    this.selectionToolbar.style.left = `${Math.round(left)}px`;
+    this.selectionToolbar.style.top = `${Math.round(Math.max(8, top))}px`;
+  }
+
+  hideSelectionToolbar() {
+    if (this.selectionToolbar) this.selectionToolbar.hidden = true;
+    this._selectionText = '';
+  }
+
+  quoteSelection() {
+    const text = String(this._selectionText || '').trim();
+    if (!text) return;
+    const quoted = text.split(/\r?\n/).map(line => `> ${line}`).join('\n') + '\n\n';
+    window.getSelection()?.removeAllRanges?.();
+    this.hideSelectionToolbar();
+    this.insertPrompt(quoted);
+  }
+
+  copySelection() {
+    const text = String(this._selectionText || '').trim();
+    if (!text) return;
+    const label = this.btnCopySelection?.querySelector('span');
+    const write = window.grauqueApi?.copyToClipboard
+      ? window.grauqueApi.copyToClipboard(text)
+      : Promise.reject(new Error('Clipboard bridge unavailable'));
+    write.then(() => {
+      if (label) label.textContent = 'Copied';
+      setTimeout(() => { if (label) label.textContent = 'Copy'; }, 1400);
+    }).catch(() => {
+      this.showToast('Could not copy selection.');
+    });
   }
 
   // Voice Dictation (Groq Whisper Large v3 Turbo)
@@ -4280,6 +4622,7 @@ class GrauqueApp {
     }
     if (this.btnSaveSettings) this.btnSaveSettings.textContent = home ? 'Done' : 'Save changes';
     if (this.btnCancelSettings) this.btnCancelSettings.style.display = home ? 'none' : '';
+    window.ScrollShadow?.refresh?.(this.settingsContent);
   }
 
   closeSettings() {

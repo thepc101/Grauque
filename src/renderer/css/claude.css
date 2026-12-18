@@ -7683,3 +7683,913 @@ body.glyph-off .glyph-field {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   Cult UI adaptations — Prompt Library, Halo Dropzone, File Icons (MIT)
+   Prompt Library: https://www.cult-ui.com/docs/components/prompt-library
+   Halo Dropzone:  https://www.cult-ui.com/docs/components/halo-dropzone
+   File Icons:     https://www.cult-ui.com/docs/components/file-icons
+   Copyright (c) 2023 Jordan-Gilliam
+   ========================================================================== */
+
+.toolbar-label-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.toolbar-label-btn:hover,
+.toolbar-label-btn[aria-expanded="true"] {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.toolbar-label-btn svg {
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.prompt-library-pop {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 95;
+  width: min(430px, calc(100vw - 44px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #131623;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  box-shadow: var(--inset-light), 0 20px 52px rgba(0, 0, 0, 0.52);
+  animation: menuIn 0.14s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.prompt-library-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 12px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-3);
+}
+
+.prompt-library-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.prompt-library-search input::placeholder {
+  color: var(--text-3);
+}
+
+.prompt-library-close {
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.prompt-library-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.prompt-library-list {
+  max-height: 304px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.prompt-library-group + .prompt-library-group {
+  margin-top: 4px;
+}
+
+.prompt-library-group-label {
+  padding: 6px 8px 4px;
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.prompt-library-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.prompt-library-item.selected,
+.prompt-library-item:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.prompt-library-item-mark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: rgba(139, 146, 168, 0.55);
+  transition: background 0.1s ease, box-shadow 0.1s ease;
+}
+
+.prompt-library-item.selected .prompt-library-item-mark {
+  background: var(--success);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+}
+
+.prompt-library-item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.prompt-library-item-title {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+
+.prompt-library-item-desc {
+  color: var(--text-3);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.prompt-library-empty {
+  padding: 28px 14px;
+  color: var(--text-3);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.prompt-library-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--hairline);
+  color: var(--text-3);
+  font-size: 10.5px;
+}
+
+.prompt-library-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.prompt-library-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* Halo Dropzone overlay */
+.halo-dropzone {
+  position: absolute;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(6, 7, 12, 0.74);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.halo-dropzone-rim {
+  position: absolute;
+  inset: 22px;
+  border-radius: 24px;
+  border: 1px solid rgba(52, 211, 153, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 0 60px rgba(52, 211, 153, 0.08);
+  overflow: hidden;
+}
+
+.halo-dropzone-rim::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 25px;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--halo-angle, 0deg),
+    transparent 0deg 200deg,
+    rgba(52, 211, 153, 0.9) 270deg,
+    rgba(167, 139, 250, 0.75) 310deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: haloRotate 3.6s linear infinite;
+}
+
+@property --halo-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes haloRotate {
+  to { --halo-angle: 360deg; }
+}
+
+.halo-dropzone-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 34px;
+  border-radius: 20px;
+  background: #121522;
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  box-shadow: var(--inset-light), 0 24px 56px rgba(0, 0, 0, 0.45);
+  text-align: center;
+}
+
+.halo-dropzone-glyphs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.halo-dropzone-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--hairline-strong);
+}
+
+.halo-dropzone-glyph .file-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.halo-dropzone-plus {
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
+}
+
+.halo-dropzone-title {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.halo-dropzone-hint {
+  max-width: 260px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* File type glyphs */
+.file-icon {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  vertical-align: -2px;
+}
+
+.file-icon-pdf { color: #f87171; }
+.file-icon-image { color: #a5b4fc; }
+.file-icon-code { color: #7dd3fc; }
+.file-icon-html { color: #fdba74; }
+.file-icon-css { color: #93c5fd; }
+.file-icon-json { color: #fcd34d; }
+.file-icon-markdown { color: #86efac; }
+.file-icon-text { color: var(--text-3); }
+.file-icon-default { color: var(--text-3); }
+
+.canvas-tab {
+  gap: 6px;
+}
+
+.canvas-tab .file-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.pdf-file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.pdf-file-icon .file-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.msg-attached-pdf .file-icon {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 760px) {
+  .toolbar-label-btn {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .toolbar-label-btn span {
+    display: none;
+  }
+  .prompt-library-footer {
+    display: none;
+  }
+  .prompt-library-pop {
+    width: min(430px, calc(100vw - 32px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-library-pop,
+  .halo-dropzone-rim::before {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   assistant-ui adaptations (MIT, Copyright (c) 2026 AgentbaseAI Inc.)
+   https://github.com/assistant-ui/assistant-ui/blob/main/LICENSE
+   Scroll anchor: https://www.assistant-ui.com/elements/scroll-anchor
+   Quote selection: https://www.assistant-ui.com/docs/guides/quoting
+   Message timing: https://www.assistant-ui.com/docs/guides/message-timing
+   ========================================================================== */
+
+.scroll-anchor-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 126px;
+  transform: translateX(-50%);
+  z-index: 130;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: rgba(17, 20, 31, 0.97);
+  color: var(--text-2);
+  box-shadow: var(--inset-light), 0 10px 28px rgba(0, 0, 0, 0.4);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.16s ease;
+}
+
+.scroll-anchor-btn:hover {
+  background: #171b2a;
+  border-color: rgba(205, 216, 255, 0.22);
+  color: var(--text);
+  transform: translateX(-50%) translateY(-1px);
+}
+
+.scroll-anchor-btn:focus-visible {
+  outline: 2px solid rgba(205, 216, 255, 0.35);
+  outline-offset: 2px;
+}
+
+.scroll-anchor-btn svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.scroll-anchor-dot {
+  display: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+}
+
+.scroll-anchor-btn.has-unread .scroll-anchor-dot {
+  display: inline-block;
+}
+
+.selection-toolbar {
+  position: fixed;
+  z-index: 220;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: rgba(17, 20, 31, 0.97);
+  box-shadow: var(--inset-light), 0 14px 36px rgba(0, 0, 0, 0.46);
+  animation: menuIn 0.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.selection-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.selection-action:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.selection-action:focus-visible {
+  outline: 1.5px solid rgba(205, 216, 255, 0.35);
+  outline-offset: 1px;
+}
+
+.selection-action svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.message-timing {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 6px;
+  padding-right: 8px;
+  border-right: 1px solid var(--hairline);
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-anchor-btn,
+  .selection-toolbar {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   HeroUI adaptations (Apache-2.0, Copyright 2025 NextUI Inc.)
+   ScrollShadow: https://www.heroui.com/docs/react/components/scroll-shadow
+   Tooltip:      https://www.heroui.com/docs/react/components/tooltip
+   Disclosure:   https://www.heroui.com/docs/react/components/disclosure
+   SearchField:  https://www.heroui.com/docs/react/components/search-field
+   Meter:        https://www.heroui.com/docs/react/components/meter
+   License:      https://github.com/heroui-inc/heroui/blob/v3/LICENSE
+   Vanilla adaptations for Grauque; no React or Tailwind runtime added.
+   ========================================================================== */
+
+/* -------- Prompt Library search clear (HeroUI SearchField affordance) -------- */
+
+.prompt-library-pop {
+  width: min(430px, 100%);
+}
+
+.prompt-library-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-3);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.prompt-library-clear:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.prompt-library-clear:focus-visible {
+  outline: 1.5px solid rgba(205, 216, 255, 0.35);
+  outline-offset: 1px;
+}
+
+/* -------- ScrollShadow -------- */
+
+.scroll-shadow {
+  position: relative;
+  --scroll-shadow-size: 40px;
+  --scroll-shadow-scrollbar-size: 10px;
+  --scroll-shadow-offset: 0px;
+}
+
+.scroll-shadow--vertical {
+  overflow-y: auto;
+}
+
+.scroll-shadow--horizontal {
+  overflow-x: auto;
+}
+
+.scroll-shadow--hide-scrollbar {
+  scrollbar-width: none;
+  --scroll-shadow-scrollbar-size: 0px;
+}
+
+.scroll-shadow--hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@property --scroll-shadow-start-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-shadow-end-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes scroll-shadow-start-fade {
+  from { --scroll-shadow-start-fade: 0px; }
+  to { --scroll-shadow-start-fade: var(--scroll-shadow-size); }
+}
+
+@keyframes scroll-shadow-end-fade {
+  from { --scroll-shadow-end-fade: var(--scroll-shadow-size); }
+  to { --scroll-shadow-end-fade: 0px; }
+}
+
+.scroll-shadow--fade.scroll-shadow--vertical:where(
+  [data-top-scroll="true"],
+  [data-bottom-scroll="true"],
+  [data-top-bottom-scroll="true"],
+  [data-scroll-shadow-mode="auto"]
+) {
+  -webkit-mask-image: linear-gradient(var(--scroll-linear-gradient)), linear-gradient(#000, #000);
+  -webkit-mask-position: left top, right top;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%, var(--scroll-shadow-scrollbar-size) 100%;
+  mask-image: linear-gradient(var(--scroll-linear-gradient)), linear-gradient(#000, #000);
+  mask-position: left top, right top;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%, var(--scroll-shadow-scrollbar-size) 100%;
+}
+
+.scroll-shadow--fade.scroll-shadow--vertical[data-top-scroll="true"] {
+  --scroll-linear-gradient: 0deg, #000 calc(100% - var(--scroll-shadow-size)), transparent;
+}
+
+.scroll-shadow--fade.scroll-shadow--vertical[data-bottom-scroll="true"] {
+  --scroll-linear-gradient: 180deg, #000 calc(100% - var(--scroll-shadow-size)), transparent;
+}
+
+.scroll-shadow--fade.scroll-shadow--vertical[data-top-bottom-scroll="true"] {
+  --scroll-linear-gradient:
+    #000, #000, transparent 0, #000 var(--scroll-shadow-size),
+    #000 calc(100% - var(--scroll-shadow-size)), transparent;
+}
+
+.scroll-shadow--fade.scroll-shadow--horizontal:where(
+  [data-left-scroll="true"],
+  [data-right-scroll="true"],
+  [data-left-right-scroll="true"],
+  [data-scroll-shadow-mode="auto"]
+) {
+  -webkit-mask-image: linear-gradient(var(--scroll-linear-gradient)), linear-gradient(#000, #000);
+  -webkit-mask-position: left top, left bottom;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%, 100% var(--scroll-shadow-scrollbar-size);
+  mask-image: linear-gradient(var(--scroll-linear-gradient)), linear-gradient(#000, #000);
+  mask-position: left top, left bottom;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%, 100% var(--scroll-shadow-scrollbar-size);
+}
+
+.scroll-shadow--fade.scroll-shadow--horizontal[data-left-scroll="true"] {
+  --scroll-linear-gradient: 270deg, #000 calc(100% - var(--scroll-shadow-size)), transparent;
+}
+
+.scroll-shadow--fade.scroll-shadow--horizontal[data-right-scroll="true"] {
+  --scroll-linear-gradient: 90deg, #000 calc(100% - var(--scroll-shadow-size)), transparent;
+}
+
+.scroll-shadow--fade.scroll-shadow--horizontal[data-left-right-scroll="true"] {
+  --scroll-linear-gradient:
+    to right, #000, #000, transparent 0, #000 var(--scroll-shadow-size),
+    #000 calc(100% - var(--scroll-shadow-size)), transparent;
+}
+
+@supports (animation-timeline: scroll(self)) {
+  .scroll-shadow.scroll-shadow--fade[data-scroll-shadow-mode="auto"] {
+    animation:
+      scroll-shadow-start-fade linear both,
+      scroll-shadow-end-fade linear both;
+    animation-range:
+      var(--scroll-shadow-offset) calc(var(--scroll-shadow-offset) + var(--scroll-shadow-size)),
+      calc(100% - var(--scroll-shadow-size) - var(--scroll-shadow-offset))
+        calc(100% - var(--scroll-shadow-offset));
+  }
+
+  .scroll-shadow.scroll-shadow--fade.scroll-shadow--vertical[data-scroll-shadow-mode="auto"] {
+    animation-timeline: scroll(self block), scroll(self block);
+    --scroll-linear-gradient:
+      180deg, transparent 0, #000 var(--scroll-shadow-start-fade),
+      #000 calc(100% - var(--scroll-shadow-end-fade)), transparent 100%;
+  }
+
+  .scroll-shadow.scroll-shadow--fade.scroll-shadow--horizontal[data-scroll-shadow-mode="auto"] {
+    animation-timeline: scroll(self inline), scroll(self inline);
+    --scroll-linear-gradient:
+      90deg, transparent 0, #000 var(--scroll-shadow-start-fade),
+      #000 calc(100% - var(--scroll-shadow-end-fade)), transparent 100%;
+  }
+
+  .scroll-shadow.scroll-shadow--fade.scroll-shadow--vertical[data-scroll-shadow-mode="auto"][data-top-scroll="false"][data-bottom-scroll="false"],
+  .scroll-shadow.scroll-shadow--fade.scroll-shadow--horizontal[data-scroll-shadow-mode="auto"][data-left-scroll="false"][data-right-scroll="false"] {
+    animation: none;
+  }
+}
+
+.messages-container.scroll-shadow {
+  --scroll-shadow-size: 34px;
+  --scroll-shadow-scrollbar-size: 12px;
+}
+
+.sidebar-history.scroll-shadow {
+  --scroll-shadow-size: 26px;
+  --scroll-shadow-scrollbar-size: 12px;
+}
+
+.prompt-library-list.scroll-shadow {
+  --scroll-shadow-size: 22px;
+  --scroll-shadow-scrollbar-size: 12px;
+}
+
+.settings-content.scroll-shadow {
+  --scroll-shadow-size: 30px;
+  --scroll-shadow-scrollbar-size: 14px;
+}
+
+.quiz-panel-body.scroll-shadow {
+  --scroll-shadow-size: 26px;
+  --scroll-shadow-scrollbar-size: 12px;
+}
+
+/* -------- Tooltip -------- */
+
+.tooltip {
+  position: fixed;
+  z-index: 10005;
+  max-width: 260px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(205, 216, 255, 0.14);
+  background: #1c2030;
+  color: #f1f3fb;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 rgba(205, 216, 255, 0.07),
+    0 12px 30px rgba(0, 0, 0, 0.46);
+  transform-origin: center;
+}
+
+.tooltip[data-entering="true"] {
+  animation: tooltipEnterTop 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tooltip[data-placement="bottom"][data-entering="true"] {
+  animation-name: tooltipEnterBottom;
+}
+
+.tooltip[data-exiting="true"] {
+  animation: tooltipExit 100ms ease both;
+  pointer-events: none;
+}
+
+@keyframes tooltipEnterTop {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes tooltipEnterBottom {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes tooltipExit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.tooltip-arrow {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  background: #1c2030;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.tooltip[data-placement="top"] .tooltip-arrow {
+  bottom: -4px;
+  border-right: 1px solid rgba(205, 216, 255, 0.14);
+  border-bottom: 1px solid rgba(205, 216, 255, 0.14);
+}
+
+.tooltip[data-placement="bottom"] .tooltip-arrow {
+  top: -4px;
+  border-left: 1px solid rgba(205, 216, 255, 0.14);
+  border-top: 1px solid rgba(205, 216, 255, 0.14);
+}
+
+/* -------- Disclosure -------- */
+
+.reasoning-details summary::before,
+.agent-activity summary::before,
+.settings-advanced summary::before,
+.settings-advanced[open] summary::before,
+.glyph-advanced summary::after,
+.glyph-advanced[open] summary::after {
+  content: none !important;
+  display: none !important;
+}
+
+.disclosure-indicator {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+  opacity: 0.78;
+  transition: transform 250ms cubic-bezier(0.25, 1, 0.5, 1), opacity 0.15s ease;
+  pointer-events: none;
+}
+
+details.disclosure[open]:not([data-disclosure-closing="true"]) > summary .disclosure-indicator,
+details[data-disclosure][open]:not([data-disclosure-closing="true"]) > summary .disclosure-indicator {
+  transform: rotate(180deg);
+}
+
+details.disclosure > summary:hover .disclosure-indicator,
+details[data-disclosure] > summary:hover .disclosure-indicator {
+  opacity: 1;
+}
+
+.reasoning-details summary .disclosure-indicator,
+.agent-activity summary .disclosure-indicator {
+  margin-left: 1px;
+}
+
+.settings-advanced summary .disclosure-indicator {
+  margin-left: 4px;
+  color: var(--settings-text-3);
+}
+
+.glyph-advanced summary .disclosure-indicator {
+  margin-left: auto;
+  color: var(--settings-text-3, #7c8298);
+}
+
+.reasoning-content,
+.agent-activity-body,
+.settings-advanced-body,
+.glyph-advanced-body {
+  will-change: auto;
+}
+
+/* -------- Meter (quiz progress) -------- */
+
+.quiz-meter {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(205, 216, 255, 0.08);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.22);
+}
+
+.quiz-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8f96ad, #e8ebf7);
+  transition: width 300ms cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tooltip[data-entering="true"],
+  .tooltip[data-exiting="true"] {
+    animation: none !important;
+  }
+  .disclosure-indicator {
+    transition: none !important;
+  }
+  .quiz-meter-fill {
+    transition: none !important;
+  }
+}
+
+/* ==========================================================================
+   Iconly Pro interface icons (https://iconly.pro)
+   Free Outline set (plus Light "earth"); © Iconly Pro, used with credit.
+   Paths live in src/renderer/js/iconly.js so the app stays offline.
+   ========================================================================== */
+
+.iconly-icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  overflow: visible;
+}
+
+.iconly-close {
+  transform: rotate(45deg);
+}

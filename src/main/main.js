@@ -11,6 +11,7 @@ const { searchWeb } = require('./web-search');
 const agentTools = require('./agent-tools');
 const workspaceTerminal = require('./workspace-terminal');
 const { readUrl } = require('./agent-web');
+const { UsageStore } = require('./usage-store');
 const {
   startDoubleOptionListener,
   stopDoubleOptionListener,
@@ -19,8 +20,11 @@ const {
 
 let mainWindow = null;
 let quickPromptWindow = null;
+let usageWindow = null;
+let usagePopoverBlurredAt = 0;
 
 const settingsPath = path.join(app.getPath('userData'), 'settings.json');
+const usageStore = new UsageStore({ filePath: path.join(app.getPath('userData'), 'usage.json') });
 
 const defaultSettings = {
   apiKey: '',
@@ -218,6 +222,125 @@ function createQuickPromptWindow() {
   });
 }
 
+const USAGE_WINDOW_WIDTH = 360;
+const USAGE_WINDOW_HEIGHT = 334;
+
+function buildUsagePayload() {
+  const snapshot = usageStore.getSnapshot();
+  const settings = loadSettings();
+  return {
+    ...snapshot,
+    apiKeyConfigured: Boolean((settings.apiKey || '').trim()),
+    currentModel: settings.model || 'openai/gpt-oss-120b'
+  };
+}
+
+function pushUsageUpdate() {
+  try {
+    if (usageWindow && !usageWindow.isDestroyed()) {
+      usageWindow.webContents.send('usage:update', buildUsagePayload());
+    }
+  } catch (_) { /* window is closing */ }
+}
+
+function createUsageWindow() {
+  usageWindow = new BrowserWindow({
+    width: USAGE_WINDOW_WIDTH,
+    height: USAGE_WINDOW_HEIGHT,
+    frame: false,
+    resizable: false,
+    movable: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    hasShadow: false,
+    roundedCorners: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  usageWindow.loadFile(path.join(__dirname, '../renderer/usage-popover.html'));
+  usageWindow.on('blur', () => {
+    if (usageWindow && !usageWindow.isDestroyed() && usageWindow.isVisible()) {
+      usageWindow.hide();
+      // Clicking the tray icon blurs the popover before the tray click fires;
+      // remember this so the click toggles it closed instead of reopening.
+      usagePopoverBlurredAt = Date.now();
+    }
+  });
+  usageWindow.on('closed', () => {
+    usageWindow = null;
+  });
+}
+
+function showUsagePopover() {
+  if (!usageWindow || usageWindow.isDestroyed()) {
+    createUsageWindow();
+  }
+  const trayBounds = menuBarTray && typeof menuBarTray.getBounds === 'function'
+    ? menuBarTray.getBounds()
+    : null;
+  const cursor = screen.getCursorScreenPoint();
+  const anchorX = trayBounds && trayBounds.width ? trayBounds.x + trayBounds.width / 2 : cursor.x;
+  const anchorY = trayBounds && trayBounds.height ? trayBounds.y + trayBounds.height : 28;
+  const display = screen.getDisplayNearestPoint({ x: Math.round(anchorX), y: Math.round(anchorY) });
+  const workArea = display.workArea;
+  let x = Math.round(anchorX - USAGE_WINDOW_WIDTH / 2);
+  x = Math.max(workArea.x + 8, Math.min(x, workArea.x + workArea.width - USAGE_WINDOW_WIDTH - 8));
+  // Dock the popover's top edge directly to the menu bar, like a native
+  // menu-bar popover; no detached caret.
+  let y = Math.round(anchorY);
+  y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - USAGE_WINDOW_HEIGHT - 8));
+  usageWindow.setBounds({ x, y, width: USAGE_WINDOW_WIDTH, height: USAGE_WINDOW_HEIGHT });
+  usagePopoverBlurredAt = 0;
+  usageWindow.show();
+  usageWindow.focus();
+  const notifyShown = () => {
+    try {
+      if (usageWindow && !usageWindow.isDestroyed()) {
+        usageWindow.webContents.send('usage:popover-shown');
+      }
+    } catch (_) { /* window closed while showing */ }
+  };
+  if (usageWindow.webContents.isLoading()) {
+    usageWindow.webContents.once('did-finish-load', notifyShown);
+  } else {
+    notifyShown();
+  }
+}
+
+function hideUsagePopover() {
+  if (usageWindow && !usageWindow.isDestroyed()) usageWindow.hide();
+}
+
+function toggleUsagePopover() {
+  if (usageWindow && !usageWindow.isDestroyed() && usageWindow.isVisible()) {
+    usageWindow.hide();
+    return;
+  }
+  // A blur caused by the tray click itself should close, not bounce open.
+  if (Date.now() - usagePopoverBlurredAt < 250) {
+    usagePopoverBlurredAt = 0;
+    return;
+  }
+  usagePopoverBlurredAt = 0;
+  showUsagePopover();
+}
+
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createMainWindow();
+  }
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
 function showQuickPrompt() {
   if (!quickPromptWindow || quickPromptWindow.isDestroyed()) {
     createQuickPromptWindow();
@@ -246,8 +369,8 @@ function showQuickPrompt() {
 
 let menuBarTray = null;
 
-// The Grauque logo lives in the macOS menu bar; one click opens the quick
-// prompt, exactly like the Option+Space fallback.
+// The Grauque logo lives in the macOS menu bar; one click opens the AI usage
+// popover. Option+Space and double-Option still open the quick prompt.
 function createMenuBarItem() {
   if (process.platform !== 'darwin') return;
   try {
@@ -261,8 +384,8 @@ function createMenuBarItem() {
     const icon = nativeImage.createFromPath(iconPath);
     icon.setTemplateImage(true);
     menuBarTray = new Tray(icon);
-    menuBarTray.setToolTip('Grauque — click to chat');
-    menuBarTray.on('click', () => showQuickPrompt());
+    menuBarTray.setToolTip('Grauque — AI usage');
+    menuBarTray.on('click', () => toggleUsagePopover());
   } catch (err) {
     console.warn('[Grauque] Menu bar item unavailable:', err.message);
   }
@@ -360,6 +483,7 @@ Rename this file, change the header, and it becomes a real skill.
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   stopDoubleOptionListener();
+  usageStore.flush();
 });
 
 app.on('window-all-closed', () => {
@@ -412,7 +536,28 @@ ipcMain.handle('settings:get', () => {
 ipcMain.handle('settings:save', (_event, newSettings) => {
   const result = saveSettings(newSettings);
   registerShortcuts();
+  pushUsageUpdate();
   return result;
+});
+
+// AI usage — local counters plus the latest Groq token-window snapshot.
+ipcMain.on('usage:report', (_event, payload) => {
+  usageStore.report(payload);
+  pushUsageUpdate();
+});
+
+ipcMain.handle('usage:get', () => buildUsagePayload());
+
+ipcMain.on('usage:close', () => hideUsagePopover());
+
+ipcMain.on('usage:show-main', () => {
+  hideUsagePopover();
+  showMainWindow();
+});
+
+ipcMain.on('usage:quick-prompt', () => {
+  hideUsagePopover();
+  showQuickPrompt();
 });
 
 // Skills — matched automatically from what the user types.
