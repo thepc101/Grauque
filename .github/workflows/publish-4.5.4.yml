@@ -27,7 +27,11 @@ jobs:
       - name: Build Intel and Apple Silicon DMGs
         run: |
           set +e
-          npm run dist > /tmp/build.log 2>&1
+          (
+            npm run compile-helper &&
+            npx electron-builder --mac dmg --x64 --publish never &&
+            npx electron-builder --mac dmg --arm64 --publish never
+          ) > /tmp/build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
             sed 's/\r//g' /tmp/build.log | tail -n 60 | while IFS= read -r line; do
