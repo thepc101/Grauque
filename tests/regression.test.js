@@ -315,6 +315,11 @@ assert(app.includes('new window.ToastStack('), 'app creates the toast stack');
 assert(css.includes('.toast-stack') && css.includes('.toast-item') && /@keyframes\s+toast-enter\s*\{/.test(css), 'toast stack styles exist');
 assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.toast-item\s*\{[^}]*animation:\s*none/s.test(css), 'reduced motion stills toast enter animation');
 
+// 4.5.0: Spell UI adaptations in Settings.
+assert(html.indexOf('js/keycaps.js') !== -1 && html.indexOf('js/keycaps.js') < html.indexOf('js/app.js'), 'keycap helper loads before app');
+assert(html.indexOf('js/copy-button.js') !== -1 && html.indexOf('js/copy-button.js') < html.indexOf('js/app.js'), 'copy button helper loads before app');
+assert(html.includes('data-shortcut="cmd+k"') && html.includes('id="btn-copy-skills-path"') && html.includes('id="btn-copy-workspace"'), 'settings carries Spell UI shortcuts and copy buttons');
+
 // Hidden means hidden: no CSS display rule may resurrect a hidden shell.
 assert(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), 'hidden attribute always wins over display rules');
 

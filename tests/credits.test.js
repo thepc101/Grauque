@@ -13,6 +13,8 @@ const readme = read('README.md');
 const sidebarTabs = read('src/renderer/js/sidebar-tabs.js');
 const agentProgress = read('src/renderer/js/agent-progress.js');
 const toastStack = read('src/renderer/js/toast-stack.js');
+const keycaps = read('src/renderer/js/keycaps.js');
+const copyButton = read('src/renderer/js/copy-button.js');
 const css = read('src/renderer/css/claude.css');
 
 for (const [file, source] of [
@@ -36,6 +38,20 @@ assert(css.includes('adapted from BeUI "Thinking Shimmer"') && css.includes('cra
 assert(css.includes('adapted from BeUI "Animated Toast Stack"') && css.includes('craftwork.design/components/beui/animated-toast-stack'), 'CSS keeps the Animated Toast Stack attribution');
 assert(css.includes('adapted from Magic UI "Shine Border"') && css.includes('Copyright (c) Magic UI') && css.includes('craftwork.design/components/magic-ui/shine-border'), 'CSS keeps the Magic UI Shine Border attribution');
 
+// Spell UI (MIT) adaptations: Keyboard Shortcuts, Copy Button, Label Input
+// visibility toggle, and a solid-ring Spinner adaptation.
+assert(/adapted from Spell UI "Keyboard Shortcuts"/.test(keycaps) && keycaps.includes('spell.sh/docs/kbd'), 'keycaps.js credits Spell UI Keyboard Shortcuts');
+assert(/Copyright \(c\) 2025 Spell UI/.test(keycaps) && /MIT licensed/.test(keycaps) && keycaps.includes('xxtomm/spell-ui'), 'keycaps.js keeps the MIT notice and source');
+assert(/adapted from Spell UI "Copy Button"/.test(copyButton) && copyButton.includes('spell.sh/docs/copy-button'), 'copy-button.js credits Spell UI Copy Button');
+assert(/Copyright \(c\) 2025 Spell UI/.test(copyButton) && /MIT licensed/.test(copyButton) && copyButton.includes('xxtomm/spell-ui'), 'copy-button.js keeps the MIT notice and source');
+assert(css.includes('Spell UI "Copy Button"') && css.includes('Spell UI "Keyboard Shortcuts"'), 'CSS keeps the Spell UI component attributions');
+assert(htmlComments(css).includes('Spell UI "Label Input"') && htmlComments(css).includes('Spell UI "Spinner"'), 'CSS credits the Spell UI Label Input and Spinner adaptations');
+assert(read('src/renderer/index.html').includes('Spell UI "Label Input"') && read('src/renderer/index.html').includes('Spell UI "Keyboard Shortcuts"') && read('src/renderer/index.html').includes('Spell UI "Copy Button"'), 'settings markup keeps Spell UI attributions');
+
+function htmlComments(source) {
+  return (source.match(/\/\*[\s\S]*?\*\//g) || []).join('\n');
+}
+
 // README Credits must match the runtime dependency graph.
 const dependencies = Object.keys(require('../package.json').dependencies);
 assert.deepStrictEqual(dependencies.sort(), ['@yogesharc/thinking-orbs', 'diff', 'katex', 'markdown-it', 'prismjs'].sort());
@@ -53,5 +69,9 @@ for (const component of ['Morphing Tabs', 'Thinking Shimmer', 'Agent Progress', 
 }
 assert(credits.includes('craftwork.design/components/beui/morphing-tabs'), 'README links the Morphing Tabs source');
 assert(credits.includes('craftwork.design/components/magic-ui/shine-border'), 'README links the Shine Border source');
+assert(credits.includes('Spell UI') && credits.includes('spell.sh'), 'Spell UI credited');
+for (const component of ['Keyboard Shortcuts', 'Copy Button', 'Label Input', 'Spinner']) {
+  assert(credits.includes(component), `README credits Spell UI ${component}`);
+}
 
 console.log('PASS credits audit');

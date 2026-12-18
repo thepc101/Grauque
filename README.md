@@ -95,6 +95,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Live status** | While a reply or agent run is working, the status label shimmers and a tabular timer tracks elapsed time. |
 | **Stacked toasts** | Confirmations and errors stack up to three at a time, pause their countdown while hovered, and support optional actions. |
 | **Shine-ringed update pill** | An update that is available, downloading, or ready wears a slow masked shine border; up to date stays hidden. |
+| **Settings** | A calm, solid-surface settings workspace: keyboard-shortcut keycaps that light up while pressed, copy buttons for workspace and skills paths, an inline API-key visibility toggle, and a loading ring on connection tests. No gradients. |
 
 ---
 
@@ -278,5 +279,8 @@ Runtime libraries:
 Interface components adapted from [Craftwork](https://craftwork.design/components) (MIT):
 - [BeUI](https://github.com/starc007/ui-components) by Saurabh Chauhan — MIT: [Morphing Tabs](https://craftwork.design/components/beui/morphing-tabs), [Thinking Shimmer](https://craftwork.design/components/beui/thinking-shimmer), [Agent Progress](https://craftwork.design/components/beui/agent-progress), and [Animated Toast Stack](https://craftwork.design/components/beui/animated-toast-stack).
 - [Magic UI](https://github.com/magicuidesign/magicui) — MIT: [Shine Border](https://craftwork.design/components/magic-ui/shine-border).
+
+Interface components adapted from [Spell UI](https://spell.sh) — MIT, Copyright (c) 2025 Spell UI:
+- [Keyboard Shortcuts](https://spell.sh/docs/kbd), [Copy Button](https://spell.sh/docs/copy-button), [Label Input](https://spell.sh/docs/label-input) (password visibility toggle), and [Spinner](https://spell.sh/docs/spinner) (solid-ring adaptation, no gradient).
 
 MIT — see [LICENSE](LICENSE).

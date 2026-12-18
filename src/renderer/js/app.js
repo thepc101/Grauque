@@ -104,6 +104,7 @@ class GrauqueApp {
     this.branchNewRow = document.getElementById('branch-new-row');
     this.branchNewInput = document.getElementById('branch-new-input');
     this.settingsAgentWorkspacePath = document.getElementById('agent-workspace-path');
+    this.btnCopyWorkspace = document.getElementById('btn-copy-workspace');
     this.btnSettingsChooseWorkspace = document.getElementById('btn-settings-choose-workspace');
     this.btnSettingsRevealWorkspace = document.getElementById('btn-settings-reveal-workspace');
     this.btnSettingsClearWorkspace = document.getElementById('btn-settings-clear-workspace');
@@ -931,14 +932,13 @@ class GrauqueApp {
     this.btnFetchModels?.addEventListener('click', () => this.handleFetchLiveModels());
 
     this.btnToggleKeyVisibility?.addEventListener('click', () => {
-      const type = this.settingApiKey.getAttribute('type');
-      if (type === 'password') {
-        this.settingApiKey.setAttribute('type', 'text');
-        this.btnToggleKeyVisibility.textContent = 'Hide';
-      } else {
-        this.settingApiKey.setAttribute('type', 'password');
-        this.btnToggleKeyVisibility.textContent = 'Show';
-      }
+      const show = this.settingApiKey.getAttribute('type') === 'password';
+      this.settingApiKey.setAttribute('type', show ? 'text' : 'password');
+      this.btnToggleKeyVisibility.classList.toggle('is-visible', show);
+      this.btnToggleKeyVisibility.setAttribute('aria-pressed', String(show));
+      const label = show ? 'Hide API key' : 'Show API key';
+      this.btnToggleKeyVisibility.setAttribute('aria-label', label);
+      this.btnToggleKeyVisibility.title = label;
     });
 
     this.btnTestGroqKey?.addEventListener('click', () => this.handleTestKey());
@@ -1032,6 +1032,19 @@ class GrauqueApp {
         }
       });
     });
+
+    // Spell UI adaptations: copy buttons in Settings and live keycap feedback.
+    if (typeof window.SpellCopyButton === 'function') {
+      window.SpellCopyButton.bindAll(document, {
+        copy: (value) => {
+          if (!window.grauqueApi?.copyToClipboard) return Promise.reject(new Error('Clipboard unavailable'));
+          return window.grauqueApi.copyToClipboard(value);
+        }
+      });
+    }
+    if (window.SpellKbd && typeof window.SpellKbd.bind === 'function') {
+      window.SpellKbd.bind(this.settingsModal || document, { window: window });
+    }
 
     // Global keyboard shortcuts
     window.addEventListener('keydown', (e) => {
@@ -1318,9 +1331,9 @@ class GrauqueApp {
       const trusted = await window.grauqueApi.checkAccessibility(false);
       if (this.axStatusDesc) {
         if (trusted) {
-          this.axStatusDesc.innerHTML = '<span style="color:#10b981; font-weight:600;">Granted</span> — Double-tap Option is active everywhere.';
+          this.axStatusDesc.innerHTML = '<strong class="status-good">Granted</strong> — Double-tap Option is active everywhere.';
         } else {
-          this.axStatusDesc.innerHTML = '<span style="color:#f59e0b; font-weight:600;">Not enabled</span> — Grant access in Privacy Settings for global double Option.';
+          this.axStatusDesc.innerHTML = '<strong class="status-warn">Not enabled</strong> — Grant access in Privacy Settings for global double Option.';
         }
       }
     }
@@ -3423,6 +3436,7 @@ class GrauqueApp {
     if (this.settingsAgentWorkspacePath) {
       this.settingsAgentWorkspacePath.textContent = workspace || 'No folder chosen yet.';
     }
+    if (this.btnCopyWorkspace) this.btnCopyWorkspace.hidden = !workspace;
     [this.btnSettingsRevealWorkspace, this.btnSettingsClearWorkspace].forEach((btn) => {
       if (btn) btn.disabled = !workspace;
     });
@@ -4214,7 +4228,7 @@ class GrauqueApp {
     if (this.settingEnableWebSearch) this.settingEnableWebSearch.checked = this.settings.webSearchEnabled !== false;
     if (this.settingGlyphAnimals) this.settingGlyphAnimals.checked = this.settings.glyphAnimals !== false;
 
-    this.apiTestBadge.textContent = '';
+    this.setApiTestBadge('');
     this.setSettingsTab('general');
     this.refreshAccessibilityStatus();
     this.refreshSkillsList();
@@ -4284,43 +4298,52 @@ class GrauqueApp {
     document.body.classList.remove('settings-open');
   }
 
+  setApiTestBadge(message, tone = '') {
+    if (!this.apiTestBadge) return;
+    this.apiTestBadge.textContent = message || '';
+    this.apiTestBadge.className = 'api-test-badge' + (tone ? ` is-${tone}` : '');
+  }
+
   async handleTestKey() {
     const key = this.settingApiKey.value.trim();
     if (!key) {
-      this.apiTestBadge.innerHTML = '<span style="color:#ef4444;">Please enter an API key first.</span>';
+      this.setApiTestBadge('Enter a Groq API key first.', 'error');
       return;
     }
 
-    this.btnTestGroqKey.textContent = 'Testing...';
-    this.btnTestGroqKey.disabled = true;
+    const label = this.btnTestGroqKey?.querySelector('.btn-label');
+    this.btnTestGroqKey?.classList.add('is-loading');
+    if (this.btnTestGroqKey) this.btnTestGroqKey.disabled = true;
+    if (label) label.textContent = 'Testing';
 
     try {
       if (window.grauqueApi) {
         const result = await window.grauqueApi.testGroqKey(key);
         if (result.success) {
-          this.apiTestBadge.innerHTML = `<span style="color:#10b981; font-weight:600;">Connected (${result.modelCount} models verified)</span>`;
+          this.setApiTestBadge(`Connected (${result.modelCount} models verified)`, 'success');
           if (Array.isArray(result.models) && result.models.length > 0) {
             this.updateModelDropdowns(result.models);
           }
         } else {
-          this.apiTestBadge.innerHTML = `<span style="color:#ef4444;">Failed: ${this.escapeHtml(result.error)}</span>`;
+          this.setApiTestBadge(`Failed: ${result.error}`, 'error');
         }
       }
     } catch (e) {
-      this.apiTestBadge.innerHTML = `<span style="color:#ef4444;">Error: ${this.escapeHtml(e.message)}</span>`;
+      this.setApiTestBadge(`Error: ${e.message}`, 'error');
     } finally {
-      this.btnTestGroqKey.textContent = 'Test';
-      this.btnTestGroqKey.disabled = false;
+      this.btnTestGroqKey?.classList.remove('is-loading');
+      if (this.btnTestGroqKey) this.btnTestGroqKey.disabled = false;
+      if (label) label.textContent = 'Test';
     }
   }
 
   async handleFetchLiveModels() {
     const key = this.settingApiKey.value.trim();
     if (!key) {
-      this.apiTestBadge.innerHTML = '<span style="color:#ef4444;">Please enter an API key first.</span>';
+      this.setApiTestBadge('Enter a Groq API key first.', 'error');
       return;
     }
-    this.btnFetchModels.textContent = 'Fetching...';
+    this.btnFetchModels.textContent = 'Fetching…';
     this.btnFetchModels.disabled = true;
 
     try {
@@ -4328,13 +4351,13 @@ class GrauqueApp {
         const result = await window.grauqueApi.testGroqKey(key);
         if (result.success && Array.isArray(result.models)) {
           this.updateModelDropdowns(result.models);
-          this.apiTestBadge.innerHTML = `<span style="color:#10b981; font-weight:600;">Refreshed (${result.models.length} models)</span>`;
+          this.setApiTestBadge(`Refreshed (${result.models.length} models)`, 'success');
         } else {
-          this.apiTestBadge.innerHTML = `<span style="color:#ef4444;">Failed: ${this.escapeHtml(result.error || 'Unknown error')}</span>`;
+          this.setApiTestBadge(`Failed: ${result.error || 'Unknown error'}`, 'error');
         }
       }
     } catch (e) {
-      this.apiTestBadge.innerHTML = `<span style="color:#ef4444;">Error: ${this.escapeHtml(e.message)}</span>`;
+      this.setApiTestBadge(`Error: ${e.message}`, 'error');
     } finally {
       this.btnFetchModels.textContent = 'Refresh list';
       this.btnFetchModels.disabled = false;

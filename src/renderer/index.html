@@ -452,7 +452,13 @@
       <div class="settings-topdrag" aria-hidden="true"></div>
       <div class="settings-layout">
         <aside class="settings-nav" aria-label="Settings sections">
-          <div class="settings-nav-title">Settings</div>
+          <div class="settings-nav-brand">
+            <svg data-orb="idle" data-orb-size="20" aria-hidden="true"></svg>
+            <div>
+              <div class="settings-nav-title">Settings</div>
+              <div class="settings-nav-app">Grauque for macOS</div>
+            </div>
+          </div>
           <button type="button" class="settings-nav-item active" data-settings-tab="general">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3"></circle>
@@ -518,12 +524,28 @@
                 <div class="settings-section-head">Connection</div>
                 <div class="settings-label-row">
                   <label class="settings-label" for="setting-api-key">Groq API key</label>
-                  <span id="api-test-badge" class="api-test-badge"></span>
+                  <span id="api-test-badge" class="api-test-badge" role="status" aria-live="polite"></span>
                 </div>
+                <!-- API key field: visibility toggle adapted from Spell UI "Label Input" (MIT) -->
                 <div class="input-with-action settings-key-row">
-                  <input type="password" class="form-input" id="setting-api-key" placeholder="gsk_…" autocomplete="off" spellcheck="false" />
-                  <button class="btn-secondary" id="btn-toggle-key-visibility">Show</button>
-                  <button class="btn-secondary" id="btn-test-groq-key">Test</button>
+                  <div class="settings-key-field">
+                    <input type="password" class="form-input" id="setting-api-key" placeholder="gsk_…" autocomplete="off" spellcheck="false" />
+                    <button type="button" class="settings-key-toggle" id="btn-toggle-key-visibility" aria-label="Show API key" aria-pressed="false" title="Show API key">
+                      <svg class="key-eye key-eye-show" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"></path>
+                        <circle cx="12" cy="12" r="2.7"></circle>
+                      </svg>
+                      <svg class="key-eye key-eye-hide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 3l18 18"></path>
+                        <path d="M10.6 5.7A10.7 10.7 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a18 18 0 0 1-3.2 4.1"></path>
+                        <path d="M6.7 7.4A18.4 18.4 0 0 0 2 12s3.6 6.5 10 6.5c1.3 0 2.5-.2 3.6-.6"></path>
+                      </svg>
+                    </button>
+                  </div>
+                  <button class="btn-secondary settings-test-btn" id="btn-test-groq-key">
+                    <span class="spell-spinner" aria-hidden="true"></span>
+                    <span class="btn-label">Test</span>
+                  </button>
                 </div>
                 <div class="form-hint">
                   Free at <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">console.groq.com/keys</a>. Stored only on this Mac.
@@ -531,11 +553,12 @@
               </section>
 
               <section class="settings-section">
+                <div class="settings-section-head">Model</div>
                 <div class="settings-label-row">
                   <label class="settings-label" for="setting-default-model">Default model</label>
                   <button class="settings-link-btn" id="btn-fetch-models">Refresh list</button>
                 </div>
-                <select class="form-input" id="setting-default-model">
+                <select class="form-input settings-select" id="setting-default-model">
                   <option value="openai/gpt-oss-120b" selected>Grauque Max — deep reasoning</option>
                   <option value="openai/gpt-oss-20b">Grauque Medium — fast</option>
                   <option value="allam-2-7b">Grauque Low — light</option>
@@ -663,10 +686,22 @@
               <section class="settings-section">
                 <div class="settings-section-head">Workspace</div>
                 <div class="form-hint">Pick a folder Grauque can work in. It reads files, answers with them in context, and writes only after you approve a diff.</div>
-                <div class="settings-row">
+                <div class="settings-row settings-workspace-row">
                   <div class="settings-row-text">
                     <div class="settings-feature-title">Workspace folder</div>
-                    <div class="form-hint" id="agent-workspace-path">No folder chosen yet.</div>
+                    <div class="settings-path-line">
+                      <div class="form-hint settings-path" id="agent-workspace-path">No folder chosen yet.</div>
+                      <!-- Copy button adapted from Spell UI "Copy Button" (MIT) -->
+                      <button type="button" class="spell-copy-btn" id="btn-copy-workspace" data-copy-button data-copy-target="agent-workspace-path" aria-label="Copy workspace path" title="Copy workspace path" hidden>
+                        <svg class="copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <svg class="check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                   <div class="settings-agent-actions">
                     <button class="btn-secondary" id="btn-settings-choose-workspace">Choose</button>
@@ -717,8 +752,22 @@
                 <div class="settings-section-head">Skills</div>
                 <div class="form-hint">Skills tell Grauque how to handle a kind of request. They are picked up automatically from what you type.</div>
                 <div class="skills-list" id="skills-list-container"></div>
-                <div class="form-hint">
-                  Drop <span class="mono-hint">.md</span> files into <span class="mono-hint">~/Library/Application Support/Grauque/skills/</span> to add your own. A template is already there.
+                <div class="settings-path-block">
+                  <div class="form-hint">
+                    Drop <span class="mono-hint">.md</span> files into the skills folder to add your own. A template is already there.
+                  </div>
+                  <div class="settings-path-line">
+                    <code class="settings-path" id="skills-folder-path">~/Library/Application Support/Grauque/skills/</code>
+                    <button type="button" class="spell-copy-btn" id="btn-copy-skills-path" data-copy-button data-copy-target="skills-folder-path" aria-label="Copy skills folder path" title="Copy skills folder path">
+                      <svg class="copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                      </svg>
+                      <svg class="check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </section>
             </div>
@@ -729,7 +778,7 @@
                 <div class="settings-row">
                   <div class="settings-row-text">
                     <div class="settings-feature-title">Double-tap Option</div>
-                    <div class="form-hint">Tap ⌥ twice anywhere in macOS to summon the quick prompt.</div>
+                    <div class="form-hint">Tap <span class="inline-keys"><kbd class="spell-kbd">⌥</kbd><kbd class="spell-kbd">⌥</kbd></span> anywhere in macOS to summon the quick prompt.</div>
                   </div>
                   <label class="toggle-switch">
                     <input type="checkbox" id="setting-enable-double-opt" checked />
@@ -739,12 +788,63 @@
                 <div class="settings-row">
                   <div class="settings-row-text">
                     <div class="settings-feature-title">Global shortcut</div>
-                    <div class="form-hint">⌥Space opens the same prompt without extra permissions.</div>
+                    <div class="form-hint"><span class="inline-keys"><kbd class="spell-kbd">⌥</kbd><kbd class="spell-kbd">Space</kbd></span> opens the same prompt without extra permissions.</div>
                   </div>
                   <label class="toggle-switch">
                     <input type="checkbox" id="setting-enable-opt-space" checked />
                     <span class="toggle-slider"></span>
                   </label>
+                </div>
+              </section>
+
+              <!-- Keycap reference adapted from Spell UI "Keyboard Shortcuts" (MIT) -->
+              <section class="settings-section" aria-labelledby="settings-shortcuts-head">
+                <div class="settings-section-head" id="settings-shortcuts-head">Keyboard shortcuts</div>
+                <div class="shortcut-list">
+                  <div class="shortcut-row" data-shortcut="cmd+k">
+                    <span class="shortcut-label">New chat</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">⌘</kbd><kbd class="spell-kbd">K</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="cmd+b">
+                    <span class="shortcut-label">Toggle sidebar</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">⌘</kbd><kbd class="spell-kbd">B</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="cmd+,">
+                    <span class="shortcut-label">Open Settings</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">⌘</kbd><kbd class="spell-kbd">,</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="/">
+                    <span class="shortcut-label">Slash commands</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">/</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="enter">
+                    <span class="shortcut-label">Send message</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">↵</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="shift+enter">
+                    <span class="shortcut-label">New line</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">⇧</kbd><kbd class="spell-kbd">↵</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="space">
+                    <span class="shortcut-label">Flip flashcard</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">␣</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="left">
+                    <span class="shortcut-label">Previous flashcard</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">←</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="right">
+                    <span class="shortcut-label">Next flashcard</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">→</kbd></span>
+                  </div>
+                  <div class="shortcut-row">
+                    <span class="shortcut-label">Rate flashcard <span class="shortcut-hint">1 review, 2–4 known</span></span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">1</kbd><kbd class="spell-kbd">2</kbd><kbd class="spell-kbd">3</kbd><kbd class="spell-kbd">4</kbd></span>
+                  </div>
+                  <div class="shortcut-row" data-shortcut="escape">
+                    <span class="shortcut-label">Close panel or dialog</span>
+                    <span class="shortcut-keys"><kbd class="spell-kbd">Esc</kbd></span>
+                  </div>
                 </div>
               </section>
 
@@ -872,6 +972,8 @@
   <script src="js/glyph-core.js"></script>
   <script src="js/glyph-animals.js"></script>
   <script src="js/sidebar-tabs.js"></script>
+  <script src="js/keycaps.js"></script>
+  <script src="js/copy-button.js"></script>
   <script src="js/agent-progress.js"></script>
   <script src="js/toast-stack.js"></script>
   <script src="js/app.js"></script>
