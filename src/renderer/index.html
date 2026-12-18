@@ -138,31 +138,13 @@
 
           <div class="slash-menu" id="slash-menu" role="listbox" aria-label="Commands" hidden></div>
 
-          <!-- Prompt library adapted from Cult UI "Prompt Library" (MIT, Copyright (c) 2023 Jordan-Gilliam) -->
-          <div class="prompt-library-pop" id="prompt-library-pop" role="dialog" aria-label="Prompt library" hidden>
-            <div class="prompt-library-search">
-              <svg class="iconly-icon" data-iconly="search" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"></svg>
-              <input type="text" id="prompt-library-search-input" placeholder="Search prompts…" autocomplete="off" spellcheck="false" aria-controls="prompt-library-list" aria-autocomplete="list" />
-              <button type="button" class="prompt-library-clear" id="btn-prompt-library-clear" aria-label="Clear search" hidden>
-                <svg class="iconly-icon iconly-close" data-iconly="plus" width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"></svg>
-              </button>
-              <button type="button" class="prompt-library-close" id="btn-prompt-library-close" aria-label="Close prompt library">esc</button>
-            </div>
-            <div class="prompt-library-list" id="prompt-library-list" role="listbox" aria-label="Prompts" data-scroll-shadow></div>
-            <div class="prompt-library-footer">
-              <span><kbd class="prompt-library-key">↑</kbd><kbd class="prompt-library-key">↓</kbd> browse</span>
-              <span><kbd class="prompt-library-key">↵</kbd> insert into composer</span>
-            </div>
-          </div>
-
           <div class="input-toolbar">
             <div class="toolbar-left">
-              <button class="toolbar-label-btn" id="btn-prompt-library" type="button" title="Prompt library" aria-haspopup="dialog" aria-expanded="false" aria-controls="prompt-library-pop">
-                <svg class="iconly-icon" data-iconly="chat" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"></svg>
-                <span>Prompts</span>
-              </button>
               <button class="toolbar-icon-btn" id="btn-attach-file" title="Attach image or PDF">
-                <svg class="iconly-icon" data-iconly="plus" width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
               </button>
               <input type="file" id="unified-file-input" accept="image/*,.pdf,application/pdf" style="display:none;" />
               <!-- Codex-style run control: one quiet text selector for where the agent works -->
@@ -929,7 +911,6 @@
   <script src="js/agent-progress.js"></script>
   <script src="js/toast-stack.js"></script>
   <script src="js/file-icons.js"></script>
-  <script src="js/prompt-library.js"></script>
   <script src="js/scroll-shadow.js"></script>
   <script src="js/disclosure.js"></script>
   <script src="js/tooltip-layer.js"></script>

@@ -13,9 +13,10 @@
   // Reduced motion keeps the diorama alive, just at a gentle drift instead
   // of a full-speed flock.
   const REDUCED_RATE = 0.3;
-  // The drift is slow, so 30fps looks identical and costs half as much.
-  // Home and chat share the target: the field is the same scene in both.
-  const FIELD_FRAME_MS = 1000 / 30;
+  // The drift is slow, but 60fps removes the visible 30fps stepping and
+  // keeps the backdrop matched to the display's refresh cadence. Home and
+  // chat share the target: the field is the same scene in both.
+  const FIELD_FRAME_MS = 1000 / 60;
   // Render the backdrop at CSS resolution. The field is decorative; the app's
   // real text stays vector-sharp. This cuts canvas pixels to a quarter on
   // Retina screens, which is where most of the compositor cost was going.
@@ -47,6 +48,7 @@
     fx: null,
     tuning: {},
     animals: [],
+    drawOrder: [],
     snow: [],
     trail: null,
     trailNext: null,
@@ -67,7 +69,13 @@
     dprCap: DPR_CAP,
     adaptEnabled: true,
     cellBump: 0,
-    quality: C.createQualityController({ warmupMs: ADAPT_WARMUP_MS }),
+    quality: C.createQualityController({
+      warmupMs: ADAPT_WARMUP_MS,
+      slowDrawMs: 18,
+      refineDrawMs: 9,
+      slowFps: 52,
+      refineFps: 57
+    }),
     popTimer: 0,
     tweaksBuilt: false,
     tweaksRefs: {},
@@ -230,10 +238,15 @@
     return a;
   }
 
+  function syncDrawOrder() {
+    state.drawOrder = state.animals.slice().sort((a, b) => a.roll - b.roll);
+  }
+
   function resetAnimals(onScreen) {
     const target = populationTarget();
     state.animals = [];
     for (let i = 0; i < target; i++) state.animals.push(makeAnimal(onScreen));
+    syncDrawOrder();
     state.popTimer = 0.5;
   }
 
@@ -254,10 +267,12 @@
       a.span = spanFor(a.roll);
     }
     const target = populationTarget();
+    const before = state.animals.length;
     while (state.animals.length < target) state.animals.push(makeAnimal(false));
     while (state.animals.length > target) {
       state.animals.splice(Math.floor(Math.random() * state.animals.length), 1);
     }
+    if (state.animals.length !== before) syncDrawOrder();
   }
 
   /* ---------- trails ---------- */
@@ -434,13 +449,67 @@
     out[2] = clamp(Math.round(b), 0, 255);
   }
 
-  const rgb = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
-  const rgbScalars = (r, g, b) => `rgb(${clamp(Math.round(r), 0, 255)},${clamp(Math.round(g), 0, 255)},${clamp(Math.round(b), 0, 255)})`;
+  const _colorCache = new Map();
+  const COLOR_CACHE_LIMIT = 8192;
+  function rgbInt(r, g, b) {
+    const key = (r << 16) | (g << 8) | b;
+    let value = _colorCache.get(key);
+    if (value === undefined) {
+      value = `rgb(${r},${g},${b})`;
+      if (_colorCache.size >= COLOR_CACHE_LIMIT) _colorCache.clear();
+      _colorCache.set(key, value);
+    }
+    return value;
+  }
+  const rgb = (c) => rgbInt(clamp(Math.round(c[0]), 0, 255), clamp(Math.round(c[1]), 0, 255), clamp(Math.round(c[2]), 0, 255));
+  const rgbScalars = (r, g, b) => rgbInt(clamp(Math.round(r), 0, 255), clamp(Math.round(g), 0, 255), clamp(Math.round(b), 0, 255));
 
   function setFillStyle(ctx, style) {
     if (style !== state.currentFillStyle) {
       ctx.fillStyle = style;
       state.currentFillStyle = style;
+    }
+  }
+
+  // Per-animal draw batches. Grouping fillRect/fillText calls by style avoids
+  // thousands of canvas fillStyle switches per frame (the biggest cost in
+  // the old per-cell path) while preserving back-to-front animal layering.
+  let activeFillBatch = null;
+  let activeGlyphBatch = null;
+
+  function pushFill(batch, style, x, y, w, h) {
+    let list = batch.get(style);
+    if (!list) {
+      list = [];
+      batch.set(style, list);
+    }
+    list.push(x, y, w, h);
+  }
+
+  function pushGlyph(batch, style, glyph, x, y) {
+    let list = batch.get(style);
+    if (!list) {
+      list = [];
+      batch.set(style, list);
+    }
+    list.push(glyph, x, y);
+  }
+
+  function flushBatch(fills, glyphs) {
+    const ctx = state.ctx;
+    for (const [style, list] of fills) {
+      ctx.fillStyle = style;
+      state.currentFillStyle = style;
+      for (let i = 0; i < list.length; i += 4) {
+        ctx.fillRect(list[i], list[i + 1], list[i + 2], list[i + 3]);
+      }
+    }
+    for (const [style, list] of glyphs) {
+      ctx.fillStyle = style;
+      state.currentFillStyle = style;
+      for (let i = 0; i < list.length; i += 3) {
+        ctx.fillText(list[i], list[i + 1], list[i + 2]);
+      }
     }
   }
 
@@ -451,6 +520,12 @@
     const dpr = state.dpr;
     const px = x * cellW;
     const py = y * cellH;
+    if (activeFillBatch) {
+      if (fill) pushFill(activeFillBatch, fill, px + dpr, py + dpr, cellW - dpr, cellH - dpr);
+      if (glyph) pushGlyph(activeGlyphBatch, glyphColour, glyph, px + cellW * 0.5, py + cellH * 0.5 + dpr);
+      state.drawnCells++;
+      return;
+    }
     if (fill) {
       setFillStyle(ctx, fill);
       ctx.fillRect(px + dpr, py + dpr, cellW - dpr, cellH - dpr);
@@ -509,16 +584,42 @@
 
   /* ---------- species helpers ---------- */
 
+  // Lobe profiles depend only on (peak, roundness, scallop), not on the
+  // animal-specific pivot/open/reach. Precompute them once in 1/128 steps so
+  // each cell skips Math.log/Math.pow/Math.sin and reads a Float32Array.
+  const LOBE_STEPS = 128;
+  const _lobeCache = new Map();
+  function lobeProfileTable(peak, roundness, scallop) {
+    const key = `${peak},${roundness},${scallop}`;
+    let table = _lobeCache.get(key);
+    if (table) return table;
+    const exponent = Math.log(0.5) / Math.log(clamp(peak, 0.05, 0.95));
+    table = new Float32Array(LOBE_STEPS + 1);
+    for (let i = 0; i <= LOBE_STEPS; i++) {
+      const t = i / LOBE_STEPS;
+      let prof = Math.pow(Math.sin(Math.PI * Math.pow(t, exponent)), 0.55 + roundness);
+      if (scallop) prof *= 1 - 0.07 * (0.5 + 0.5 * Math.cos(t * TAU * 5));
+      table[i] = prof;
+    }
+    _lobeCache.set(key, table);
+    return table;
+  }
+
   function polarLobe(u, v, pivot, open, a0, a1, reach, peak, roundness, scallop) {
     const du = u - pivot;
     const dv = Math.abs(v) / Math.max(0.02, open);
+    // Cheap reject: no lobe point can sit outside its reach circle.
+    const r2 = du * du + dv * dv;
+    if (r2 > reach * reach) return null;
     const ang = Math.atan2(du, dv);
     if (ang < a0 || ang > a1) return null;
     const t = (ang - a0) / (a1 - a0);
-    const exponent = Math.log(0.5) / Math.log(clamp(peak, 0.05, 0.95));
-    let prof = Math.pow(Math.sin(Math.PI * Math.pow(t, exponent)), 0.55 + roundness);
-    if (scallop) prof *= 1 - 0.07 * (0.5 + 0.5 * Math.cos(t * TAU * 5));
-    const r = hypot(du, dv);
+    const table = lobeProfileTable(peak, roundness, scallop);
+    const pos = t * LOBE_STEPS;
+    const idx = pos | 0;
+    const next = Math.min(LOBE_STEPS, idx + 1);
+    const prof = table[idx] + (table[next] - table[idx]) * (pos - idx);
+    const r = Math.sqrt(r2);
     const max = reach * Math.max(0.02, prof);
     if (r > max) return null;
     return { rn: r / max, t };
@@ -533,6 +634,19 @@
     const py = bv + dy * length * t;
     const w = width * (1 - t * taper);
     return hypot(u - px, v - py) <= w ? t : -1;
+  }
+
+  // The turtle calls blade four times per cell; with cached direction vectors
+  // its probe no longer pays for Math.cos/Math.sin on every call.
+  function bladeFast(u, v, bu, bv, dx, dy, length, width, taper) {
+    const t = ((u - bu) * dx + (v - bv) * dy) / (length * length);
+    if (t < 0 || t > 1) return -1;
+    const px = bu + dx * length * t;
+    const py = bv + dy * length * t;
+    const dxu = u - px;
+    const dyv = v - py;
+    const w = width * (1 - t * taper);
+    return dxu * dxu + dyv * dyv <= w * w ? t : -1;
   }
 
   function bandColour(a, u, v) {
@@ -790,6 +904,16 @@
 
   /* ---------- Sea turtle (brief §8) ---------- */
 
+  function turtlePrepare(a) {
+    const beat = state.tuning.flipperBeat;
+    const front = 1.25 - 0.6 * Math.sin(a.phase) * beat;
+    const rear = 2.5 + 0.28 * Math.sin(a.phase + 1.4) * beat;
+    a._frontDx = Math.cos(front);
+    a._frontDy = Math.sin(front);
+    a._rearDx = Math.cos(rear);
+    a._rearDy = Math.sin(rear);
+  }
+
   function drawTurtle(a, u, v) {
     const nu = (u + 0.02) / 0.28;
     const nv = v / 0.22;
@@ -808,28 +932,46 @@
       return { kind: 'Shine', colour: [109 * shade, 176 * shade, 138 * shade] };
     }
 
-    // Head and neck.
-    if (Math.pow((u - 0.33) / 0.085, 2) + Math.pow(v / 0.07, 2) <= 1 ||
-      (u > 0.23 && u < 0.33 && Math.abs(v) < 0.05)) {
-      const skin = [142, 200, 164];
-      if (hypot(u - 0.37, Math.abs(v) - 0.045) < 0.018) {
-        return { kind: 'Light', colour: skin, glyph: '●' };
+    // Head and neck. The broad box rejects most empty cells before the
+    // ellipse checks run.
+    if (u > 0.215 && u < 0.43 && Math.abs(v) < 0.075) {
+      const ex = (u - 0.33) / 0.085;
+      if (ex * ex + Math.pow(v / 0.07, 2) <= 1 ||
+        (u > 0.23 && u < 0.33 && Math.abs(v) < 0.05)) {
+        const skin = [142, 200, 164];
+        if (hypot(u - 0.37, Math.abs(v) - 0.045) < 0.018) {
+          return { kind: 'Light', colour: skin, glyph: '●' };
+        }
+        return { kind: 'Plain', colour: skin };
       }
-      return { kind: 'Plain', colour: skin };
     }
 
-    // Flippers: tapered blades that beat with the swim cycle.
-    const beat = state.tuning.flipperBeat;
-    for (const side of [-1, 1]) {
-      const front = blade(u, v, 0.12, 0.17 * side,
-        1.25 - 0.6 * Math.sin(a.phase) * beat, side, 0.24, 0.035, 0.72);
-      if (front >= 0) return { kind: 'Plain', colour: [142, 200, 164] };
-      const rear = blade(u, v, -0.2, 0.13 * side,
-        2.5 + 0.28 * Math.sin(a.phase + 1.4) * beat, side, 0.11, 0.03, 0.7);
-      if (rear >= 0) return { kind: 'Plain', colour: [134, 192, 156] };
+    // Flippers: tapered blades that beat with the swim cycle. The coarse
+    // bands keep the four blade probes off the empty space between them.
+    const av = Math.abs(v);
+    if (av > 0.065 && av < 0.29) {
+      if (u > -0.16 && u < 0.40) {
+        for (const side of [-1, 1]) {
+          if (v * side < 0) continue;
+          if (bladeFast(u, v, 0.12, 0.17 * side,
+            a._frontDx, a._frontDy * side, 0.24, 0.035, 0.72) >= 0) {
+            return { kind: 'Plain', colour: [142, 200, 164] };
+          }
+        }
+      }
+      if (u > -0.37 && u < -0.04) {
+        for (const side of [-1, 1]) {
+          if (v * side < 0) continue;
+          if (bladeFast(u, v, -0.2, 0.13 * side,
+            a._rearDx, a._rearDy * side, 0.11, 0.03, 0.7) >= 0) {
+            return { kind: 'Plain', colour: [134, 192, 156] };
+          }
+        }
+      }
     }
 
-    if (u < -0.29 && u > -0.37 && Math.abs(v) < lerp(0.035, 0.008, (-0.29 - u) / 0.08)) {
+    if (u < -0.29 && u > -0.37 && Math.abs(v) < 0.035 &&
+      Math.abs(v) < lerp(0.035, 0.008, (-0.29 - u) / 0.08)) {
       return { kind: 'Plain', colour: [134, 192, 156] };
     }
     return false;
@@ -996,7 +1138,7 @@
       const r = Math.round(base[0] + (BG[0] - base[0]) * t);
       const g = Math.round(base[1] + (BG[1] - base[1]) * t);
       const b = Math.round(base[2] + (BG[2] - base[2]) * t);
-      drawGlyphWorld(p.x, p.y, p.star ? '*' : '.', `rgb(${r},${g},${b})`);
+      drawGlyphWorld(p.x, p.y, p.star ? '*' : '.', rgbScalars(r, g, b));
     }
   }
 
@@ -1331,7 +1473,7 @@
       basis: rabbitBasis, scale: rabbitScale, offsetY: rabbitOffsetY
     },
     turtle: {
-      extent: 0.58, motion: turtleMotion, probe: drawTurtle
+      extent: 0.58, motion: turtleMotion, probe: drawTurtle, prepare: turtlePrepare
     },
     squid: {
       extent: 1.0, motion: squidMotion, probe: drawSquid, decorate: squidDecor
@@ -1520,6 +1662,7 @@
     const maxY = Math.min(state.rows - 1, Math.ceil((oy + half) / state.ch));
     const fogBase = clamp((1 - a.depth) * state.tuning.fog + (a.extraFog || 0), 0, 1);
 
+    if (fx.prepare) fx.prepare(a);
     if (fx.decorate) fx.decorate(a);
 
     const cw = state.cw;
@@ -1643,8 +1786,20 @@
     drawSnow();
     const afterTrails = performance.now();
     const sparkleBucket = Math.floor(state.time * 2.4);
-    const ordered = state.animals.slice().sort((a, b) => a.roll - b.roll);
-    for (let i = 0; i < ordered.length; i++) drawAnimal(ordered[i], sparkleBucket);
+    if (state.drawOrder.length !== state.animals.length) syncDrawOrder();
+    const ordered = state.drawOrder;
+    const batchFills = new Map();
+    const batchGlyphs = new Map();
+    for (let i = 0; i < ordered.length; i++) {
+      activeFillBatch = batchFills;
+      activeGlyphBatch = batchGlyphs;
+      drawAnimal(ordered[i], sparkleBucket);
+      activeFillBatch = null;
+      activeGlyphBatch = null;
+      flushBatch(batchFills, batchGlyphs);
+      batchFills.clear();
+      batchGlyphs.clear();
+    }
     const elapsed = performance.now() - started;
     state.timings = {
       bg: Math.round((afterBg - started) * 10) / 10,

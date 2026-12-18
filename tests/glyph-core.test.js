@@ -125,18 +125,18 @@ assert.doesNotThrow(() => G.storageSet('k', { a: 1 }), 'storageSet never throws'
 // Random species pick is one of the seven.
 assert(keys.includes(G.pickSpecies()), 'random species is valid');
 
-// 30 fps pacer: jitter tolerance, no catch-up bursts.
-const pacer = G.createPacer(1000 / 30, 4);
+// 60 fps pacer: jitter tolerance, no catch-up bursts.
+const pacer = G.createPacer(1000 / 60, 4);
 pacer.reset(0);
 assert(pacer.due(0), 'first frame renders immediately');
-assert(!pacer.due(16), 'half a frame early is skipped');
-assert(pacer.due(32), 'a one-vsync-early deadline still renders');
+assert(!pacer.due(12), 'a frame inside the skip window is not rendered');
+assert(pacer.due(20), 'a deadline inside tolerance still renders');
 pacer.reset(0);
 assert(pacer.due(0), 'reset renders immediately');
 assert(pacer.due(100), 'a late frame renders once');
 assert(!pacer.due(101), 'a late frame does not start a catch-up burst');
 const pstats = pacer.stats(200);
-assert(pstats.targetFps === 30, 'pacer reports 30 fps target');
+assert(pstats.targetFps === 60, 'pacer reports 60 fps target');
 assert(pstats.dropped >= 1, 'pacer counts dropped deadlines');
 
 // A late frame must not schedule a half-frame catch-up pair.
@@ -155,19 +155,19 @@ exact.due(20);
 assert.strictEqual(exact.stats(20).dropped, 1, 'exact deadline boundary counts as dropped');
 
 // FPS is a rolling render rate; idle time after the last frame does not dilute it.
-const rolling = G.createPacer(1000 / 30, 4);
+const rolling = G.createPacer(1000 / 60, 4);
 rolling.reset(0);
 assert(rolling.due(0));
 let frameAt = 0;
-for (let i = 0; i < 60; i += 1) {
-  frameAt += 1000 / 30;
+for (let i = 0; i < 120; i += 1) {
+  frameAt += 1000 / 60;
   rolling.due(frameAt);
 }
 const live = rolling.stats(frameAt);
 const idle = rolling.stats(frameAt + 5000);
-assert(Math.abs(live.fps - 30) < 0.5, 'rolling fps is near target');
-assert(Math.abs(idle.fps - 30) < 0.5, 'rolling fps ignores idle time after the last frame');
-assert(Math.abs(idle.fpsSinceReset - 30) < 1, 'cumulative fps is still exposed');
+assert(Math.abs(live.fps - 60) < 0.5, 'rolling fps is near target');
+assert(Math.abs(idle.fps - 60) < 0.5, 'rolling fps ignores idle time after the last frame');
+assert(Math.abs(idle.fpsSinceReset - 60) < 1, 'cumulative fps is still exposed');
 
 // Quality recovery: slow frames coarsen once, stable fast frames refine back.
 const q = G.createQualityController({
@@ -195,16 +195,16 @@ for (let at = 1800; at <= 2500; at += 100) {
 assert.strictEqual(action, 'refine', 'stable headroom refines the field back');
 assert.strictEqual(q.cellBump(), 0);
 
-// A tuned-looking draw that still holds 30fps should not coarsen.
+// A tuned-looking draw that still holds 60fps should not coarsen.
 const steady = G.createQualityController({ warmupMs: 0, coarsenAfterMs: 300 });
 steady.reset(0);
 for (let at = 100; at <= 1200; at += 100) {
-  assert.strictEqual(steady.sample(at, 23, 30), null);
+  assert.strictEqual(steady.sample(at, 10, 60), null);
 }
-assert.strictEqual(steady.cellBump(), 0, '23ms draws at 30fps keep the tuned cell');
+assert.strictEqual(steady.cellBump(), 0, '10ms draws at 60fps keep the tuned cell');
 
-// 25fps and exact 50ms cadences both count as genuinely slow.
-for (const fps of [25, 20]) {
+// 48fps and slower cadences both count as genuinely slow for a 60fps field.
+for (const fps of [48, 40]) {
   const slow = G.createQualityController({ warmupMs: 0, coarsenAfterMs: 300 });
   slow.reset(0);
   let bumped = null;

@@ -320,11 +320,11 @@
   }
 
   // Deadline-based frame pacer. A frame that arrives up to `toleranceMs`
-  // early still renders, so 30fps on a 60Hz display does not alternate
-  // between 20 and 30. A frame more than a whole deadline behind resets
-  // the clock instead of triggering a catch-up burst.
+  // early still renders, so a 60fps field stays locked to a 60Hz vsync and
+  // runs cleanly on 120Hz displays too. A frame more than a whole deadline
+  // behind resets the clock instead of triggering a catch-up burst.
   function createPacer(targetMs, toleranceMs = 4) {
-    const target = Number(targetMs) > 0 ? Number(targetMs) : 1000 / 30;
+    const target = Number(targetMs) > 0 ? Number(targetMs) : 1000 / 60;
     const tolerance = Math.max(0, Number(toleranceMs) || 0);
     let nextAt = 0;
     let lastAt = 0;
@@ -399,8 +399,8 @@
   }
 
   // Adaptive quality with hysteresis. It watches the real render rate, not a
-  // single jittery interval, so a 30fps field with occasional 50ms gaps keeps
-  // its tuned cell. Refinement is wall-clock time with headroom, so a bumped
+  // single jittery interval, so a 60fps field with occasional gaps keeps its
+  // tuned cell. Refinement is wall-clock time with headroom, so a bumped
   // field can actually recover.
   function createQualityController(options = {}) {
     const config = Object.assign({
@@ -408,10 +408,10 @@
       cooldownMs: 2000,
       coarsenAfterMs: 900,
       refineAfterMs: 6000,
-      slowDrawMs: 32,
-      refineDrawMs: 22,
-      slowFps: 27,
-      refineFps: 29,
+      slowDrawMs: 18,
+      refineDrawMs: 9,
+      slowFps: 52,
+      refineFps: 57,
       maxBump: 8
     }, options);
     let bump = 0;

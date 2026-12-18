@@ -77,22 +77,20 @@ for (const component of ['Keyboard Shortcuts', 'Copy Button', 'Label Input', 'Sp
   assert(credits.includes(component), `README credits Spell UI ${component}`);
 }
 
-// Cult UI (MIT) adaptations: Prompt Library, Halo Dropzone, File Icons.
-const promptLibrary = read('src/renderer/js/prompt-library.js');
+// Cult UI (MIT) adaptations: Halo Dropzone and File Icons.
 const fileIcons = read('src/renderer/js/file-icons.js');
 const indexHtml = read('src/renderer/index.html');
 const cssComments = htmlComments(css);
-for (const [name, source] of [['Prompt Library', promptLibrary], ['File Icons', fileIcons]]) {
-  assert(new RegExp(`adapted from Cult UI "${name}"`).test(source), `${name} source credits Cult UI`);
-  assert(/Copyright \(c\) 2023 Jordan-Gilliam/.test(source) && /MIT/.test(source), `${name} keeps the Cult UI MIT copyright`);
-  assert(source.includes(`cult-ui.com/docs/components/${name.toLowerCase().replace(/ /g, '-')}`), `${name} links its component docs`);
-}
+assert(/adapted from Cult UI "File Icons"/.test(fileIcons), 'File Icons source credits Cult UI');
+assert(/Copyright \(c\) 2023 Jordan-Gilliam/.test(fileIcons) && /MIT/.test(fileIcons), 'File Icons keeps the Cult UI MIT copyright');
+assert(fileIcons.includes('cult-ui.com/docs/components/file-icons'), 'File Icons links its component docs');
 assert(/adapted from Cult UI "Halo Dropzone"/.test(indexHtml) && indexHtml.includes('Copyright (c) 2023 Jordan-Gilliam'), 'Halo Dropzone markup credits Cult UI');
-assert(css.includes('Cult UI adaptations') && css.includes('Copyright (c) 2023 Jordan-Gilliam') && css.includes('cult-ui.com/docs/components/prompt-library') && css.includes('cult-ui.com/docs/components/halo-dropzone') && css.includes('cult-ui.com/docs/components/file-icons'), 'CSS credits all Cult UI components');
+assert(css.includes('Cult UI adaptations') && css.includes('Copyright (c) 2023 Jordan-Gilliam') && css.includes('cult-ui.com/docs/components/halo-dropzone') && css.includes('cult-ui.com/docs/components/file-icons'), 'CSS credits all Cult UI components');
 assert(credits.includes('Cult UI') && credits.includes('cult-ui.com') && credits.includes('Jordan-Gilliam'), 'README credits Cult UI');
-for (const component of ['Prompt Library', 'Halo Dropzone', 'File Icons']) {
+for (const component of ['Halo Dropzone', 'File Icons']) {
   assert(credits.includes(component), `README credits Cult UI ${component}`);
 }
+assert(!credits.includes('Prompt Library'), 'removed Prompt Library is no longer credited as shipped');
 
 // assistant-ui (MIT) chat refinements.
 assert(css.includes('assistant-ui adaptations') && css.includes('Copyright (c) 2026 AgentbaseAI Inc.') && css.includes('assistant-ui.com/elements/scroll-anchor') && css.includes('assistant-ui.com/docs/guides/quoting') && css.includes('assistant-ui.com/docs/guides/message-timing'), 'CSS credits assistant-ui refinements');

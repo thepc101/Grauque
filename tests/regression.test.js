@@ -442,7 +442,12 @@ assert(glyphAnimals.includes('REDUCED_RATE'), 'reduced motion drifts gently inst
 // v3.2: performance budget and cheaper glass.
 assert(glyphAnimals.includes('const DPR_CAP = 1;'), 'field renders at CSS resolution');
 assert(!glyphAnimals.includes('HOME_FRAME_MS') && !glyphAnimals.includes('CHAT_FRAME_MS'), 'one shared field rate');
-assert(/const FIELD_FRAME_MS = 1000 \/ 30/.test(glyphAnimals), 'field targets 30fps');
+assert(/const FIELD_FRAME_MS = 1000 \/ 60/.test(glyphAnimals), 'field targets 60fps');
+assert(glyphAnimals.includes('slowFps: 52') && glyphAnimals.includes('refineFps: 57') && glyphAnimals.includes('slowDrawMs: 18') && glyphAnimals.includes('refineDrawMs: 9'), 'quality controller is tuned to a 60fps budget');
+assert(glyphAnimals.includes('function flushBatch') && glyphAnimals.includes('activeFillBatch') && glyphAnimals.includes('pushFill') && glyphAnimals.includes('pushGlyph'), 'canvas draw calls are batched by style');
+assert(glyphAnimals.includes('function syncDrawOrder') && glyphAnimals.includes('state.drawOrder'), 'field draw order is cached instead of sorting every frame');
+assert(glyphAnimals.includes('function lobeProfileTable') && glyphAnimals.includes('_lobeCache') && glyphAnimals.includes('LOBE_STEPS'), 'wing lobes use precomputed profile tables');
+assert(glyphAnimals.includes('function bladeFast') && glyphAnimals.includes('turtlePrepare'), 'turtle flippers cache direction vectors and reject empty regions cheaply');
 assert(glyphAnimals.includes('state.pacer.recentFps()'), 'adaptation uses the rolling render rate');
 assert(glyphAnimals.includes('pacer.due(now)'), 'render loop uses the pacer');
 assert(!glyphAnimals.includes('lastRenderAt < budget'), 'old elapsed-time gate is gone');
@@ -492,17 +497,17 @@ assert(quickPromptHtml.includes('font-size: 19px') && quickPromptHtml.includes('
 assert(quickPromptHtml.includes('--foreground: #f4f5f7') && quickPromptHtml.includes('--muted: #9aa0b0') && quickPromptHtml.includes('color: #d0d1d8'), 'quick prompt keeps readable local contrast tokens');
 assert(!quickPromptHtml.includes('⌥') && !quickPromptHtml.includes('Option+Space'), 'quick prompt does not advertise the Option+Space shortcut');
 
-// 4.6.0 UI features: Cult UI approach A (Prompt Library, Halo Dropzone, File
-// Icons), assistant-ui chat refinements, HeroUI scroll edges/tooltips/
-// disclosures/search/meter, and the menu-bar AI usage popover.
-assert(html.includes('id="btn-prompt-library"') && html.includes('id="prompt-library-pop"'), 'Prompt Library trigger and popover exist');
-assert(html.includes('id="btn-prompt-library-clear"') && html.includes('class="prompt-library-clear"'), 'Prompt Library has a clear-search button');
+// 4.6.1 composer cleanup: Prompt Library is gone and the original plain +
+// attach button is back.
+assert(!html.includes('btn-prompt-library') && !html.includes('prompt-library-pop') && !html.includes('js/prompt-library.js'), 'Prompt Library is removed from the composer');
+assert(!app.includes('window.PromptLibrary') && !app.includes('promptLibrary'), 'no Prompt Library runtime remains');
+assert(/<button class="toolbar-icon-btn" id="btn-attach-file"[^>]*>[\s\S]{0,220}<line x1="12" y1="5" x2="12" y2="19"><\/line>[\s\S]{0,80}<line x1="5" y1="12" x2="19" y2="12"><\/line>/.test(html), 'the original plain + attach button is restored');
 assert(html.includes('id="halo-dropzone"') && html.includes('halo-dropzone-rim') && html.includes('id="halo-dropzone-glyphs"'), 'Halo Dropzone overlay exists');
-assert(html.includes('id="pdf-file-icon"') && html.includes('js/file-icons.js') && html.includes('js/prompt-library.js'), 'file icons and prompt library scripts are loaded');
-assert(html.indexOf('js/file-icons.js') < html.indexOf('js/app.js') && html.indexOf('js/prompt-library.js') < html.indexOf('js/app.js'), 'new UI scripts load before app');
-assert(app.includes('new window.PromptLibrary') && app.includes('window.FileIcons.svgFor'), 'app wires Prompt Library and File Icons');
+assert(html.includes('id="pdf-file-icon"') && html.includes('js/file-icons.js'), 'file icons are loaded');
+assert(html.indexOf('js/file-icons.js') < html.indexOf('js/app.js'), 'file icon helper loads before app');
+assert(app.includes('window.FileIcons.svgFor'), 'app wires File Icons');
 assert(app.includes('isSupportedAttachment') && app.includes('handleChosenFile') && app.includes("window.addEventListener('drop'"), 'window-level Halo Dropzone drop handling exists');
-assert(app.includes('insertPrompt(promptText)') && app.includes('window.FileIcons.svgFor(path)'), 'composer insertion and canvas tab icons are wired');
+assert(app.includes('insertPrompt(quoted)') && app.includes('window.FileIcons.svgFor(path)'), 'selection quoting and canvas tab icons stay wired');
 assert(app.includes('svgFor(msg.pdf.sourcePath'), 'PDF chips use file icons');
 
 assert(html.includes('id="scroll-anchor-btn"') && html.includes('id="selection-toolbar"'), 'scroll anchor and selection toolbar markup exist');
@@ -516,7 +521,7 @@ assert(!html.includes('home-suggestions') && !html.includes('Suggested prompts')
 
 assert(html.includes('class="messages-container" id="messages-container" data-scroll-shadow"') || /id="messages-container"[^>]*data-scroll-shadow|data-scroll-shadow[^>]*id="messages-container"/.test(html), 'messages container opts into ScrollShadow');
 assert(html.includes('class="sidebar-history" data-scroll-shadow') && html.includes('class="settings-content" data-scroll-shadow'), 'sidebar and settings opt into ScrollShadow');
-assert(/id="prompt-library-list"[^>]*data-scroll-shadow/.test(html) && /id="quiz-panel-body"[^>]*data-scroll-shadow/.test(html), 'prompt list and quiz panel opt into ScrollShadow');
+assert(/id="quiz-panel-body"[^>]*data-scroll-shadow/.test(html), 'quiz panel opts into ScrollShadow');
 for (const script of ['js/scroll-shadow.js', 'js/disclosure.js', 'js/tooltip-layer.js']) {
   assert(html.includes(script) && html.indexOf(script) < html.indexOf('js/app.js'), `${script} loads before app`);
 }

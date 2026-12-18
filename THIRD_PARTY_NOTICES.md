@@ -7,7 +7,7 @@ projects and icon libraries:
 ## MIT-licensed components
 
 ### Cult UI
-Prompt Library, Halo Dropzone, and File Icons adapted from Cult UI
+Halo Dropzone and File Icons adapted from Cult UI
 (https://www.cult-ui.com) — MIT License, Copyright (c) 2023 Jordan-Gilliam.
 
 ### assistant-ui

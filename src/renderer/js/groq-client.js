@@ -1190,6 +1190,9 @@ class GroqClient {
         const canRetry = starvationRetries < STARVATION_MAX_RETRIES &&
           (nextMaxTokens > maxTokens || nextEffort !== effort);
         if (canRetry) {
+          // The starved attempt's partial tokens must not be counted again
+          // when Groq reports the retry's real usage.
+          stats.tokenCount = roundBaseTokens;
           return this.streamRound({
             apiKey, model, temperature,
             maxTokens: nextMaxTokens,
@@ -1254,6 +1257,9 @@ class GroqClient {
         }
         clearTimeout(timeoutId);
         if (this.activeController === controller) this.activeController = null;
+        // A tool-call correction restarts the round; discard that attempt's
+        // partial token estimate before Groq reports the retry usage.
+        stats.tokenCount = roundBaseTokens;
         return this.streamRound({
           apiKey, model, temperature, maxTokens,
           payloadMessages: correctedMessages, tools, onToolCallStart,

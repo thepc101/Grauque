@@ -1,0 +1,78 @@
+name: Publish Grauque 4.6.1
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: contains(github.event.head_commit.message, '[publish-4.6.1]')
+    runs-on: macos-latest
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Intel and Apple Silicon DMGs
+        run: |
+          set +e
+          (
+            npm run compile-helper &&
+            npx electron-builder --mac dmg --x64 --publish never &&
+            npx electron-builder --mac dmg --arm64 --publish never
+          ) > /tmp/build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            sed 's/\r//g' /tmp/build.log | tail -n 60 | while IFS= read -r line; do
+              echo "::error title=Build failure::${line}"
+            done
+            exit $code
+          fi
+          tail -n 20 /tmp/build.log
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes-4.6.1.md <<'EOF'
+          # Grauque 4.6.1 — Composer cleanup & 60fps polish
+
+          A focused patch on top of 4.6.0.
+
+          ## What changed
+
+          - **Composer cleanup:** the Prompts button and its popover are gone. The original plain **+** attach button is back in the toolbar; drag-and-drop PDF/image attachments and file-type icons still work exactly as before.
+          - **60fps living field:** the ASCII backdrop now targets 60fps. Canvas draws are batched by fill style, draw order is cached instead of sorting every frame, wing-lobe profiles are precomputed, turtle flippers cache direction vectors with cheap region rejects, and the adaptive quality controller is tuned to a 60fps budget.
+          - **Smoother surfaces:** broad `transition: all` rules were replaced with explicit color/border/opacity transitions, so hover states no longer animate unintended layout properties.
+          - **Menu-bar usage popover:** docked flush beneath the menu bar with no caret, checkmark, or Option+Space hint. Built from HeroUI Card, Meter, Separator, and Button patterns with clipped liquid-glass refraction, and it follows the model actually used (including vision requests) while preferring Groq's real token totals.
+          - **Quick prompt refresh:** the Option+Space / double-Option command bar shares the same minimal HeroUI Card, Separator, and Kbd + liquid-glass theme, with only `↵ ask` and `esc dismiss` hints.
+
+          ## Verification
+
+          - All deterministic Node test suites pass, including new 60fps pacer/quality pins, canvas batching/order/profile pins, model-accurate usage tests, icon registry checks, credits, and regression pins.
+          - Browser preview checks confirmed no console errors, no Prompt Library remnants, the original plain + attach button, 60fps draw targets with fast per-frame draws, the docked usage popover, and the refreshed quick prompt.
+          - Audit notes: `docs/audits/2026-12-18-4.6.1-composer-performance-audit.md`.
+
+          ## Downloads
+
+          - **Apple Silicon:** `Grauque-4.6.1-arm64.dmg`
+          - **Intel:** `Grauque-4.6.1.dmg`
+
+          Builds are unsigned; on first launch right-click Grauque → Open, or allow it in System Settings → Privacy & Security.
+          EOF
+          gh release create v4.6.1 \
+            dist/Grauque-4.6.1.dmg \
+            dist/Grauque-4.6.1-arm64.dmg \
+            --title "Grauque 4.6.1 — Composer cleanup & 60fps polish" \
+            --notes-file /tmp/release-notes-4.6.1.md

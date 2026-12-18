@@ -40,6 +40,7 @@ assert(!/playCheckmark|drawCheck|keyState|usage-check|checkmark/i.test(js), 'no 
 assert(!js.includes('caretX') && !js.includes('--usage-caret-x'), 'popover script has no caret positioning');
 assert(js.includes('latest.lastModel || latest.currentModel') && js.includes("modelLabel(latest.lastModel || latest.currentModel)"), 'popup labels the model that actually produced the usage');
 assert(app.includes("assistantMsg.model = finalMetrics?.model || assistantMsg.model || modelToUse"), 'final messages record the actual response model');
+assert(groqClient.includes('stats.tokenCount = roundBaseTokens;'), 'stream retries do not double-count token usage');
 assert(js.includes('closeUsagePopover') && js.includes('openMainWindow') && js.includes('openQuickPrompt'), 'footer buttons use the bridge');
 assert(js.includes("event.key === 'Escape'"), 'Escape dismisses the popover');
 assert(js.includes('aria-valuetext'), 'meter updates its screen-reader text');

@@ -71,23 +71,6 @@ class GrauqueApp {
     this.unifiedFileInput = document.getElementById('unified-file-input');
     this.haloDropzone = document.getElementById('halo-dropzone');
     this.haloDropzoneGlyphs = document.getElementById('halo-dropzone-glyphs');
-    this.btnPromptLibrary = document.getElementById('btn-prompt-library');
-    this.btnPromptLibraryClose = document.getElementById('btn-prompt-library-close');
-    this.btnPromptLibraryClear = document.getElementById('btn-prompt-library-clear');
-    this.promptLibraryPop = document.getElementById('prompt-library-pop');
-    this.promptLibrarySearch = document.getElementById('prompt-library-search-input');
-    this.promptLibraryList = document.getElementById('prompt-library-list');
-    this.promptLibrary = null;
-    if (window.PromptLibrary && this.promptLibraryPop && this.promptLibraryList) {
-      this.promptLibrary = new window.PromptLibrary({
-        root: this.promptLibraryPop,
-        searchInput: this.promptLibrarySearch,
-        list: this.promptLibraryList,
-        trigger: this.btnPromptLibrary,
-        clearButton: this.btnPromptLibraryClear,
-        onInsert: (promptText) => this.insertPrompt(promptText)
-      });
-    }
     if (this.haloDropzoneGlyphs && window.FileIcons) {
       this.haloDropzoneGlyphs.innerHTML =
         `<span class="halo-dropzone-glyph">${window.FileIcons.svgFor('document.pdf')}</span>` +
@@ -649,11 +632,6 @@ class GrauqueApp {
       this.unifiedFileInput.value = '';
     });
 
-    this.btnPromptLibraryClose?.addEventListener('click', () => {
-      this.promptLibrary?.close({ restoreFocus: true });
-      this.chatInput?.focus();
-    });
-
     // Composer: auto-expand + send
     this.chatInput?.addEventListener('input', () => {
       if (!this._historyNavigating) this.inputHistoryIndex = -1;
@@ -1006,9 +984,6 @@ class GrauqueApp {
       }
       if (this.branchPop?.classList.contains('open') && !e.target.closest('#branch-select')) {
         this.closeBranchPop();
-      }
-      if (this.promptLibrary?.isOpen && !this.promptLibrary.contains(e.target)) {
-        this.promptLibrary.close();
       }
     });
 

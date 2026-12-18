@@ -26,7 +26,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 - **Your files stay yours.** Grauque can read a folder you choose, but it writes or deletes only after you approve the diff. A small built-in terminal is confined to that folder, runs an allowlisted set of commands without a shell, and asks before any git change or GitHub push.
 - **Search without another key.** Web search runs from your Mac — no Brave, Google, or Bing API subscription.
 - **A real study partner.** Quizzes, flashcards, study guides, tutoring, and narrated audio overviews, all in the same window as your chat.
-- **Native where it counts.** Typing, scrolling, and buttons stay at display refresh rate; the living backdrop is paced separately at a steady 30 fps.
+- **Native where it counts.** Typing, scrolling, and buttons stay at display refresh rate; the living backdrop now runs at a steady 60 fps with adaptive cell density.
 
 ---
 
@@ -44,7 +44,6 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Token-efficient agent** | Tool schemas and outputs stay compact, repeated steps reuse their results, and agent rounds pace themselves to Groq's per-minute token window so git tasks finish without tripping the speed limit. |
 | **Ship to GitHub** | Grauque can build an app end to end: read the folder, write, edit, or delete files, verify with git, then **Create GitHub repo** to initialize, commit, create the repository with the GitHub CLI, and push in one approval — or **Publish** to push changes to an existing remote. New repositories default to private. |
 | **Voice** | Tap the mic and talk. Grauque records the note and Groq Whisper transcribes it before it lands in the composer. |
-| **Prompt Library** | The composer's **Prompts** button opens a searchable, keyboard-friendly library with study, code, reading, and writing starters. Pick one and it drops straight into the composer. |
 | **Chat flow** | Scrolling up holds your place with a quiet **Latest** pill and marks new replies while you read. Select text for a Quote/Copy toolbar, press ↑/↓ in an empty composer to recall sent prompts, and see timing plus token estimates under each reply. |
 
 ### Read
@@ -103,19 +102,19 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Quiz** | A docked quiz sector with a linear question rail (rectangular numbered tabs with real status icons), a One by one / All questions segmented switch, a difficulty badge, quiet answer cards, an inline explanation, a redesigned summary, and Spell UI keycaps for the 1–4 / Enter shortcuts. |
 | **Audio overviews** | The local macOS speech player uses a 32-bar wave scrubber adapted from BeUI's Wave Slider: equalizer bars crest around the playhead, filled bars track progress, and the hidden native range input keeps pointer, keyboard, and screen-reader support. |
 | **Menu-bar usage** | Click the Grauque mark in the macOS menu bar for a minimal tray-anchored usage popover composed from HeroUI Card, Meter, Separator, Button, and Kbd patterns with a clipped liquid-glass refraction sheen: token-window meter from Groq's rate-limit headers, plus local daily request and token counts. Option+Space and double-Option still open the quick prompt. |
-| **Quiet surfaces** | Fading scroll edges on the chat, sidebar, settings, quiz, and prompt list (adapted from HeroUI ScrollShadow), custom tooltips instead of native title bubbles, animated Disclosure chevrons for reasoning and Advanced settings, a clear button in Prompt Library search, and a slim quiz progress meter. |
+| **Quiet surfaces** | Fading scroll edges on the chat, sidebar, settings, and quiz (adapted from HeroUI ScrollShadow), custom tooltips instead of native title bubbles, animated Disclosure chevrons for reasoning and Advanced settings, and a slim quiz progress meter. |
 | **Iconly iconography** | Interface controls use icons from [Iconly Pro](https://iconly.pro)'s free Outline set (see Credits); attachments and canvas tabs keep their file-type glyphs. |
 
 ---
 
 ## Smooth by design
 
-The living ASCII field is paced by a deadline scheduler at **30 fps**, in both Home and chat. That is deliberate: the drift is slow enough that 30 fps looks identical to 60, while leaving the main thread free for the parts that must feel instant.
+The living ASCII field is paced by a deadline scheduler at **60 fps**, in both Home and chat. Canvas work is batched by fill style, wing profiles are precomputed, turtle flippers cache their direction vectors, and draw order is cached, so the loop stays light enough for the parts that must feel instant.
 
 - Typing, scrolling, selection, and buttons run at native display refresh rate.
 - The field pauses completely behind Settings, so drawing never competes with a panel you are reading.
 - **Reduce Motion** keeps the field alive at a gentle drift instead of freezing it.
-- On slower machines, quality adapts one cell step at a time only when frames genuinely miss the deadline or the draw itself is too slow; the tuned look returns when there is headroom.
+- On slower machines, quality adapts one cell step at a time only when frames genuinely miss the 60fps deadline or the draw itself is too slow; the tuned look returns when there is headroom.
 - The field uses no WebGL, no video, and no animation library — just Canvas 2D and a scheduler that does not fight the display.
 
 <p align="center">
@@ -293,7 +292,7 @@ Interface components adapted from [Spell UI](https://spell.sh) — MIT, Copyrigh
 - [Keyboard Shortcuts](https://spell.sh/docs/kbd), [Copy Button](https://spell.sh/docs/copy-button), [Label Input](https://spell.sh/docs/label-input) (password visibility toggle), and [Spinner](https://spell.sh/docs/spinner) (solid-ring adaptation, no gradient).
 
 Interface components adapted from [Cult UI](https://www.cult-ui.com) — MIT, Copyright (c) 2023 Jordan-Gilliam:
-- [Prompt Library](https://www.cult-ui.com/docs/components/prompt-library), [Halo Dropzone](https://www.cult-ui.com/docs/components/halo-dropzone), and [File Icons](https://www.cult-ui.com/docs/components/file-icons).
+- [Halo Dropzone](https://www.cult-ui.com/docs/components/halo-dropzone) and [File Icons](https://www.cult-ui.com/docs/components/file-icons).
 
 Chat refinements adapted from [assistant-ui](https://www.assistant-ui.com) — MIT, Copyright (c) 2026 AgentbaseAI Inc.:
 - [Scroll anchor](https://www.assistant-ui.com/elements/scroll-anchor), [Quote selection](https://www.assistant-ui.com/docs/guides/quoting), [Input history](https://www.assistant-ui.com/docs/guides/input-history), and [Message timing](https://www.assistant-ui.com/docs/guides/message-timing).
