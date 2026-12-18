@@ -35,6 +35,11 @@ const terminal = require('../src/main/workspace-terminal');
     assert.strictEqual((await terminal.runCommand(root, 'pwd')).output, '/');
 
     await assert.rejects(terminal.runCommand(root, 'cd ../../'), (error) => error.code === 'OUTSIDE_WORKSPACE');
+    await assert.rejects(
+      terminal.runCommand(root, 'cd missing-folder'),
+      (error) => error.code === 'NOT_A_DIRECTORY',
+      'cd reports a missing folder cleanly'
+    );
     await assert.rejects(terminal.runCommand(root, 'cat /etc/passwd'), (error) => error.code === 'OUTSIDE_WORKSPACE');
     await assert.rejects(terminal.runCommand(root, 'pwd; cat /etc/passwd'), (error) => error.code === 'SHELL_SYNTAX');
     await assert.rejects(terminal.runCommand(root, 'pwd && pwd'), (error) => error.code === 'SHELL_SYNTAX');
@@ -149,6 +154,94 @@ const terminal = require('../src/main/workspace-terminal');
       assert.strictEqual(execFileSync('git', ['branch', '--show-current'], { cwd: fresh, encoding: 'utf8' }).trim(), 'feature');
     } finally {
       fs.rmSync(fresh, { recursive: true, force: true });
+    }
+
+    // Publish previews are approvals for a specific snapshot and remote.
+    const snapshotRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-snapshot-'));
+    const snapshotRemote = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-snapshot-remote-'));
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: snapshotRoot });
+      execFileSync('git', ['config', 'user.email', 'agent@example.com'], { cwd: snapshotRoot });
+      execFileSync('git', ['config', 'user.name', 'Agent Test'], { cwd: snapshotRoot });
+      fs.writeFileSync(path.join(snapshotRoot, 'base.txt'), 'base\n');
+      execFileSync('git', ['add', 'base.txt'], { cwd: snapshotRoot });
+      execFileSync('git', ['commit', '-q', '-m', 'base'], { cwd: snapshotRoot });
+      execFileSync('git', ['init', '--bare', '-q'], { cwd: snapshotRemote });
+      execFileSync('git', ['remote', 'add', 'origin', snapshotRemote], { cwd: snapshotRoot });
+
+      fs.writeFileSync(path.join(snapshotRoot, 'first.txt'), 'first\n');
+      const snapshotPlan = terminal.planPublish(snapshotRoot, { message: 'snapshot publish' });
+      fs.writeFileSync(path.join(snapshotRoot, 'late.txt'), 'late\n');
+      await assert.rejects(
+        terminal.applyPlan(snapshotPlan.id, snapshotRoot),
+        (error) => error.code === 'CONFLICT',
+        'files added after the preview block publish'
+      );
+      assert.strictEqual(
+        execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: snapshotRoot, encoding: 'utf8' }).trim(),
+        '',
+        'conflicting publish stages nothing'
+      );
+
+      fs.rmSync(path.join(snapshotRoot, 'late.txt'));
+      const remotePlan = terminal.planPublish(snapshotRoot, { message: 'remote publish' });
+      execFileSync('git', ['remote', 'set-url', 'origin', 'https://github.com/example/other.git'], { cwd: snapshotRoot });
+      await assert.rejects(
+        terminal.applyPlan(remotePlan.id, snapshotRoot),
+        (error) => error.code === 'CONFLICT',
+        'changing origin after the preview blocks publish'
+      );
+      assert.strictEqual(
+        execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: snapshotRoot, encoding: 'utf8' }).trim(),
+        '',
+        'remote conflict stages nothing'
+      );
+
+      // Create-repo approvals also lock to the previewed files and no-origin state.
+      const repoSnapshot = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-repo-snapshot-'));
+      try {
+        fs.writeFileSync(path.join(repoSnapshot, 'index.html'), '<h1>Snapshot</h1>\n');
+        const filePlan = terminal.planCreateRepo(repoSnapshot, { name: 'snapshot-app' });
+        fs.writeFileSync(path.join(repoSnapshot, 'added-later.txt'), 'nope\n');
+        await assert.rejects(
+          terminal.applyPlan(filePlan.id, repoSnapshot),
+          (error) => error.code === 'CONFLICT',
+          'files added after the create-repo preview block execution'
+        );
+        assert.strictEqual(fs.existsSync(path.join(repoSnapshot, '.git')), false, 'conflict does not initialize a repo');
+
+        fs.rmSync(path.join(repoSnapshot, 'added-later.txt'));
+        const originPlan = terminal.planCreateRepo(repoSnapshot, { name: 'snapshot-app' });
+        execFileSync('git', ['init', '-q'], { cwd: repoSnapshot });
+        execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/example/raced.git'], { cwd: repoSnapshot });
+        await assert.rejects(
+          terminal.applyPlan(originPlan.id, repoSnapshot),
+          (error) => error.code === 'CONFLICT',
+          'an origin added after the preview blocks create-repo'
+        );
+      } finally {
+        fs.rmSync(repoSnapshot, { recursive: true, force: true });
+      }
+    } finally {
+      fs.rmSync(snapshotRoot, { recursive: true, force: true });
+      fs.rmSync(snapshotRemote, { recursive: true, force: true });
+    }
+
+    // Stale plans are swept when a new approval is staged.
+    const ttlRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-ttl-'));
+    const realNow = Date.now;
+    let fakeNow = realNow();
+    Date.now = () => fakeNow;
+    try {
+      fs.writeFileSync(path.join(ttlRoot, 'ttl.txt'), 'ttl\n');
+      const oldPlan = terminal.planCreateRepo(ttlRoot, { name: 'ttl-old' });
+      fakeNow += terminal.PLAN_TTL_MS + 1;
+      const freshPlan = terminal.planCreateRepo(ttlRoot, { name: 'ttl-fresh' });
+      terminal.discardPlan(freshPlan.id);
+      await assert.rejects(terminal.applyPlan(oldPlan.id, ttlRoot), (error) => error.code === 'PLAN_MISSING');
+    } finally {
+      Date.now = realNow;
+      fs.rmSync(ttlRoot, { recursive: true, force: true });
     }
 
     const shipRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'grauque-terminal-ship-'));

@@ -99,12 +99,18 @@
         <!-- Home-only masthead: marble avatar, time-aware greeting, choice word -->
         <div class="glyph-masthead" id="glyph-masthead">
           <div class="glyph-avatar" aria-hidden="true">
-            <svg data-orb="idle" data-orb-size="34"></svg>
+            <svg data-orb="idle" data-orb-size="34" aria-hidden="true"></svg>
           </div>
           <div class="glyph-masthead-copy">
             <h1 class="glyph-greeting" id="glyph-greeting">Good morning.</h1>
             <p class="glyph-ask">Ask me <span class="welcome-word-wrap"><button class="welcome-word" id="welcome-word" aria-haspopup="listbox" aria-expanded="false">anything</button><span class="welcome-word-pop" id="welcome-word-pop" role="listbox" aria-label="What to ask"><button role="option" data-word="anything" data-prompt="">Anything</button><button role="option" data-word="a quiz" data-prompt="Quiz me on ">A quiz</button><button role="option" data-word="for flashcards" data-prompt="Make flashcards for ">Flashcards</button><button role="option" data-word="for an audio overview" data-prompt="Give me an audio overview of ">An audio overview</button><button role="option" data-word="about the web" data-prompt="Search the web for ">The web</button></span></span>.</p>
           </div>
+        </div>
+
+        <!-- First-run API key hint -->
+        <div class="api-key-hint" id="api-key-hint" hidden>
+          <span>Add a Groq API key to start chatting.</span>
+          <button type="button" class="api-key-hint-btn" id="btn-api-key-hint">Open Settings</button>
         </div>
 
         <!-- Permission requests dock above the message bar, never inside the transcript -->
@@ -146,7 +152,7 @@
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
               </button>
-              <input type="file" id="unified-file-input" accept="image/*,.pdf,application/pdf" style="display:none;" />
+              <input type="file" id="unified-file-input" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,image/x-icon,.pdf,application/pdf" style="display:none;" />
               <!-- Codex-style run control: one quiet text selector for where the agent works -->
               <div class="workspace-select" id="workspace-select">
                 <button type="button" class="workspace-select-btn" id="workspace-select-btn" aria-haspopup="true" aria-expanded="false" title="Where the agent works">
@@ -353,10 +359,10 @@
 
   <!-- Update ready modal -->
   <div class="modal-overlay" id="update-restart-modal">
-    <div class="modal-dialog update-restart-dialog">
+    <div class="modal-dialog update-restart-dialog" role="dialog" aria-modal="true" aria-labelledby="update-restart-title">
       <div class="modal-header">
-        <h3 class="modal-title">Update ready</h3>
-        <button class="modal-close-btn" id="btn-update-restart-close">&times;</button>
+        <h3 class="modal-title" id="update-restart-title">Update ready</h3>
+        <button class="modal-close-btn" id="btn-update-restart-close" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <p class="update-restart-text" id="update-restart-text">The new version is downloaded. Restart now to finish installing — your chats, memory, and settings stay exactly as they are.</p>
@@ -370,10 +376,10 @@
 
   <!-- Quiz setup popup — asks questions & difficulty before generating -->
   <div class="modal-overlay" id="quiz-setup-modal">
-    <div class="modal-dialog quiz-setup-dialog">
+    <div class="modal-dialog quiz-setup-dialog" role="dialog" aria-modal="true" aria-labelledby="quiz-setup-title">
       <div class="modal-header">
-        <h3 class="modal-title">New quiz</h3>
-        <button class="modal-close-btn" id="btn-close-quiz-setup">&times;</button>
+        <h3 class="modal-title" id="quiz-setup-title">New quiz</h3>
+        <button class="modal-close-btn" id="btn-close-quiz-setup" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="form-group">
@@ -394,7 +400,7 @@
                 <svg class="iconly-icon" data-iconly="plus" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"></svg>
               </button>
             </div>
-            <div class="form-hint">Between 5 and 20.</div>
+            <div class="form-hint">Between 3 and 20.</div>
           </div>
 
           <div class="form-group">
@@ -416,7 +422,7 @@
 
   <!-- Settings — full screen, ChatGPT-style -->
   <div class="modal-overlay settings-overlay" id="settings-modal">
-    <div class="modal-dialog settings-dialog">
+    <div class="modal-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-pane-title">
       <!-- The top bar stays draggable and clear of the traffic lights -->
       <div class="settings-topdrag" aria-hidden="true"></div>
       <div class="settings-layout">
@@ -426,6 +432,7 @@
             <div>
               <div class="settings-nav-title">Settings</div>
               <div class="settings-nav-app">Grauque for macOS</div>
+              <div class="settings-nav-version" id="settings-app-version">Checking version…</div>
             </div>
           </div>
           <button type="button" class="settings-nav-item active" data-settings-tab="general">
@@ -529,7 +536,7 @@
                       <span id="label-tokens-val" class="value-tag">4096</span>
                     </div>
                     <input type="range" id="setting-max-tokens" min="512" max="8192" step="256" value="4096" />
-                    <div class="form-hint">The upper limit for a single reply.</div>
+                    <div class="form-hint">The upper limit for a single reply. Everyday replies stay under 2,048 tokens; longer answers need Deep reasoning.</div>
                   </div>
 
                   <div class="settings-slider-row">
@@ -852,10 +859,10 @@
 
   <!-- Memory Modal -->
   <div class="modal-overlay" id="memory-modal">
-    <div class="modal-dialog">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="memory-modal-title">
       <div class="modal-header">
-        <h3 class="modal-title">Memory</h3>
-        <button class="modal-close-btn" id="btn-close-memory">&times;</button>
+        <h3 class="modal-title" id="memory-modal-title">Memory</h3>
+        <button class="modal-close-btn" id="btn-close-memory" aria-label="Close">&times;</button>
       </div>
 
       <div class="modal-body">

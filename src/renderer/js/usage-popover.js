@@ -17,12 +17,15 @@ let countdownTimer = null;
 
 function modelLabel(modelId) {
   if (!modelId) return 'AI usage';
-  const id = String(modelId).toLowerCase();
-  if (id.includes('120b') || id.includes('max')) return 'Grauque Max';
-  if (id.includes('qwen') || id.includes('image')) return 'Grauque Image';
-  if (id.includes('20b') || id.includes('medium')) return 'Grauque Medium';
-  if (id.includes('allam') || id.includes('low')) return 'Grauque Low';
-  return 'AI usage';
+  const raw = String(modelId).trim();
+  if (!raw) return 'AI usage';
+  const id = raw.toLowerCase();
+  let label = 'Other model';
+  if (id.includes('120b') || id.includes('max')) label = 'Grauque Max';
+  else if (id.includes('qwen') || id.includes('image')) label = 'Grauque Image';
+  else if (id.includes('20b') || id.includes('medium')) label = 'Grauque Medium';
+  else if (id.includes('allam') || id.includes('low')) label = 'Grauque Low';
+  return `${label} (${raw.slice(0, 80)})`;
 }
 
 function formatCount(value) {
@@ -56,7 +59,11 @@ function renderUsage(data) {
   const ready = Boolean(latest.apiKeyConfigured);
   // Show the model that actually produced the latest usage (including vision
   // overrides); fall back to the selected model before any request is made.
-  if (els.model) els.model.textContent = modelLabel(latest.lastModel || latest.currentModel);
+  if (els.model) {
+    const label = modelLabel(latest.lastModel || latest.currentModel);
+    els.model.textContent = label;
+    els.model.title = label;
+  }
   if (els.requests) els.requests.textContent = formatCount(latest.requests);
   if (els.tokens) els.tokens.textContent = formatCount(latest.tokens);
 

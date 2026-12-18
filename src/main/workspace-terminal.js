@@ -27,6 +27,12 @@ const SHELL_CHARS = new Set([';', '&', '|', '<', '>', '`', '$', '(', ')']);
 const plans = new Map();
 const sessions = new Map();
 
+function pruneExpiredPlans(now = Date.now()) {
+  for (const [planId, plan] of plans) {
+    if (now - plan.createdAt > PLAN_TTL_MS) plans.delete(planId);
+  }
+}
+
 function tokenize(rawCommand) {
   const raw = rawCommand == null ? '' : String(rawCommand).trim();
   if (!raw) throw new AgentToolError('EMPTY_COMMAND', 'Enter a command.');
@@ -564,6 +570,7 @@ function planTitle(parsed) {
 }
 
 function stagePlan(root, command, parsed) {
+  pruneExpiredPlans();
   const ctx = cwdFor(root);
   const plan = {
     id: `term_${crypto.randomUUID()}`,
@@ -607,7 +614,13 @@ async function execute(root, parsed, command) {
   }
   if (parsed.op === 'cd') {
     const target = resolveFromCwd(ctx.root, ctx.absolute, parsed.target);
-    if (!fs.statSync(target.absolute).isDirectory()) {
+    let stat;
+    try {
+      stat = fs.statSync(target.absolute);
+    } catch {
+      throw new AgentToolError('NOT_A_DIRECTORY', 'That folder does not exist.');
+    }
+    if (!stat.isDirectory()) {
       throw new AgentToolError('NOT_A_DIRECTORY', 'That is not a folder.');
     }
     sessions.set(ctx.root, target.relative);
@@ -666,7 +679,79 @@ function normalizePublishMessage(value) {
 }
 
 // One approval for the everyday git flow: stage everything, commit, push.
+function readOriginUrl(root, cwdAbsolute) {
+  try {
+    return execFileSync('git', ['--no-pager', 'remote', 'get-url', 'origin'], {
+      cwd: cwdAbsolute,
+      timeout: 5000,
+      encoding: 'utf8',
+      env: gitEnv(root),
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
+function readStatusSnapshot(root, cwdAbsolute) {
+  try {
+    const output = execFileSync('git', ['--no-pager', 'status', '--short'], {
+      cwd: cwdAbsolute,
+      timeout: 5000,
+      encoding: 'utf8',
+      maxBuffer: MAX_BUFFER_BYTES,
+      env: gitEnv(root),
+      stdio: ['ignore', 'pipe', 'ignore']
+    });
+    return capOutput(output).text;
+  } catch {
+    return null;
+  }
+}
+
+function workspaceTreeSnapshot(directory) {
+  const records = [];
+  const maxEntries = 2000;
+  let truncated = false;
+  const visit = (absolute, relative) => {
+    if (truncated) return;
+    let entries;
+    try {
+      entries = fs.readdirSync(absolute, { withFileTypes: true });
+    } catch {
+      records.push(`${relative || '.'}\tunreadable`);
+      return;
+    }
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const entry of entries) {
+      if (records.length >= maxEntries) {
+        truncated = true;
+        break;
+      }
+      if (entry.name === '.git') continue;
+      const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
+      const childAbsolute = path.join(absolute, entry.name);
+      if (entry.isSymbolicLink()) {
+        records.push(`${childRelative}\tlink`);
+      } else if (entry.isDirectory()) {
+        records.push(`${childRelative}\tdir`);
+        visit(childAbsolute, childRelative);
+      } else if (entry.isFile()) {
+        let stat = null;
+        try { stat = fs.statSync(childAbsolute); } catch { /* raced away */ }
+        records.push(`${childRelative}\tfile\t${stat ? stat.size : 0}\t${stat ? stat.mtimeMs : 0}`);
+      }
+    }
+  };
+  visit(directory, '');
+  const digest = crypto.createHash('sha256')
+    .update(`${truncated ? 'truncated\n' : ''}${records.sort().join('\n')}`)
+    .digest('hex');
+  return digest;
+}
+
 function planPublish(root, options = {}) {
+  pruneExpiredPlans();
   const ctx = cwdFor(root);
   const message = normalizePublishMessage(options.message);
   const quoted = JSON.stringify(message);
@@ -677,19 +762,14 @@ function planPublish(root, options = {}) {
     '$ git push -u origin HEAD',
     `(cwd: ${displayCwd(ctx.relative)})`
   ];
-  try {
-    const status = execFileSync('git', ['--no-pager', 'status', '--short'], {
-      cwd: ctx.absolute,
-      timeout: 5000,
-      encoding: 'utf8',
-      maxBuffer: MAX_BUFFER_BYTES,
-      env: gitEnv(ctx.root),
-      stdio: ['ignore', 'pipe', 'ignore']
-    });
-    const { text } = capOutput(status);
-    lines.push('', text ? `Changes to publish:\n${text}` : 'No changes yet; publish will push any existing commits.');
-  } catch {
+  const statusText = readStatusSnapshot(ctx.root, ctx.absolute);
+  const remoteOrigin = readOriginUrl(ctx.root, ctx.absolute);
+  if (statusText === null) {
     lines.push('', 'Git status is unavailable; publish will report the error.');
+  } else if (statusText) {
+    lines.push('', `Changes to publish:\n${statusText}`);
+  } else {
+    lines.push('', 'No changes yet; publish will push any existing commits.');
   }
 
   const plan = {
@@ -705,6 +785,8 @@ function planPublish(root, options = {}) {
     summary: `Commit & push: ${message}`,
     preview: lines.join('\n'),
     message,
+    previewStatus: statusText,
+    remoteOrigin,
     createdAt: Date.now()
   };
   plans.set(plan.id, plan);
@@ -712,6 +794,19 @@ function planPublish(root, options = {}) {
 }
 
 async function runPublish(plan, cwdAbsolute) {
+  // The approval preview is bound to the exact changes and remote the user saw.
+  const statusNow = readStatusSnapshot(plan.root, cwdAbsolute);
+  if (statusNow !== plan.previewStatus) {
+    throw new AgentToolError('CONFLICT', 'The workspace changes changed after the preview. Ask again to review and approve.');
+  }
+  const originNow = readOriginUrl(plan.root, cwdAbsolute);
+  if (!originNow) {
+    throw new AgentToolError('NO_REMOTE', 'Add an origin remote before publishing.');
+  }
+  if (originNow !== plan.remoteOrigin) {
+    throw new AgentToolError('CONFLICT', 'The origin remote changed after the preview. Ask again to review and approve.');
+  }
+
   const sections = [];
   const add = await runGit(plan.root, cwdAbsolute, ['add', '-A'], WRITE_TIMEOUT_MS);
   sections.push({ label: '$ git add -A', result: add });
@@ -743,6 +838,7 @@ function publishResult(plan, sections, exitCode) {
 }
 
 function planCreateRepo(root, options = {}) {
+  pruneExpiredPlans();
   const ctx = cwdFor(root);
   const name = String(options.name == null ? '' : options.name).trim();
   if (!SAFE_GH_REPO.test(name)) throw badArgument('Use a repository name like my-app or owner/my-app.');
@@ -752,19 +848,9 @@ function planCreateRepo(root, options = {}) {
   if (description.length > 200) throw badArgument('That repository description is too long.');
   const message = normalizePublishMessage(options.message == null || options.message === '' ? 'Initial commit' : options.message);
 
-  let origin = '';
-  try {
-    origin = execFileSync('git', ['--no-pager', 'remote', 'get-url', 'origin'], {
-      cwd: ctx.absolute,
-      timeout: 5000,
-      encoding: 'utf8',
-      env: gitEnv(ctx.root),
-      stdio: ['ignore', 'pipe', 'ignore']
-    }).trim();
-  } catch {
-    origin = '';
-  }
+  const origin = readOriginUrl(ctx.root, ctx.absolute);
   if (origin) throw new AgentToolError('REMOTE_EXISTS', 'This folder already has an origin remote. Use publish instead.');
+  const filesHash = workspaceTreeSnapshot(ctx.absolute);
 
   const ghArgs = ['repo', 'create', name, `--${visibility}`];
   if (description) ghArgs.push('--description', description);
@@ -777,19 +863,7 @@ function planCreateRepo(root, options = {}) {
     `$ ${ghCommand}`,
     `(cwd: ${displayCwd(ctx.relative)})`
   ];
-  let status = '';
-  try {
-    status = capOutput(execFileSync('git', ['--no-pager', 'status', '--short'], {
-      cwd: ctx.absolute,
-      timeout: 5000,
-      encoding: 'utf8',
-      maxBuffer: MAX_BUFFER_BYTES,
-      env: gitEnv(ctx.root),
-      stdio: ['ignore', 'pipe', 'ignore']
-    })).text;
-  } catch {
-    status = '';
-  }
+  const status = readStatusSnapshot(ctx.root, ctx.absolute) || '';
   lines.push('', status ? `Files to publish:\n${status}` : 'All files in this folder will be added.');
 
   const plan = {
@@ -808,6 +882,8 @@ function planCreateRepo(root, options = {}) {
     visibility,
     description,
     message,
+    filesHash,
+    remoteOrigin: '',
     createdAt: Date.now()
   };
   plans.set(plan.id, plan);
@@ -815,6 +891,15 @@ function planCreateRepo(root, options = {}) {
 }
 
 async function runCreateRepo(plan, cwdAbsolute) {
+  const originNow = readOriginUrl(plan.root, cwdAbsolute);
+  if (originNow !== plan.remoteOrigin) {
+    throw new AgentToolError('CONFLICT', 'An origin remote appeared after the preview. Ask again to review and approve.');
+  }
+  const filesNow = workspaceTreeSnapshot(cwdAbsolute);
+  if (filesNow !== plan.filesHash) {
+    throw new AgentToolError('CONFLICT', 'Files changed after the preview. Ask again to review and approve.');
+  }
+
   const sections = [];
   let top = null;
   try {

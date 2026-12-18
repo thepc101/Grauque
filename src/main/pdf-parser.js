@@ -2,8 +2,14 @@ const { app } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
+const crypto = require('crypto');
 const os = require('os');
 const zlib = require('zlib');
+
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
+const DEFAULT_MAX_PAGES = 200;
+const MAX_PAGES = 500;
+const NATIVE_TIMEOUT_MS = 60000;
 
 class PdfParserService {
   constructor() {
@@ -33,35 +39,69 @@ class PdfParserService {
    * @param {string} [options.filePath] - Absolute path to PDF
    * @param {Buffer|ArrayBuffer|string} [options.fileData] - Binary buffer or base64 string
    * @param {string} [options.fileName] - Original attachment name, used as the display title
-   * @param {number} [options.maxPages=50] - Maximum pages to extract
+   * @param {number} [options.maxPages=200] - Maximum pages to extract (1-500)
    * @returns {Promise<Object>}
    */
-  async extractText({ filePath, fileData, fileName, maxPages = 200 }) {
+  async extractText(options = {}) {
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new Error('Invalid PDF request.');
+    }
+    const { filePath, fileData, fileName } = options;
+    const requestedPages = Number(options.maxPages);
+    const maxPages = Number.isFinite(requestedPages)
+      ? Math.min(MAX_PAGES, Math.max(1, Math.floor(requestedPages)))
+      : DEFAULT_MAX_PAGES;
+    const title = typeof fileName === 'string'
+      ? fileName.replace(/[\0\r\n]+/g, ' ').trim().slice(0, 200)
+      : '';
+
     let tempPath = null;
-    let targetPath = filePath;
+    let targetPath = null;
 
     try {
-      if (!targetPath && fileData) {
-        // Write buffer to temporary file
-        let buf;
+      if (filePath != null) {
+        if (typeof filePath !== 'string' || !filePath.trim() || filePath.includes('\0')) {
+          throw new Error('Invalid PDF file path.');
+        }
+        if (path.extname(filePath).toLowerCase() !== '.pdf') {
+          throw new Error('Only PDF files can be opened.');
+        }
+        let stat;
+        try {
+          stat = fs.statSync(filePath);
+        } catch (_) {
+          throw new Error('PDF file not found or data is invalid.');
+        }
+        if (!stat.isFile()) throw new Error('PDF file not found or data is invalid.');
+        if (stat.size > MAX_PDF_BYTES) throw new Error('That PDF is too large (50 MB limit).');
+        targetPath = filePath;
+      } else if (fileData != null) {
+        let buf = null;
         if (Buffer.isBuffer(fileData)) {
           buf = fileData;
         } else if (typeof fileData === 'string') {
-          // Check if base64 data url
-          const match = fileData.match(/^data:application\/pdf;base64,(.+)$/);
-          buf = Buffer.from(match ? match[1] : fileData, 'base64');
+          const match = fileData.match(/^data:application\/pdf;base64,(.+)$/s);
+          const encoded = match ? match[1] : fileData;
+          if (encoded.length > Math.ceil(MAX_PDF_BYTES * 4 / 3) + 1024) {
+            throw new Error('That PDF is too large (50 MB limit).');
+          }
+          buf = Buffer.from(encoded, 'base64');
         } else if (fileData instanceof ArrayBuffer) {
           buf = Buffer.from(fileData);
+        } else if (ArrayBuffer.isView(fileData)) {
+          buf = Buffer.from(fileData.buffer, fileData.byteOffset, fileData.byteLength);
+        } else {
+          throw new Error('Invalid PDF file data.');
         }
 
-        if (buf) {
-          tempPath = path.join(os.tmpdir(), `grauque_pdf_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.pdf`);
-          fs.writeFileSync(tempPath, buf);
-          targetPath = tempPath;
+        if (!buf || buf.length === 0) throw new Error('PDF file not found or data is invalid.');
+        if (buf.length > MAX_PDF_BYTES) {
+          throw new Error('That PDF is too large (50 MB limit).');
         }
-      }
-
-      if (!targetPath || !fs.existsSync(targetPath)) {
+        tempPath = path.join(os.tmpdir(), `grauque_pdf_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.pdf`);
+        fs.writeFileSync(tempPath, buf, { mode: 0o600 });
+        targetPath = tempPath;
+      } else {
         throw new Error('PDF file not found or data is invalid.');
       }
 
@@ -71,7 +111,7 @@ class PdfParserService {
         try {
           const result = await this.runNativeExtract(bin, targetPath, maxPages);
           if (result && result.success) {
-            return this.formatResult(result, path.basename(filePath || 'Document.pdf'), fileName);
+            return this.formatResult(result, path.basename(filePath || 'Document.pdf'), title || null);
           }
         } catch (nativeErr) {
           console.warn('[PdfParserService] Native extractor failed, using JS fallback:', nativeErr.message);
@@ -79,12 +119,12 @@ class PdfParserService {
       }
 
       // Fallback: Pure Node.js PDF stream extractor
-      const fallback = await this.extractWithNodeFallback(targetPath, maxPages, fileName);
+      const fallback = await this.extractWithNodeFallback(targetPath, maxPages, title || null);
       if (!fallback.success) return fallback;
       return this.formatResult(
         fallback,
-        path.basename(filePath || fileName || 'Document.pdf'),
-        fileName
+        path.basename(filePath || title || 'Document.pdf'),
+        title || null
       );
     } finally {
       if (tempPath && fs.existsSync(tempPath)) {
@@ -95,9 +135,13 @@ class PdfParserService {
 
   runNativeExtract(binaryPath, filePath, maxPages) {
     return new Promise((resolve, reject) => {
-      execFile(binaryPath, [filePath, String(maxPages || 50)], { maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
+      execFile(binaryPath, [filePath, String(maxPages || DEFAULT_MAX_PAGES)], {
+        maxBuffer: 10 * 1024 * 1024,
+        timeout: NATIVE_TIMEOUT_MS
+      }, (err, stdout, stderr) => {
         if (err) {
-          return reject(new Error(stderr || err.message));
+          const timeout = err.killed || err.signal ? ` (timed out after ${Math.round(NATIVE_TIMEOUT_MS / 1000)}s)` : '';
+          return reject(new Error(`${stderr || err.message}${timeout}`));
         }
         try {
           const parsed = JSON.parse(stdout.trim());
@@ -127,7 +171,7 @@ class PdfParserService {
           // Attempt FlateDecode decompression
           try {
             const rawBytes = Buffer.from(streamData, 'binary');
-            const unzipped = zlib.inflateSync(rawBytes);
+            const unzipped = zlib.inflateSync(rawBytes, { maxOutputLength: 10 * 1024 * 1024 });
             decoded = unzipped.toString('utf8');
           } catch (e) {
             // Not compressed or invalid zlib
@@ -235,3 +279,5 @@ class PdfParserService {
 }
 
 module.exports = new PdfParserService();
+module.exports.MAX_PDF_BYTES = MAX_PDF_BYTES;
+module.exports.MAX_PAGES = MAX_PAGES;

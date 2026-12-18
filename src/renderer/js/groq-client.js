@@ -6,6 +6,9 @@ const REQUEST_TIMEOUT_MS = 120000;
 const RATE_LIMIT_MAX_RETRIES = 1;
 const RATE_LIMIT_MAX_WAIT_MS = 30000;
 const RATE_BUDGET_SAFETY_TOKENS = 200;
+const STREAM_MAX_BYTES = 2 * 1024 * 1024;
+const QUIZ_MAX_QUESTIONS = 20;
+const QUIZ_MAX_TOKENS = 16384;
 // Agent requests resend the system prompt, tools, and tool transcript on every
 // round. Keep those bounded so a multi-step git task stays inside Groq's
 // free-tier 8,000-token/minute window instead of draining it in a few rounds.
@@ -377,6 +380,14 @@ class GroqClient {
     return parts.join('\n\n');
   }
 
+  pdfMessageText(msg, userPrompt, isLatestUserTurn) {
+    if (isLatestUserTurn && msg.pdf?.text) {
+      const documentContext = this.selectDocumentContext(msg.pdf, userPrompt);
+      return `[Attached PDF: "${msg.pdf.title || 'Document.pdf'}" (${msg.pdf.totalPages || 1} pages)]\n\n--- DOCUMENT CONTENT ---\n${documentContext}\n--- END OF DOCUMENT ---\n\nUser Question/Instruction:\n${userPrompt}`;
+    }
+    return `[Referenced document: "${msg.pdf?.title || 'Document.pdf'}"]\n${userPrompt}`;
+  }
+
   buildSystemPrompt(settings, skillContent, webContext, options = {}) {
     let systemPrompt = (settings.systemPrompt || '').trim() ||
       'You are Grauque, a fast, precise assistant on the user\'s Mac. Answer directly: begin with the substance, never restate the question or narrate your plan. Match the depth of the question — short questions get short answers. Format math as LaTeX ($…$ inline, $$…$$ display). Never output raw <br> tags or HTML.';
@@ -469,12 +480,12 @@ class GroqClient {
     const isQuizReq = /\/quiz\b|\bquiz\b|\bknowledge check\b|\bpractice test\b|\bmultiple[- ]choice assessment\b|\btest me\b/i.test(latestUserText);
     const questionCountMatch = latestUserText.match(/\b(\d{1,2})\s*[- ]?questions?\b/i) ||
       latestUserText.match(/\b(?:create|generate|make|exactly)\s+(?:exactly\s+)?(\d{1,2})\b[^.!?\n]{0,40}\bquestions?\b/i);
-    const requestedQuestionCount = Math.max(3, Math.min(12, Number.parseInt(questionCountMatch?.[1], 10) || 5));
+    const requestedQuestionCount = Math.max(3, Math.min(QUIZ_MAX_QUESTIONS, Number.parseInt(questionCountMatch?.[1], 10) || 5));
     const quizTokenBudget = 900 + requestedQuestionCount * 520;
     // Strict cap for efficiency: answers stay short and fast. Quizzes keep
     // a size-based budget so they always render complete.
     const maxTokens = isQuizReq
-      ? Math.min(8192, Math.max(configuredMaxTokens, quizTokenBudget))
+      ? Math.min(QUIZ_MAX_TOKENS, Math.max(configuredMaxTokens, quizTokenBudget))
       : Math.min(configuredMaxTokens, 2048);
     const temperature = isQuizReq
       ? Math.min(Number.isFinite(configuredTemperature) ? configuredTemperature : 0.7, 0.3)
@@ -511,7 +522,14 @@ class GroqClient {
           type: 'image_url',
           image_url: { url: msg.imageUrl }
         }];
-        const textContent = (msg.content && msg.content.trim()) ? msg.content.trim() : 'Describe and analyze this image in detail.';
+        let textContent = (msg.content && msg.content.trim()) ? msg.content.trim() : 'Describe and analyze this image in detail.';
+        if (msg.pdf) {
+          const isLatestUserTurn = (i >= recentMessages.length - 2);
+          const pdfPrompt = (msg.content && msg.content.trim())
+            ? msg.content.trim()
+            : 'Please analyze and summarize this attached document.';
+          textContent += `\n\n${this.pdfMessageText(msg, pdfPrompt, isLatestUserTurn)}`;
+        }
         parts.push({ type: 'text', text: textContent });
         payloadMessages.push({ role: 'user', content: parts });
       } else if (msg.role === 'user' && msg.pdf) {
@@ -519,19 +537,10 @@ class GroqClient {
         const userPrompt = (typeof msg.content === 'string' && msg.content.trim())
           ? msg.content.trim()
           : 'Please analyze and summarize this attached document.';
-
-        if (isLatestUserTurn && msg.pdf.text) {
-          const documentContext = this.selectDocumentContext(msg.pdf, userPrompt);
-          payloadMessages.push({
-            role: 'user',
-            content: `[Attached PDF: "${msg.pdf.title || 'Document.pdf'}" (${msg.pdf.totalPages || 1} pages)]\n\n--- DOCUMENT CONTENT ---\n${documentContext}\n--- END OF DOCUMENT ---\n\nUser Question/Instruction:\n${userPrompt}`
-          });
-        } else {
-          payloadMessages.push({
-            role: 'user',
-            content: `[Referenced document: "${msg.pdf.title || 'Document.pdf'}"]\n${userPrompt}`
-          });
-        }
+        payloadMessages.push({
+          role: 'user',
+          content: this.pdfMessageText(msg, userPrompt, isLatestUserTurn)
+        });
       } else {
         const textContent = (typeof msg.content === 'string') ? msg.content : (msg.content?.[0]?.text || '');
         payloadMessages.push({
@@ -1106,12 +1115,15 @@ class GroqClient {
 
         const isQuota = GroqClient.isQuotaRateLimit(detail, errorCode, errorType);
         const waitMs = this.parseRetryDelayMs(response, errorText, detail);
+        // Refresh (or clear) the token-window snapshot from the 429 itself
+        // instead of keeping stale numbers from an earlier response.
+        this.rateBudget = null;
+        this.updateRateBudgetFromResponse(response, responseModel || model);
         if (!isQuota && rateLimitRetries < RATE_LIMIT_MAX_RETRIES && waitMs <= RATE_LIMIT_MAX_WAIT_MS) {
           rateLimitRetries++;
           if (onStatus) {
             onStatus(`Speed limit — waiting ${Math.max(1, Math.ceil(waitMs / 1000))}s`);
           }
-          this.rateBudget = null;
           await this.sleep(Math.max(300, waitMs + 100), controller.signal);
           response = null;
           continue;
@@ -1146,12 +1158,18 @@ class GroqClient {
       const reader = response.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
+      let receivedBytes = 0;
 
       while (!streamError) {
         const { done, value } = await reader.read();
         if (done) {
           buffer += decoder.decode();
           break;
+        }
+        receivedBytes += value ? value.byteLength : 0;
+        if (receivedBytes > STREAM_MAX_BYTES) {
+          try { await reader.cancel(); } catch (_) { /* stream already closed */ }
+          throw new Error('The response exceeded the size limit and was stopped.');
         }
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');

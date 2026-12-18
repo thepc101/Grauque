@@ -47,6 +47,28 @@ function responder(statusCode, headers, body) {
   assert.strictEqual(ok.text, '<h1>Hi</h1>');
   assert.strictEqual(ok.headers.get('content-type'), 'text/html');
 
+  // Byte caps stop oversized responses before they are buffered in full.
+  const cappedIncoming = new FakeIncoming(200, {}, null);
+  cappedIncoming.body = null;
+  const cappedRequest = new FakeRequest(() => cappedIncoming);
+  cappedRequest.end = () => {
+    setImmediate(() => {
+      cappedRequest.emit('response', cappedIncoming);
+      setImmediate(() => {
+        cappedIncoming.emit('data', Buffer.from('hello '));
+        cappedIncoming.emit('data', Buffer.from('world'));
+        cappedIncoming.emit('end');
+      });
+    });
+  };
+  const capped = await requestText('https://example.com/big', {
+    maxBytes: 5,
+    requestImpl: () => cappedRequest
+  });
+  assert.strictEqual(capped.text, 'hello');
+  assert.strictEqual(capped.truncated, true);
+  assert.strictEqual(capped.status, 200);
+
   // Manual redirects keep the 3xx and Location instead of building a Response.
   const redirect = await requestText('https://example.com/start', {
     redirect: 'manual',

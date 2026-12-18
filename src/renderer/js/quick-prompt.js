@@ -8,7 +8,7 @@ function getModelDisplayName(modelId) {
   if (id.includes('qwen') || id.includes('image')) return 'Grauque Image';
   if (id.includes('20b') || id.includes('medium')) return 'Grauque Medium';
   if (id.includes('allam') || id.includes('low')) return 'Grauque Low';
-  return 'Grauque Max';
+  return String(modelId);
 }
 
 async function refreshActiveModel() {

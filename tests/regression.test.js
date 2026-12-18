@@ -91,7 +91,8 @@ assert(app.includes('saveDraft') && app.includes('setLastChat'), 'drafts and las
 const updater = read('src/main/updater.js');
 assert(updater.includes('releases/latest'), 'checks the GitHub releases API');
 assert(updater.includes('registerIpcHandlers') && updater.includes('if (ipcRegistered) return;'), 'IPC handlers registered once, safe on window recreation');
-assert(read('src/main/updater-core.js').includes('!asset.name.endsWith(\'-arm64.dmg\')'), 'x64 Macs never get the arm64 build');
+const updaterCore = read('src/main/updater-core.js');
+assert(updaterCore.includes('ASSET_NAME_RE') && updaterCore.includes("arch !== 'arm64' && asset.name.endsWith('-arm64.dmg')"), 'x64 Macs never get the arm64 build and release assets stay pinned to Grauque DMGs');
 assert(read('src/renderer/js/quiz-manager.js').includes('quizMatches'), 'quiz resume is fingerprint-checked');
 assert(app.includes('quizMatches(savedQuiz, quizData)'), 'boot restore matches the quiz fingerprint');
 
@@ -113,6 +114,8 @@ assert(!/\balert\(|\bconfirm\(/.test(updateFlow), 'the update flow stays inside 
 
 // Menu bar item: the logo lives in the macOS menu bar; a click opens the
 // AI usage popover. Option+Space and double-Option still open the quick prompt.
+assert((mainProc.match(/sandbox: true/g) || []).length >= 3, 'all renderer windows run sandboxed');
+assert(mainProc.includes('function preventRemoteNavigation') && mainProc.includes("String(url).startsWith('file://')"), 'renderers cannot navigate to remote content');
 assert(mainProc.includes('new Tray'), 'menu bar item created');
 assert(/\.on\('click'[^\n]{0,40}\(\) => toggleUsagePopover\(\)\)/.test(mainProc), 'menu bar click opens the AI usage popover');
 assert(mainProc.includes("globalShortcut.register('Alt+Space'") && mainProc.includes('showQuickPrompt()'), 'Option+Space still opens the quick prompt');
@@ -173,7 +176,7 @@ assert(!/mcpManager|mcp:list-tools|mcp:call-tool/.test(main), 'main process has 
 const { sanitizeSearchQuery, scoreResultsRelevance } = require(path.join(root, 'src/main/web-search.js'));
 assert(!read('src/main/web-search.js').includes('net.fetch'), 'web search never builds a Response from a raw status');
 assert(!read('src/main/agent-web.js').includes('net.fetch'), 'page reader never builds a Response from a raw status');
-assert(read('src/main/web-search.js').includes('requestText'), 'web search uses the status-safe reader');
+assert(read('src/main/web-search.js').includes('fetchTextSafe'), 'web search uses the status-safe SSRF-checked reader');
 assert(read('src/main/agent-web.js').includes('requestText'), 'page reader uses the status-safe reader');
 assert.strictEqual(sanitizeSearchQuery('web search codestarters.org'), 'codestarters.org');
 assert.strictEqual(
@@ -470,7 +473,7 @@ assert(!/html\.liquid\s+\.input-box-card\.composer/.test(css), 'composer skips t
 assert(!glyphAnimals.includes('swimSpeed'), 'turtleMotion has no undefined swimSpeed reference');
 assert((app.match(/^\s*declineApproval\s*\(\)\s*\{/gm) || []).length === 1, 'real declineApproval is not shadowed by an old stub');
 assert(/appendMessageElement\([^)]*\)\s*\{[\s\S]{0,120}classList\.remove\('state-welcome'\)/.test(app), 'sending a first message exits welcome state');
-assert(/bareCommand\s*=\s*text\.match\(\/\^\\\/\(new\|folder\|files\|browse\)\$\/i\)/.test(app), '/folder slash command executes locally');
+assert(/bareCommand\s*=\s*text\.match\(\/\^\\\/\(new\|folder\|browse\)\$\/i\)/.test(app), '/folder slash command executes locally');
 assert(/stopDoubleOptionListener\(\);\s*\n\s*if\s*\(currentSettings\.enableDoubleOption/.test(mainProc), 'disabling Double-tap Option stops the listener');
 assert(read('src/renderer/js/markdown-renderer.js').includes('prismCache'), 'MarkdownRenderer caches Prism highlights');
 
@@ -502,6 +505,7 @@ assert(!quickPromptHtml.includes('⌥') && !quickPromptHtml.includes('Option+Spa
 assert(!html.includes('btn-prompt-library') && !html.includes('prompt-library-pop') && !html.includes('js/prompt-library.js'), 'Prompt Library is removed from the composer');
 assert(!app.includes('window.PromptLibrary') && !app.includes('promptLibrary'), 'no Prompt Library runtime remains');
 assert(/<button class="toolbar-icon-btn" id="btn-attach-file"[^>]*>[\s\S]{0,220}<line x1="12" y1="5" x2="12" y2="19"><\/line>[\s\S]{0,80}<line x1="5" y1="12" x2="19" y2="12"><\/line>/.test(html), 'the original plain + attach button is restored');
+assert(app.includes('<circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle>') && !app.includes("Iconly.svg('more-square'"), 'chat options keep the original three-dot icon');
 assert(html.includes('id="halo-dropzone"') && html.includes('halo-dropzone-rim') && html.includes('id="halo-dropzone-glyphs"'), 'Halo Dropzone overlay exists');
 assert(html.includes('id="pdf-file-icon"') && html.includes('js/file-icons.js'), 'file icons are loaded');
 assert(html.indexOf('js/file-icons.js') < html.indexOf('js/app.js'), 'file icon helper loads before app');
@@ -516,6 +520,10 @@ assert(app.includes('isNearBottom(threshold = 120)') && app.includes('scrollToBo
 assert(app.includes('navigateInputHistory') && app.includes('getInputHistory'), 'composer input history is wired');
 assert(app.includes('quoteSelection()') && app.includes('updateSelectionToolbar()'), 'selection quote/copy handlers are wired');
 assert(app.includes('formatMessageTiming') && app.includes('renderMessageTiming'), 'message timing stats render under replies');
+const orbBridge = read('src/renderer/vendor/thinking-orbs-bridge.js');
+assert(orbBridge.includes("const decorative = svg.getAttribute('aria-hidden') === 'true'") && orbBridge.includes('label: decorative ? undefined'), 'decorative orbs no longer pollute accessible names');
+assert(!/<svg data-orb=(?![^>]*aria-hidden="true")/.test(html), 'every static main-window orb is decorative');
+assert(app.includes('`Model: ${activeName}`'), 'model selector exposes a clear accessible name');
 assert(app.includes('assistantMsg.metrics = finalMetrics'), 'final response metrics are persisted for timing');
 assert(!html.includes('home-suggestions') && !html.includes('Suggested prompts') && !app.includes('home-suggestions'), 'no starter prompt chips were added');
 

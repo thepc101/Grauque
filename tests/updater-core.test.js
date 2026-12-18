@@ -6,9 +6,13 @@ const {
   buildInstallScript
 } = require('../src/main/updater-core');
 
-// Release tags arrive as "v2.0.9".
+// Release tags arrive as "v2.0.9"; anything outside a numeric version is rejected.
 assert.strictEqual(parseVersionTag('v2.0.9'), '2.0.9');
 assert.strictEqual(parseVersionTag('2.0.10'), '2.0.10');
+assert.strictEqual(parseVersionTag('  v4.6.2  '), '4.6.2');
+assert.strictEqual(parseVersionTag('v4.6.2; touch /tmp/pwned'), '');
+assert.strictEqual(parseVersionTag('../../4.6.2'), '');
+assert.strictEqual(parseVersionTag('4.6.2-beta'), '');
 
 // Version compare is numeric, never string-wise: 2.0.10 > 2.0.9.
 assert.strictEqual(isNewerVersion('2.0.10', '2.0.9'), true, '2.0.10 beats 2.0.9');
@@ -31,6 +35,20 @@ assert.strictEqual(pickAssetDmg([{ name: 'nope.txt' }], 'arm64'), null, 'no matc
 assert.strictEqual(pickAssetDmg([{ name: 'Grauque-2.0.10-arm64.dmg', browser_download_url: 'https://x/a' }], 'x64'), null, 'arm64 asset never serves x64');
 assert.strictEqual(pickAssetDmg([{ name: 'Grauque-2.0.10.dmg', browser_download_url: 'https://x/b' }], 'arm64'), null, 'x64 asset never serves arm64');
 
+// Download URLs must be public HTTPS and asset names must stay inside Grauque's naming scheme.
+const validName = 'Grauque-2.0.10.dmg';
+assert.strictEqual(pickAssetDmg([{ name: validName, browser_download_url: 'http://x/plain' }], 'x64'), null, 'plain http rejected');
+assert.strictEqual(pickAssetDmg([{ name: validName, browser_download_url: 'file:///tmp/a.dmg' }], 'x64'), null, 'file url rejected');
+assert.strictEqual(pickAssetDmg([{ name: validName, browser_download_url: 'https://user:pass@x/a.dmg' }], 'x64'), null, 'credentials rejected');
+assert.strictEqual(pickAssetDmg([{ name: validName, browser_download_url: 'https://127.0.0.1/a.dmg' }], 'x64'), null, 'loopback rejected');
+assert.strictEqual(pickAssetDmg([{ name: validName, browser_download_url: 'https://localhost/a.dmg' }], 'x64'), null, 'localhost rejected');
+assert.strictEqual(pickAssetDmg([{ name: '../other.dmg', browser_download_url: 'https://x/a.dmg' }], 'x64'), null, 'non-Grauque name rejected');
+assert.strictEqual(
+  pickAssetDmg([{ name: validName, browser_download_url: 'https://github.com/thepc101/Grauque/releases/download/v2.0.10/Grauque-2.0.10.dmg' }], 'x64').name,
+  validName,
+  'valid GitHub asset accepted'
+);
+
 // The install script waits for the app to die, swaps with renames, rolls back.
 const script = buildInstallScript({
   stagedAppPath: '/tmp/staging/Grauque.app',
@@ -48,5 +66,23 @@ assert(/if\s+mv[^\n]+;?[\s\S]*then[\s\S]*mv "\/Applications\/Grauque\.app\.old" 
 assert(script.includes('open "/Applications/Grauque.app"'), 'relaunches the new app');
 assert(!script.includes('Library/Application Support'), 'never touches user data');
 assert(!script.includes('rm -rf "/Applications/Grauque.app"'), 'never deletes the running bundle outright');
+
+// Paths and pid interpolated into the detached bash script are escaped.
+const hostilePath = '/tmp/stage"$(touch pwned)`id`\\end';
+const escapedPath = '/tmp/stage\\"\\$(touch pwned)\\`id\\`\\\\end';
+const hostileScript = buildInstallScript({
+  stagedAppPath: hostilePath,
+  installPath: '/Applications/Grauque.app',
+  oldPath: '/Applications/Grauque.app.old',
+  pid: 77
+});
+assert(hostileScript.includes(`mv "${escapedPath}" "/Applications/Grauque.app"`), 'shell metacharacters in paths are escaped');
+assert(!hostileScript.includes('"$(touch pwned)`id`"'), 'raw command substitution never reaches the script');
+assert.throws(() => buildInstallScript({
+  stagedAppPath: '/tmp/a',
+  installPath: '/Applications/Grauque.app',
+  oldPath: '/Applications/Grauque.app.old',
+  pid: '77; rm -rf /'
+}), /pid/i, 'non-numeric pid is rejected');
 
 console.log('PASS updater core');

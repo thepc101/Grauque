@@ -11,6 +11,7 @@ const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
 const ALLOWED_TYPES = new Set(['text/html', 'application/xhtml+xml', 'text/plain']);
 const DEFAULT_TIMEOUT_MS = 10000;
 const DEFAULT_MAX_REDIRECTS = 5;
+const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 
 class AgentWebError extends Error {
   constructor(code, message) {
@@ -34,14 +35,56 @@ function defaultFetch(url, options = {}) {
     headers: options.headers || {},
     redirect: options.redirect === 'manual' ? 'manual' : 'follow',
     timeoutMs: DEFAULT_TIMEOUT_MS,
+    maxBytes: options.maxBytes,
     signal: options.signal
   }).then((response) => ({
     ok: response.status >= 200 && response.status < 300,
     status: response.status,
     statusText: response.statusMessage,
     headers: { get: (name) => response.headers.get(name) },
-    text: async () => response.text
+    text: async () => response.text,
+    textTruncated: response.truncated === true
   }));
+}
+
+async function readResponseText(response, maxBytes) {
+  const cap = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : 0;
+  if (response.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    let truncated = false;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const buffer = Buffer.from(value);
+        if (cap > 0 && total + buffer.length > cap) {
+          const remaining = cap - total;
+          if (remaining > 0) chunks.push(buffer.subarray(0, remaining));
+          truncated = true;
+          try { await reader.cancel(); } catch (_) { /* stream already closed */ }
+          break;
+        }
+        chunks.push(buffer);
+        total += buffer.length;
+      }
+    } finally {
+      if (truncated) {
+        try { reader.releaseLock(); } catch (_) { /* already released */ }
+      }
+    }
+    return { text: Buffer.concat(chunks).toString('utf8'), truncated };
+  }
+
+  const text = await response.text();
+  if (cap > 0) {
+    const buffer = Buffer.from(text);
+    if (buffer.length > cap) {
+      return { text: buffer.subarray(0, cap).toString('utf8'), truncated: true };
+    }
+  }
+  return { text, truncated: response.textTruncated === true };
 }
 
 function unsafe() {
@@ -80,7 +123,9 @@ async function fetchTextSafe(input, {
   fetchImpl,
   lookup,
   maxRedirects = DEFAULT_MAX_REDIRECTS,
-  timeoutMs = DEFAULT_TIMEOUT_MS
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxBytes = DEFAULT_MAX_BYTES,
+  accept = 'text/html,application/xhtml+xml,text/plain'
 } = {}) {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) timeoutMs = DEFAULT_TIMEOUT_MS;
   const fetchPage = fetchImpl || defaultFetch;
@@ -97,9 +142,10 @@ async function fetchTextSafe(input, {
     try {
       response = await fetchPage(parsed.toString(), {
         redirect: 'manual',
+        maxBytes,
         headers: {
           'User-Agent': USER_AGENT,
-          'Accept': 'text/html,application/xhtml+xml,text/plain'
+          'Accept': accept
         },
         signal: AbortSignal.timeout(timeoutMs)
       });
@@ -137,13 +183,16 @@ async function fetchTextSafe(input, {
     }
 
     let text;
+    let truncated = false;
     try {
-      text = await response.text();
+      const body = await readResponseText(response, maxBytes);
+      text = body.text;
+      truncated = body.truncated;
     } catch {
       throw new AgentWebError('FETCH_FAILED', 'That page could not be read.');
     }
 
-    return { text, finalUrl: parsed.toString(), contentType };
+    return { text, finalUrl: parsed.toString(), contentType, truncated };
   }
 }
 

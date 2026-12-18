@@ -40,6 +40,14 @@ const fetchHtml = async () => new Response(html, { status: 200, headers: { 'cont
     'redirect to private host'
   );
 
+  const cappedPage = await fetchTextSafe('https://example.com/big', {
+    fetchImpl: async () => new Response('x'.repeat(4096), { status: 200, headers: { 'content-type': 'text/plain' } }),
+    lookup: publicLookup,
+    maxBytes: 100
+  });
+  assert.strictEqual(cappedPage.text.length, 100, 'response text is capped at maxBytes');
+  assert.strictEqual(cappedPage.truncated, true);
+
   const long = await readUrl('https://example.com/', {
     fetchImpl: async () => new Response(`<title>Long</title><body>${'y'.repeat(9000)}</body>`, { status: 200, headers: { 'content-type': 'text/html' } }),
     lookup: publicLookup

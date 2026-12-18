@@ -262,6 +262,31 @@ If nothing is worth saving, return {"memories":[],"replaces":[]}.`;
       const content = data && data.choices && data.choices[0] && data.choices[0].message
         ? data.choices[0].message.content
         : '';
+      const usage = data && data.usage;
+      const promptTokens = Number(usage && usage.prompt_tokens);
+      const completionTokens = Number(usage && usage.completion_tokens);
+      const totalTokens = Number(usage && usage.total_tokens);
+      let tokens = 0;
+      if (Number.isFinite(totalTokens) && totalTokens > 0) {
+        tokens = Math.round(totalTokens);
+      } else if (Number.isFinite(promptTokens) || Number.isFinite(completionTokens)) {
+        tokens = Math.round(
+          (Number.isFinite(promptTokens) ? Math.max(0, promptTokens) : 0) +
+          (Number.isFinite(completionTokens) ? Math.max(0, completionTokens) : 0)
+        );
+      }
+      if (tokens > 0) {
+        const reportedModel = (data && typeof data.model === 'string' && data.model.trim())
+          ? data.model.trim().slice(0, 80)
+          : this.options.model;
+        try {
+          if (typeof window !== 'undefined' && window.grauqueApi && typeof window.grauqueApi.reportUsage === 'function') {
+            window.grauqueApi.reportUsage({ type: 'response', tokens, model: reportedModel });
+          }
+        } catch (_) {
+          // Usage reporting is best-effort and must never affect memory saves.
+        }
+      }
       const extraction = MemoryManager.parseExtraction(content);
       const merged = MemoryManager.mergeMemories(this.getMemories(), extraction, {
         forgottenHashes: this.app?.settings?.forgottenMemories || []

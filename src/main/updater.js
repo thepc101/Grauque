@@ -5,6 +5,7 @@ const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { parseVersionTag, isNewerVersion, pickAssetDmg, buildInstallScript } = require('./updater-core');
+const { fetchJsonBounded, downloadToFile } = require('./updater-io');
 
 // Manual in-app updater for an unsigned app: check GitHub's latest release,
 // download the right DMG, stage the new bundle, then let a detached helper
@@ -45,11 +46,14 @@ function isDev() {
 }
 
 async function fetchLatestRelease() {
-  const response = await net.fetch(API_BASE(), {
-    headers: { 'User-Agent': 'Grauque-Updater', Accept: 'application/vnd.github+json' }
-  });
-  if (!response.ok) throw new Error(`GitHub API ${response.status}`);
-  return response.json();
+  return fetchJsonBounded(
+    (url, options) => net.fetch(url, options),
+    API_BASE(),
+    {
+      headers: { 'User-Agent': 'Grauque-Updater', Accept: 'application/vnd.github+json' },
+      timeoutMs: 15000
+    }
+  );
 }
 
 async function check() {
@@ -82,35 +86,23 @@ async function check() {
 }
 
 async function downloadTo(filePath, onPct) {
-  const response = await net.fetch(pending.dmgUrl, {
-    headers: { 'User-Agent': 'Grauque-Updater' }
+  await downloadToFile({
+    fetchImpl: (url, options) => net.fetch(url, options),
+    url: pending.dmgUrl,
+    filePath,
+    onPct,
+    headers: { 'User-Agent': 'Grauque-Updater' },
+    expectedSize: pending.size,
+    timeoutMs: 15000,
+    idleTimeoutMs: 30000
   });
-  if (!response.ok) throw new Error(`Download failed (${response.status})`);
-  const total = Number(response.headers.get('content-length')) || pending.size;
-
-  if (response.body && typeof response.body.getReader === 'function') {
-    const reader = response.body.getReader();
-    const chunks = [];
-    let received = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(Buffer.from(value));
-      received += value.length;
-      if (total > 0) onPct(Math.min(99, Math.round((received / total) * 100)));
-    }
-    fs.writeFileSync(filePath, Buffer.concat(chunks));
-  } else {
-    const buffer = Buffer.from(await response.arrayBuffer());
-    fs.writeFileSync(filePath, buffer);
-    onPct(99);
-  }
 }
 
 function readStagedVersion(stagedAppPath) {
   const plist = path.join(stagedAppPath, 'Contents', 'Info.plist');
   const result = spawnSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', plist], {
-    encoding: 'utf8'
+    encoding: 'utf8',
+    timeout: 5000
   });
   return result.status === 0 ? String(result.stdout).trim() : '';
 }
@@ -141,14 +133,14 @@ async function install() {
 
     try { fs.rmSync(mountPoint, { force: true, recursive: true }); } catch (_) { /* live mount from a failed attempt */ }
     fs.mkdirSync(mountPoint, { recursive: true });
-    const mount = spawnSync('hdiutil', ['attach', dmgPath, '-nobrowse', '-readonly', '-mountpoint', mountPoint], { encoding: 'utf8' });
+    const mount = spawnSync('hdiutil', ['attach', dmgPath, '-nobrowse', '-readonly', '-mountpoint', mountPoint], { encoding: 'utf8', timeout: 60000 });
     if (mount.status !== 0 || !fs.existsSync(path.join(mountPoint, 'Grauque.app'))) {
       throw new Error('The downloaded update could not be opened.');
     }
     mounted = true;
 
     fs.rmSync(stagingDir, { force: true, recursive: true });
-    const stage = spawnSync('ditto', [path.join(mountPoint, 'Grauque.app'), stagedAppPath], { encoding: 'utf8' });
+    const stage = spawnSync('ditto', [path.join(mountPoint, 'Grauque.app'), stagedAppPath], { encoding: 'utf8', timeout: 120000 });
     if (stage.status !== 0) throw new Error('The update could not be prepared.');
 
     const stagedVersion = readStagedVersion(stagedAppPath);
@@ -174,7 +166,7 @@ async function install() {
     // A mounted DMG left behind would wedge every retry against a read-only
     // mount — always detach, success or failure.
     if (mounted) {
-      spawnSync('hdiutil', ['detach', mountPoint, '-quiet'], { encoding: 'utf8' });
+      spawnSync('hdiutil', ['detach', mountPoint, '-quiet'], { encoding: 'utf8', timeout: 30000 });
     }
   }
 }

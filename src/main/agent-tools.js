@@ -337,6 +337,12 @@ function readWorkspaceText(root, relativePath, { allowMissing = false } = {}) {
   return { rootReal, target, exists: true, content: buffer.toString('utf8') };
 }
 
+function pruneExpiredPlans(now = Date.now()) {
+  for (const [planId, plan] of plans) {
+    if (now - plan.createdAt > PLAN_TTL_MS) plans.delete(planId);
+  }
+}
+
 function publicPlan(plan) {
   return {
     id: plan.id,
@@ -352,6 +358,7 @@ function publicPlan(plan) {
 }
 
 function planWrite({ root, relativePath, content, summary = '', now = Date.now() }) {
+  pruneExpiredPlans(now);
   const targetText = content == null ? '' : String(content);
   if (Buffer.byteLength(targetText, 'utf8') > MAX_WRITE_BYTES) {
     throw new AgentToolError('TOO_LARGE', 'That file is too large to write.');
@@ -408,6 +415,7 @@ function planEdit({ root, relativePath, oldText, newText, summary = '', now = Da
 }
 
 function planDelete({ root, relativePath, summary = '', now = Date.now() }) {
+  pruneExpiredPlans(now);
   const current = readWorkspaceText(root, relativePath);
   const relative = toWorkspacePath(current.rootReal, current.target);
   if (!relative) {
@@ -435,7 +443,10 @@ function planDelete({ root, relativePath, summary = '', now = Date.now() }) {
   return publicPlan(plan);
 }
 
-function applyPlan(id, { now = Date.now() } = {}) {
+function applyPlan(id, options = {}) {
+  const { root, now = Date.now() } = typeof options === 'string'
+    ? { root: options, now: Date.now() }
+    : (options || {});
   const plan = plans.get(id);
   if (!plan) {
     throw new AgentToolError('PLAN_MISSING', 'That write is no longer available.');
@@ -443,6 +454,18 @@ function applyPlan(id, { now = Date.now() } = {}) {
   if (now - plan.createdAt > PLAN_TTL_MS) {
     plans.delete(id);
     throw new AgentToolError('PLAN_EXPIRED', 'That write approval expired. Ask again to retry.');
+  }
+  if (root !== undefined) {
+    let currentRoot;
+    try {
+      currentRoot = workspaceRoot(root);
+    } catch {
+      currentRoot = null;
+    }
+    if (currentRoot !== plan.root) {
+      plans.delete(id);
+      throw new AgentToolError('WORKSPACE_CHANGED', 'The workspace changed while the write was waiting for approval.');
+    }
   }
 
   const current = readWorkspaceText(plan.root, plan.path, { allowMissing: true });
@@ -473,9 +496,9 @@ function applyPlan(id, { now = Date.now() } = {}) {
   }
 
   const parent = path.dirname(current.target);
-  fs.mkdirSync(parent, { recursive: true });
   const temp = path.join(parent, `.grauque-${id}.tmp`);
   try {
+    fs.mkdirSync(parent, { recursive: true });
     fs.writeFileSync(temp, plan.content, 'utf8');
     fs.renameSync(temp, current.target);
   } catch (error) {

@@ -93,6 +93,28 @@ try {
   const expiring = planWrite({ root, relativePath: 'later.txt', content: 'later', now: Date.now() - 31 * 60 * 1000 });
   assert.throws(() => applyPlan(expiring.id), (e) => e.code === 'PLAN_EXPIRED');
 
+  const stale = planWrite({ root, relativePath: 'stale.txt', content: 'stale', now: Date.now() - 31 * 60 * 1000 });
+  const cleanupTrigger = planWrite({ root, relativePath: 'cleanup-trigger.txt', content: 'fresh' });
+  assert.throws(() => applyPlan(stale.id), (e) => e.code === 'PLAN_MISSING', 'expired plans are swept');
+  discardPlan(cleanupTrigger.id);
+
+  const boundPlan = planWrite({ root, relativePath: 'bound.txt', content: 'bound' });
+  assert.throws(
+    () => applyPlan(boundPlan.id, { root: outside }),
+    (e) => e.code === 'WORKSPACE_CHANGED'
+  );
+  assert.strictEqual(fs.existsSync(path.join(root, 'bound.txt')), false, 'wrong workspace writes nothing');
+  const boundAllowed = planWrite({ root, relativePath: 'allowed.txt', content: 'allowed' });
+  assert.strictEqual(applyPlan(boundAllowed.id, { root }).isNew, true);
+
+  fs.writeFileSync(path.join(root, 'not-a-folder'), 'plain file');
+  const invalidParent = planWrite({ root, relativePath: 'not-a-folder/child.txt', content: 'x' });
+  assert.throws(
+    () => applyPlan(invalidParent.id),
+    (e) => e instanceof AgentToolError && e.code === 'WRITE_FAILED',
+    'mkdir failures are wrapped as write errors'
+  );
+
   const discarded = planWrite({ root, relativePath: 'discard.txt', content: 'no' });
   assert.strictEqual(discardPlan(discarded.id), true);
   assert.strictEqual(discardPlan(discarded.id), false);

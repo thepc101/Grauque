@@ -29,18 +29,21 @@ function normalizeHeaders(raw = {}) {
  * Fetch a URL through Electron's net stack and return the full body.
  * Resolves for every HTTP status, including nonstandard ones, so callers
  * decide what is usable. Rejects only on transport errors and timeouts.
+ * When `maxBytes` is set, reading stops at the cap and `truncated` is true.
  *
- * @returns {Promise<{status:number,statusMessage:string,headers:object,text:string}>}
+ * @returns {Promise<{status:number,statusMessage:string,headers:object,text:string,truncated:boolean}>}
  */
 function requestText(url, {
   method = 'GET',
   headers = {},
   redirect = 'follow',
   timeoutMs = DEFAULT_TIMEOUT_MS,
+  maxBytes = 0,
   signal,
   requestImpl
 } = {}) {
   const request = requestImpl || require('electron').net.request;
+  const byteCap = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : 0;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -105,7 +108,8 @@ function requestText(url, {
           status,
           statusMessage: resp.statusMessage || '',
           headers,
-          text: ''
+          text: '',
+          truncated: false
         });
         resp.on('error', () => { /* redirect body cancelled by Chromium */ });
         try { resp.resume(); } catch (_) { /* no body to drain */ }
@@ -113,21 +117,38 @@ function requestText(url, {
       }
 
       const chunks = [];
+      let totalBytes = 0;
       let bodyDone = false;
 
-      const finish = () => {
+      const finish = (truncated = false) => {
         if (bodyDone) return;
         bodyDone = true;
         settle(resolve, {
           status,
           statusMessage: resp.statusMessage || '',
           headers,
-          text: Buffer.concat(chunks).toString('utf8')
+          text: Buffer.concat(chunks).toString('utf8'),
+          truncated
         });
       };
 
-      resp.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-      resp.on('end', finish);
+      const onData = (chunk) => {
+        if (bodyDone) return;
+        const buffer = Buffer.from(chunk);
+        if (byteCap > 0 && totalBytes + buffer.length > byteCap) {
+          const remaining = byteCap - totalBytes;
+          if (remaining > 0) chunks.push(buffer.subarray(0, remaining));
+          finish(true);
+          try { resp.resume(); } catch (_) { /* already closed */ }
+          try { req.abort(); } catch (_) { /* request already finished */ }
+          return;
+        }
+        chunks.push(buffer);
+        totalBytes += buffer.length;
+      };
+
+      resp.on('data', onData);
+      resp.on('end', () => finish(false));
       resp.on('error', (err) => settle(reject, err));
       resp.on('aborted', () => settle(reject, new Error('Response aborted.')));
     });

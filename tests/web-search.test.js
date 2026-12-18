@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { parseBraveResults } = require('../src/main/web-search');
+const { parseBraveResults, fetchPage } = require('../src/main/web-search');
 
 // A faithful slice of search.brave.com's current markup: two web results,
 // one video cluster that must be ignored, and cite breadcrumbs whose hrefs
@@ -34,3 +34,12 @@ const citeless = braveHtml.replace(/<cite[\s\S]*?<\/cite>/, '');
 assert.deepStrictEqual(parseBraveResults(citeless, 6), [results[1]]);
 
 console.log('web-search brave: ok');
+
+(async () => {
+  await assert.rejects(
+    fetchPage('http://127.0.0.1/private'),
+    (error) => error && error.code === 'UNSAFE_URL',
+    'page reads must reject private hosts before any network request'
+  );
+  console.log('web-search fetch safety: ok');
+})().catch((error) => { console.error(error); process.exit(1); });

@@ -11,6 +11,8 @@ const { searchWeb } = require('./web-search');
 const agentTools = require('./agent-tools');
 const workspaceTerminal = require('./workspace-terminal');
 const { readUrl } = require('./agent-web');
+const { readTextBounded } = require('./updater-io');
+const { sanitizeTtsVoice, pruneTtsCache } = require('./tts-utils');
 const { UsageStore } = require('./usage-store');
 const {
   startDoubleOptionListener,
@@ -22,6 +24,14 @@ let mainWindow = null;
 let quickPromptWindow = null;
 let usageWindow = null;
 let usagePopoverBlurredAt = 0;
+
+// Renderers load local files only. Model output or a malformed link must not
+// be able to navigate a window to remote content.
+function preventRemoteNavigation(webContents) {
+  webContents.on('will-navigate', (event, url) => {
+    if (!String(url).startsWith('file://')) event.preventDefault();
+  });
+}
 
 const settingsPath = path.join(app.getPath('userData'), 'settings.json');
 const usageStore = new UsageStore({ filePath: path.join(app.getPath('userData'), 'usage.json') });
@@ -170,11 +180,13 @@ function createMainWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
       spellcheck: true
     },
     show: false
   });
 
+  preventRemoteNavigation(mainWindow.webContents);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http://') || url.startsWith('https://')) {
       shell.openExternal(url);
@@ -211,10 +223,12 @@ function createQuickPromptWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   });
 
+  preventRemoteNavigation(quickPromptWindow.webContents);
   quickPromptWindow.loadFile(path.join(__dirname, '../renderer/quick-prompt.html'));
 
   quickPromptWindow.on('blur', () => {
@@ -260,9 +274,11 @@ function createUsageWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   });
+  preventRemoteNavigation(usageWindow.webContents);
   usageWindow.loadFile(path.join(__dirname, '../renderer/usage-popover.html'));
   usageWindow.on('blur', () => {
     if (usageWindow && !usageWindow.isDestroyed() && usageWindow.isVisible()) {
@@ -580,7 +596,7 @@ ipcMain.handle('web:search', async (_event, query) => {
     return await searchWeb(query, { limit: 6, fetchPages: 2 });
   } catch (err) {
     console.warn('[Grauque] Web search failed:', err.message);
-    return [];
+    throw new Error(err.message || 'Web search failed.');
   }
 });
 
@@ -652,7 +668,10 @@ ipcMain.handle('agent:plan-delete', (_event, plan = {}) => {
 });
 
 ipcMain.handle('agent:apply-plan', (_event, payload = {}) => {
-  return agentResult(() => agentTools.applyPlan(typeof payload === 'string' ? payload : payload.id));
+  return agentResult(() => agentTools.applyPlan(
+    typeof payload === 'string' ? payload : payload.id,
+    { root: getAgentWorkspace() }
+  ));
 });
 
 ipcMain.handle('agent:discard-plan', (_event, payload = {}) => {
@@ -751,14 +770,16 @@ function cleanTextForTts(raw) {
 }
 
 ipcMain.handle('tts:synthesize', async (_event, options = {}) => {
-  const cleaned = cleanTextForTts(options.text || '');
+  const opts = options && typeof options === 'object' && !Array.isArray(options) ? options : {};
+  const cleaned = cleanTextForTts(typeof opts.text === 'string' ? opts.text : '');
   if (!cleaned) {
     return { success: false, error: 'Nothing to read aloud.' };
   }
 
   try {
     fs.mkdirSync(ttsCacheDir, { recursive: true });
-    const voice = options.voice || resolveBestMacVoice();
+    pruneTtsCache(ttsCacheDir);
+    const voice = sanitizeTtsVoice(opts.voice);
     const hash = crypto.createHash('sha1').update(`${voice}:${cleaned}`).digest('hex');
     const outPath = path.join(ttsCacheDir, `${hash}.m4a`);
 
@@ -784,6 +805,7 @@ ipcMain.handle('tts:synthesize', async (_event, options = {}) => {
         );
       });
     }
+    pruneTtsCache(ttsCacheDir);
 
     const buf = fs.readFileSync(outPath);
     return {
@@ -799,29 +821,40 @@ ipcMain.handle('tts:synthesize', async (_event, options = {}) => {
 
 // Test API Key and fetch live models
 ipcMain.handle('groq:test-key', async (_event, apiKey) => {
-  if (!apiKey || !apiKey.trim()) {
+  if (typeof apiKey !== 'string' || !apiKey.trim()) {
     return { success: false, error: 'API key is empty.' };
+  }
+  if (apiKey.trim().length > 512) {
+    return { success: false, error: 'That API key is too long.' };
   }
 
   try {
     const response = await net.fetch('https://api.groq.com/openai/v1/models', {
       headers: {
         'Authorization': `Bearer ${apiKey.trim()}`
-      }
+      },
+      signal: AbortSignal.timeout(15000)
     });
 
     if (!response.ok) {
-      const errText = await response.text();
+      let errText = '';
+      try { errText = await readTextBounded(response, 8192); } catch (_) { /* ignore oversized/error body */ }
       return { success: false, status: response.status, error: errText || `HTTP ${response.status}` };
     }
 
-    const data = await response.json();
-    const rawModels = data.data || [];
+    const raw = await readTextBounded(response, 512 * 1024);
+    let data;
+    try {
+      data = JSON.parse(raw);
+    } catch (_) {
+      return { success: false, error: 'Groq returned an unexpected response.' };
+    }
+    const rawModels = Array.isArray(data && data.data) ? data.data : [];
     
     // Filter to active chat & vision models (exclude audio/whisper/guard/decommissioned)
     const validChatModels = rawModels
-      .map(m => m.id)
-      .filter(id => !id.includes('whisper') && !id.includes('guard') && !id.includes('llama') && !id.includes('deepseek'));
+      .map(m => m && m.id)
+      .filter(id => typeof id === 'string' && !id.includes('whisper') && !id.includes('guard') && !id.includes('llama') && !id.includes('deepseek'));
 
     return {
       success: true,
@@ -829,7 +862,10 @@ ipcMain.handle('groq:test-key', async (_event, apiKey) => {
       models: validChatModels
     };
   } catch (err) {
-    return { success: false, error: err.message };
+    if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      return { success: false, error: 'Groq did not respond in time.' };
+    }
+    return { success: false, error: err.message || 'Could not verify the API key.' };
   }
 });
 
@@ -859,10 +895,23 @@ ipcMain.handle('clipboard:write-text', (_event, text) => {
 });
 
 ipcMain.handle('system:open-path', async (_event, targetPath) => {
-  if (!targetPath || typeof targetPath !== 'string' || !/\.pdf$/i.test(targetPath)) {
+  if (!targetPath || typeof targetPath !== 'string' || targetPath.includes('\0') || !/\.pdf$/i.test(targetPath)) {
     return { success: false, error: 'Only PDF files can be opened here.' };
   }
-  const error = await shell.openPath(targetPath);
+  let realPath;
+  try {
+    const stat = fs.statSync(targetPath);
+    if (!stat.isFile() || stat.size > 50 * 1024 * 1024) {
+      return { success: false, error: 'That PDF file is not available.' };
+    }
+    realPath = fs.realpathSync(targetPath);
+  } catch (_) {
+    return { success: false, error: 'That PDF file is not available.' };
+  }
+  if (!/\.pdf$/i.test(realPath)) {
+    return { success: false, error: 'Only PDF files can be opened here.' };
+  }
+  const error = await shell.openPath(realPath);
   return error ? { success: false, error } : { success: true };
 });
 
@@ -892,11 +941,19 @@ ipcMain.handle('system:request-mic-permission', async () => {
 
 // PDF Extraction Handlers
 ipcMain.handle('pdf:parse', async (_event, options) => {
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    return { success: false, error: 'Invalid PDF request.', text: '' };
+  }
   try {
-    return await pdfParser.extractText(options || {});
+    return await pdfParser.extractText({
+      filePath: options.filePath,
+      fileData: options.fileData,
+      fileName: options.fileName,
+      maxPages: options.maxPages
+    });
   } catch (err) {
     console.error('[Grauque] PDF extraction error:', err);
-    return { success: false, error: err.message, text: '' };
+    return { success: false, error: err.message || 'Could not read that PDF.', text: '' };
   }
 });
 
@@ -911,11 +968,20 @@ ipcMain.handle('pdf:pick-file', async () => {
     return null;
   }
   const filePath = result.filePaths[0];
-  const extracted = await pdfParser.extractText({ filePath });
-  return {
-    filePath,
-    ...extracted
-  };
+  try {
+    const extracted = await pdfParser.extractText({ filePath });
+    return {
+      filePath,
+      ...extracted
+    };
+  } catch (err) {
+    return {
+      filePath,
+      success: false,
+      error: err.message || 'Could not read that PDF.',
+      text: ''
+    };
+  }
 });
 
 ipcMain.on('window:minimize', () => {

@@ -65,6 +65,8 @@ class GrauqueApp {
     this.imagePreviewStrip = document.getElementById('image-preview-strip');
     this.imagePreviewImg = document.getElementById('image-preview-img');
     this.btnRemoveImage = document.getElementById('btn-remove-image');
+    this.apiKeyHint = document.getElementById('api-key-hint');
+    this.btnApiKeyHint = document.getElementById('btn-api-key-hint');
 
     // Combined attachment input (image or PDF)
     this.btnAttachFile = document.getElementById('btn-attach-file');
@@ -174,7 +176,6 @@ class GrauqueApp {
 
     // Voice dictation
     this.btnMicPrompt = document.getElementById('btn-mic-prompt');
-    this.micStatusLabel = document.getElementById('mic-status-label');
     this.voiceRecordingBanner = document.getElementById('voice-recording-banner');
     this.voiceBannerText = document.getElementById('voice-banner-text');
     this.btnStopVoice = document.getElementById('btn-stop-voice');
@@ -185,7 +186,7 @@ class GrauqueApp {
 
     // Settings modal
     this.settingsModal = document.getElementById('settings-modal');
-    this.btnCloseSettings = document.getElementById('btn-close-settings');
+    this.settingsAppVersion = document.getElementById('settings-app-version');
     this._lastSettingsTab = 'general';
     this.btnCancelSettings = document.getElementById('btn-cancel-settings');
     this.btnSaveSettings = document.getElementById('btn-save-settings');
@@ -353,8 +354,16 @@ class GrauqueApp {
     if (window.grauqueApi && window.grauqueApi.checkUpdate) {
       const info = await window.grauqueApi.checkUpdate();
       this.updateCurrentVersion = info.current || '';
+      this.renderSettingsAppVersion(this.updateCurrentVersion);
       this.renderUpdatePill({ state: info.state, latest: info.latest, dev: info.dev });
     }
+  }
+
+  renderSettingsAppVersion(version) {
+    const clean = typeof version === 'string' ? version.trim() : '';
+    if (!this.settingsAppVersion) return;
+    this.settingsAppVersion.textContent = version ? `Version ${clean}` : 'Version unavailable';
+    this.settingsAppVersion.title = clean ? `Grauque ${clean}` : '';
   }
 
   handleUpdateState(payload) {
@@ -497,13 +506,24 @@ class GrauqueApp {
       this.bottomModelSelect.value = activeModel;
     }
     this.syncModelMenu();
+    this.refreshApiKeyHint();
+  }
+
+  refreshApiKeyHint() {
+    if (!this.apiKeyHint) return;
+    const hasKey = Boolean((this.settings?.apiKey || '').trim());
+    this.apiKeyHint.hidden = hasKey;
   }
 
   // Keep the composer's model menu in step with the saved model.
   syncModelMenu() {
     const activeModel = this.settings.model || 'openai/gpt-oss-120b';
+    const activeName = this.getModelDisplayName(activeModel);
     if (this.modelMenuLabel) {
-      this.modelMenuLabel.textContent = this.getModelDisplayName(activeModel);
+      this.modelMenuLabel.textContent = activeName;
+    }
+    if (this.modelMenuBtn) {
+      this.modelMenuBtn.setAttribute('aria-label', `Model: ${activeName}`);
     }
     this.modelMenuPop?.querySelectorAll('button[data-model]').forEach(btn => {
       const selected = btn.getAttribute('data-model') === activeModel;
@@ -529,7 +549,7 @@ class GrauqueApp {
     if (id.includes('allam') || id.includes('low')) {
       return 'Grauque Low';
     }
-    return isSettings ? 'Grauque Max (Reasoning • Default)' : 'Grauque Max';
+    return `Other model (${String(modelId).trim().slice(0, 80)})`;
   }
 
   ensureModelInDropdown(selectEl, modelId) {
@@ -642,12 +662,7 @@ class GrauqueApp {
       // fires must never lose these keystrokes.
       const chatId = this.activeConversationId;
       const value = this.chatInput.value;
-      clearTimeout(this._draftSaveTimer);
-      this._draftSaveTimer = setTimeout(() => {
-        if (chatId && this.stateStore) {
-          this.stateStore.saveDraft(chatId, value);
-        }
-      }, 400);
+      this.scheduleDraftSave(chatId, value);
       this.updateSlashMenu();
     });
 
@@ -1006,9 +1021,9 @@ class GrauqueApp {
 
     // Settings modal
     this.btnOpenSettings?.addEventListener('click', () => this.openSettings());
-    this.btnCloseSettings?.addEventListener('click', () => this.closeSettings());
     this.btnCancelSettings?.addEventListener('click', () => this.closeSettings());
     this.btnSaveSettings?.addEventListener('click', () => this.handleSaveSettings());
+    this.btnApiKeyHint?.addEventListener('click', () => this.openSettings());
     this.btnFetchModels?.addEventListener('click', () => this.handleFetchLiveModels());
 
     this.btnToggleKeyVisibility?.addEventListener('click', () => {
@@ -1181,10 +1196,64 @@ class GrauqueApp {
     }
   }
 
+  // Drafts are saved a beat after typing; callers flush before switching or
+  // sending so a pending timer can never write the wrong chat's text.
+  flushDraftSave({ save = true } = {}) {
+    if (this._draftSaveTimer) {
+      clearTimeout(this._draftSaveTimer);
+      this._draftSaveTimer = null;
+    }
+    const pending = this._pendingDraft;
+    this._pendingDraft = null;
+    if (save && pending && pending.chatId && this.stateStore) {
+      this.stateStore.saveDraft(pending.chatId, pending.value);
+    }
+  }
+
+  scheduleDraftSave(chatId, value) {
+    this._pendingDraft = { chatId, value };
+    clearTimeout(this._draftSaveTimer);
+    const timer = setTimeout(() => {
+      this._draftSaveTimer = null;
+      const pending = this._pendingDraft;
+      this._pendingDraft = null;
+      const chatId = pending?.chatId;
+      const value = pending?.value;
+      if (chatId && this.stateStore) {
+        this.stateStore.saveDraft(chatId, value);
+      }
+    }, 400);
+    this._draftSaveTimer = timer;
+  }
+
+  isSupportedImageFile(file) {
+    if (!file || this.isHeicFile(file)) return false;
+    const type = String(file.type || '').toLowerCase();
+    const safeMime = /^image\/(?:jpe?g|png|gif|webp|bmp|x-icon|vnd\.microsoft\.icon)$/;
+    if (safeMime.test(type)) return true;
+    return /\.(?:jpe?g|png|gif|webp|bmp|ico)$/i.test(String(file.name || ''));
+  }
+
   isSupportedAttachment(file) {
     if (!file) return false;
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) return true;
-    return file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|ico|heic)$/i.test(file.name || '');
+    return this.isSupportedImageFile(file);
+  }
+
+  isHeicFile(file) {
+    if (!file) return false;
+    const type = String(file.type || '').toLowerCase();
+    if (type === 'image/heic' || type === 'image/heif') return true;
+    return /\.(?:heic|heif)$/i.test(String(file.name || ''));
+  }
+
+  sanitizeAttachedImageUrl(url) {
+    if (typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed || trimmed.length > 8 * 1024 * 1024) return '';
+    return /^data:image\/(?:png|jpe?g|gif|webp|bmp|x-icon|vnd\.microsoft\.icon);base64,[a-z0-9+/=\s]+$/i.test(trimmed)
+      ? trimmed
+      : '';
   }
 
   handleChosenFile(file, { silent = false } = {}) {
@@ -1193,7 +1262,11 @@ class GrauqueApp {
       this.handlePdfSelected(file);
       return true;
     }
-    if (file.type.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp|ico|heic)$/i.test(file.name || '')) {
+    if (this.isHeicFile(file)) {
+      if (!silent) this.showToast('HEIC images aren’t supported — use PNG or JPEG.');
+      return false;
+    }
+    if (this.isSupportedImageFile(file)) {
       this.handleFileSelected(file);
       return true;
     }
@@ -1233,6 +1306,14 @@ class GrauqueApp {
 
   async handleFileSelected(file) {
     if (!file) return;
+    if (this.isHeicFile(file)) {
+      this.showToast('HEIC images aren’t supported — use PNG or JPEG.');
+      return;
+    }
+    if (!this.isSupportedImageFile(file)) {
+      this.showToast('Attach a PDF or image.');
+      return;
+    }
     try {
       const optimizedDataUrl = await this.compressAndResizeImage(file);
       this.setAttachedImage(optimizedDataUrl);
@@ -1313,13 +1394,16 @@ class GrauqueApp {
   }
 
   setAttachedImage(dataUrl) {
-    this.currentAttachedImage = dataUrl;
-    if (this.imagePreviewStrip && this.imagePreviewImg) {
-      this.imagePreviewImg.src = dataUrl;
-      this.imagePreviewStrip.style.display = 'flex';
+    const safe = this.sanitizeAttachedImageUrl(dataUrl);
+    if (!safe) {
+      this.clearAttachedImage();
+      this.showToast('That image format isn’t supported — use PNG or JPEG.');
+      return;
     }
-    if (this.btnAttachImage) {
-      this.btnAttachImage.classList.add('has-image');
+    this.currentAttachedImage = safe;
+    if (this.imagePreviewStrip && this.imagePreviewImg) {
+      this.imagePreviewImg.src = safe;
+      this.imagePreviewStrip.style.display = 'flex';
     }
     if (this.btnAttachFile) {
       this.btnAttachFile.classList.add('has-file');
@@ -1335,9 +1419,6 @@ class GrauqueApp {
     }
     if (this.imagePreviewImg) {
       this.imagePreviewImg.src = '';
-    }
-    if (this.btnAttachImage) {
-      this.btnAttachImage.classList.remove('has-image');
     }
     if (this.btnAttachFile && !this.currentAttachedPdf) {
       this.btnAttachFile.classList.remove('has-file');
@@ -1355,9 +1436,6 @@ class GrauqueApp {
       this.pdfPreviewStrip.style.display = 'flex';
       if (this.pdfFileName) this.pdfFileName.textContent = fileName;
       if (this.pdfMetaBadge) this.pdfMetaBadge.textContent = 'Extracting document text...';
-    }
-    if (this.btnAttachPdf) {
-      this.btnAttachPdf.classList.add('has-file');
     }
     if (this.btnAttachFile) {
       this.btnAttachFile.classList.add('has-file');
@@ -1431,8 +1509,8 @@ class GrauqueApp {
       const truncStr = this.currentAttachedPdf.isTruncated ? ' • very long (partial)' : '';
       this.pdfMetaBadge.textContent = `Ready • ${this.currentAttachedPdf.totalPages} page${this.currentAttachedPdf.totalPages === 1 ? '' : 's'}${wordStr}${ocrStr}${truncStr}`;
     }
-    if (this.btnAttachPdf) {
-      this.btnAttachPdf.classList.add('has-file');
+    if (this.btnAttachFile) {
+      this.btnAttachFile.classList.add('has-file');
     }
   }
 
@@ -1442,12 +1520,6 @@ class GrauqueApp {
     this.currentAttachedPdf = null;
     if (this.pdfPreviewStrip) {
       this.pdfPreviewStrip.style.display = 'none';
-    }
-    if (this.pdfFileInput) {
-      this.pdfFileInput.value = '';
-    }
-    if (this.btnAttachPdf) {
-      this.btnAttachPdf.classList.remove('has-file');
     }
     if (this.btnAttachFile && !this.currentAttachedImage) {
       this.btnAttachFile.classList.remove('has-file');
@@ -1563,6 +1635,8 @@ class GrauqueApp {
   }
 
   setActiveConversation(id) {
+    this.flushDraftSave();
+    this.declineApproval();
     this.activeConversationId = id;
     this.stateStore?.setLastChat(id);
     const chat = this.conversations.find(c => c.id === id);
@@ -1969,7 +2043,9 @@ class GrauqueApp {
       <span class="history-title" id="title-${chat.id}" title="${this.escapeHtml(chat.title)}">${this.escapeHtml(chat.title)}</span>
       ${chat.pinned ? window.Iconly.svg('bookmark', { size: 11, className: 'history-pin-mark', ariaLabel: 'Pinned' }) : ''}
       <button class="history-menu-btn" type="button" aria-haspopup="menu" aria-label="Chat options">
-        ${window.Iconly.svg('more-square', { size: 15 })}
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.6"></circle><circle cx="12" cy="12" r="1.6"></circle><circle cx="19" cy="12" r="1.6"></circle>
+        </svg>
       </button>
     `;
 
@@ -2143,7 +2219,10 @@ class GrauqueApp {
     if (msg.role === 'user') {
       let imageHtml = '';
       if (msg.imageUrl) {
-        imageHtml = `<img src="${msg.imageUrl}" class="msg-attached-image" alt="Attached image" />`;
+        const safeImageUrl = this.sanitizeAttachedImageUrl(msg.imageUrl);
+        if (safeImageUrl) {
+          imageHtml = `<img src="${this.escapeHtml(safeImageUrl)}" class="msg-attached-image" alt="Attached image" />`;
+        }
       }
       let pdfHtml = '';
       if (msg.pdf) {
@@ -2610,8 +2689,10 @@ class GrauqueApp {
     const a = document.createElement('a');
     a.href = url;
     a.download = `grauque-response-${Date.now()}.md`;
+    document.body.appendChild(a);
     a.click();
-    URL.revokeObjectURL(a);
+    a.remove();
+    URL.revokeObjectURL(url);
     this.showToast('Response saved as Markdown');
   }
 
@@ -2641,6 +2722,10 @@ class GrauqueApp {
   }
 
   handleQuickBoxPrompt(prompt) {
+    if (this.isGenerating || this.isPdfParsing) {
+      this.showToast('Finish the current reply or document before starting a quick prompt.');
+      return;
+    }
     let activeChat = this.conversations.find(c => c.id === this.activeConversationId);
     if (!activeChat || (activeChat.messages && activeChat.messages.length > 0)) {
       this.createNewConversation();
@@ -2664,7 +2749,7 @@ class GrauqueApp {
     }
 
     // Slash commands typed in full run their action right here.
-    const bareCommand = text.match(/^\/(new|folder|files|browse)$/i);
+    const bareCommand = text.match(/^\/(new|folder|browse)$/i);
     if (bareCommand && !attachedImage && !attachedPdf) {
       this.chatInput.value = '';
       this.chatInput.style.height = 'auto';
@@ -2699,6 +2784,7 @@ class GrauqueApp {
       return;
     }
 
+    this.flushDraftSave({ save: false });
     this.chatInput.value = '';
     this.chatInput.style.height = 'auto';
     this.inputHistoryIndex = -1;
@@ -2868,25 +2954,34 @@ class GrauqueApp {
       if (this.activeRun && this.activeRun.chatId === chat.id) this.activeRun = null;
     };
     // Safety net: a stalled stream or tool must never leave the app thinking
-    // forever. The client has its own timeout; this catches everything else.
-    const watchdog = setTimeout(() => {
+    // forever. It lasts beyond an agent task and re-arms on activity.
+    const WATCHDOG_TIMEOUT_MS = 330000;
+    let watchdog = null;
+    const armWatchdog = () => {
       if (finalized) return;
-      finalized = true;
-      cancelScheduledRender();
-      this.groqClient.cancelActiveRequest();
-      finishRun();
-      document.getElementById(`status-row-${assistantIndex}`)?.remove();
-      const stalledBody = bodyEl();
-      if (stalledBody) {
-        stalledBody.innerHTML = `<div class="empty-response-note"><span>Grauque stopped waiting — the connection stalled. Your API key and settings are fine; try again.</span><button class="empty-response-retry" id="retry-stalled-${assistantIndex}">Ask again</button></div>`;
-        document.getElementById(`retry-stalled-${assistantIndex}`)?.addEventListener('click', () => {
-          if (this.isGenerating) return;
-          this.handleRetryResponse(assistantIndex);
-        });
-      }
-      this.setGenerating(false);
-      this.saveConversations();
-    }, 140000);
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        if (finalized) return;
+        finalized = true;
+        this.declineApproval();
+        cancelScheduledRender();
+        this.groqClient.cancelActiveRequest();
+        finishRun();
+        document.getElementById(`status-row-${assistantIndex}`)?.remove();
+        const stalledBody = bodyEl();
+        if (stalledBody) {
+          stalledBody.innerHTML = `<div class="empty-response-note"><span>Grauque stopped waiting — the connection stalled. Your API key and settings are fine; try again.</span><button class="empty-response-retry" id="retry-stalled-${assistantIndex}">Ask again</button></div>`;
+          document.getElementById(`retry-stalled-${assistantIndex}`)?.addEventListener('click', () => {
+            if (this.isGenerating) return;
+            this.handleRetryResponse(assistantIndex);
+          });
+        }
+        this.setGenerating(false);
+        this.saveConversations();
+      }, WATCHDOG_TIMEOUT_MS);
+    };
+    armWatchdog();
+    runState.armWatchdog = armWatchdog;
 
     // High-performance streaming render scheduler to eliminate DOM thrashing and lag
     let renderPending = false;
@@ -3047,6 +3142,7 @@ class GrauqueApp {
       if (finalized) return;
       finalized = true;
       clearTimeout(watchdog);
+      this.declineApproval();
       cancelScheduledRender();
       finishRun();
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
@@ -3058,7 +3154,7 @@ class GrauqueApp {
         : /quota|credit|billing|insufficient/i.test(message);
       const failedBody = bodyEl();
       if (failedBody) {
-        failedBody.innerHTML = `<div style="color:#F87171; background:var(--danger-dim); border:1px solid rgba(229,72,77,0.3); padding:10px 14px; border-radius:10px; font-size:13.5px;">
+        failedBody.innerHTML = `<div class="response-error">
           <strong>${rateLimited ? (quota ? "Groq's usage limit was reached." : "Groq's speed limit for this minute was hit.") : 'Something went wrong.'}</strong>
           ${rateLimited
             ? (quota
@@ -3075,6 +3171,7 @@ class GrauqueApp {
       if (finalized) return;
       finalized = true;
       clearTimeout(watchdog);
+      this.declineApproval();
       cancelScheduledRender();
       finishRun();
       document.getElementById(`status-row-${assistantIndex}`)?.remove();
@@ -3111,6 +3208,7 @@ class GrauqueApp {
         tools: agentTools,
         executeTool: this.agentExecutor,
         onToolCallStart: () => {
+          armWatchdog();
           // A tool call replaces the partial narration on screen.
           pendingText = '';
           pendingReasoning = '';
@@ -3120,8 +3218,12 @@ class GrauqueApp {
         maxRounds: 8,
         maxCalls: 16
       } : null,
-      onStatus: (label) => setStatus(label, 'working'),
+      onStatus: (label) => {
+        armWatchdog();
+        setStatus(label, 'working');
+      },
       onChunk: (chunkContent, fullText, chunkReasoning, fullReasoning) => {
+        armWatchdog();
         if (fullText && statusEl() && statusEl().textContent !== 'Responding') {
           setStatus('Responding', 'working');
         }
@@ -3132,6 +3234,7 @@ class GrauqueApp {
         scheduleRender();
       },
       onMetrics: (metrics) => {
+        armWatchdog();
         const speed = speedEl();
         if (speed) {
           speed.textContent = `${metrics.tokensPerSec} t/s`;
@@ -3194,8 +3297,13 @@ class GrauqueApp {
           }
 
           if (Number.isInteger(assistantMsg.continuationOf)) {
-            const originalMsg = chat.messages[assistantMsg.continuationOf];
-            if (originalMsg && originalMsg.role === 'assistant') {
+            const continuationIndex = assistantMsg.continuationOf;
+            const originalMsg = chat.messages[continuationIndex];
+            const canMerge = continuationIndex >= 0 &&
+              continuationIndex < assistantIndex &&
+              Boolean(originalMsg && originalMsg.role === 'assistant');
+            if (canMerge) {
+              assistantMsg.continuationOf = null;
               const combinedText = `${originalMsg.content || ''}${fullText}`;
               originalMsg.content = combinedText;
               originalMsg.reasoning = `${originalMsg.reasoning || ''}${fullReasoning}`;
@@ -3224,6 +3332,9 @@ class GrauqueApp {
               this.scrollToBottom();
               return;
             }
+            // Broken continuation target: keep this as a normal reply rather
+            // than splicing into the wrong message.
+            assistantMsg.continuationOf = null;
           }
 
           assistantMsg.truncated = Boolean(finalMetrics.truncated);
@@ -3476,6 +3587,7 @@ class GrauqueApp {
     const result = await window.grauqueApi.agentPickWorkspace();
     const picked = result && result.ok ? result.value : null;
     if (!picked) return;
+    this.declineApproval();
     this.settings.agentWorkspace = picked;
     this.settings.activeProjectId = '';
     if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
@@ -3494,6 +3606,7 @@ class GrauqueApp {
   }
 
   async clearAgentWorkspace() {
+    this.declineApproval();
     this.settings.agentWorkspace = '';
     this.settings.activeProjectId = '';
     if (window.grauqueApi) await window.grauqueApi.saveSettings(this.settings);
@@ -3604,6 +3717,10 @@ class GrauqueApp {
 
     const isTerminal = plan.kind === 'terminal';
     const isDelete = plan.kind === 'delete';
+    const workspace = plan.workspace || this.settings?.agentWorkspace || '';
+    const workspaceHtml = workspace
+      ? `<div class="approval-workspace" title="Workspace">Workspace · ${this.escapeHtml(workspace)}</div>`
+      : '';
     let title = isDelete ? 'Delete file' : plan.isNew ? 'Write file' : 'Edit file';
     let summary = plan.summary || '';
     if (isTerminal) {
@@ -3642,6 +3759,7 @@ class GrauqueApp {
             ${target ? `<span class="approval-target">${this.escapeHtml(target)}</span>` : ''}
             ${stats ? `<span class="approval-stats">${stats}</span>` : ''}
           </div>
+          ${workspaceHtml}
           ${summary ? `<div class="approval-summary">${this.escapeHtml(summary)}</div>` : ''}
         </div>
         <div class="approval-actions">
@@ -3679,6 +3797,7 @@ class GrauqueApp {
 
   recordAgentActivity(entry) {
     if (!entry) return;
+    this.activeRun?.armWatchdog?.();
     const msg = this.activeRun?.assistantMsg;
     if (!msg) return;
     if (!Array.isArray(msg.activity)) msg.activity = [];
@@ -3998,8 +4117,12 @@ class GrauqueApp {
 
   runSlashAction(cmd) {
     if (cmd === 'new') this.createNewConversation();
-    if (cmd === 'folder' || cmd === 'files') this.chooseAgentWorkspace();
-    if (cmd === 'browse') this.setAgentWebEnabled(this.settings?.webSearchEnabled === false);
+    if (cmd === 'folder') this.chooseAgentWorkspace();
+    if (cmd === 'browse') {
+      const enabled = this.settings?.webSearchEnabled === false;
+      this.setAgentWebEnabled(enabled);
+      this.showToast(enabled ? 'Web tools are on.' : 'Web tools are off.');
+    }
   }
 
   expandSlashPrompt(text) {
@@ -4286,7 +4409,6 @@ class GrauqueApp {
       this.mediaRecorder.onstart = () => {
         this.isRecordingVoice = true;
         this.btnMicPrompt?.classList.add('recording');
-        if (this.micStatusLabel) this.micStatusLabel.textContent = 'Listening...';
         if (this.voiceRecordingBanner) this.voiceRecordingBanner.style.display = 'flex';
         if (this.voiceBannerText) this.voiceBannerText.textContent = 'Listening... Speak your prompt clearly';
       };
@@ -4344,7 +4466,6 @@ class GrauqueApp {
   resetVoiceUI() {
     this.isRecordingVoice = false;
     this.btnMicPrompt?.classList.remove('recording');
-    if (this.micStatusLabel) this.micStatusLabel.textContent = 'Voice';
     if (this.voiceRecordingBanner) this.voiceRecordingBanner.style.display = 'none';
   }
 
@@ -4520,6 +4641,9 @@ class GrauqueApp {
 
   // Settings Modal Handlers
   openSettings() {
+    this._settingsReturnFocus = document.activeElement && typeof document.activeElement.focus === 'function'
+      ? document.activeElement
+      : null;
     document.body.classList.add('settings-open');
     this.settingApiKey.value = this.settings.apiKey || '';
     this.ensureModelInDropdown(this.settingDefaultModel, this.settings.model || 'openai/gpt-oss-120b');
@@ -4540,6 +4664,13 @@ class GrauqueApp {
     this.refreshSkillsList();
     this.refreshDataExportState();
     this.settingsModal.classList.add('open');
+    const focusTarget = this.settingsModal.querySelector('.settings-nav-item.active') || this.settingApiKey;
+    focusTarget?.focus?.();
+    requestAnimationFrame(() => {
+      if (this.settingsModal?.classList.contains('open')) {
+        focusTarget?.focus?.();
+      }
+    });
   }
 
   setSettingsTab(tab) {
@@ -4601,8 +4732,15 @@ class GrauqueApp {
   }
 
   closeSettings() {
-    this.settingsModal.classList.remove('open');
+    const returnFocus = this._settingsReturnFocus;
+    this._settingsReturnFocus = null;
+    this.settingsModal?.classList.remove('open');
     document.body.classList.remove('settings-open');
+    if (returnFocus && typeof returnFocus.focus === 'function' && returnFocus.isConnected !== false) {
+      requestAnimationFrame(() => {
+        try { returnFocus.focus(); } catch (_) { /* element gone */ }
+      });
+    }
   }
 
   setApiTestBadge(message, tone = '') {

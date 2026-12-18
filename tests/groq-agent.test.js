@@ -505,4 +505,123 @@ function jsonResponse(status, payload, headers = {}) {
   const latestTool = lastRequest.messages.filter((message) => message.role === 'tool').at(-1);
   assert(latestTool.content.includes('git diff --stat'), 'latest tool result stays intact');
   assert(JSON.stringify(lastRequest.messages).length < 12000, 'later agent prompts stay bounded');
+
+  // Oversized streams are cancelled at the byte cap rather than buffered forever.
+  let streamCancelled = false;
+  const oversizedChunk = `data: ${JSON.stringify(delta('x'.repeat(700000)))}\n\n`;
+  let chunksSent = 0;
+  const oversizedStream = new ReadableStream({
+    pull(controller) {
+      if (chunksSent >= 8) {
+        controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
+        controller.close();
+        return;
+      }
+      chunksSent += 1;
+      controller.enqueue(new TextEncoder().encode(oversizedChunk));
+    },
+    cancel() {
+      streamCancelled = true;
+    }
+  });
+  global.fetch = async () => new Response(oversizedStream, {
+    status: 200,
+    headers: { 'content-type': 'text/event-stream' }
+  });
+  const oversizedOutcome = await new Promise((resolve) => {
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{ role: 'user', content: 'write forever' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: () => resolve({ done: true }),
+      onError: (error) => resolve({ done: false, error })
+    });
+  });
+  assert.strictEqual(oversizedOutcome.done, false, 'oversized stream does not complete');
+  assert(/size limit|too large/i.test(oversizedOutcome.error.message), 'oversized stream reports a clear size error');
+  assert.strictEqual(streamCancelled, true, 'oversized stream reader is cancelled');
+
+  // A 429 refreshes the token-window budget from its headers instead of
+  // silently clearing it, and a quota 429 without headers clears stale state.
+  const rateEvents = [];
+  let rateRequests = 0;
+  global.fetch = async () => {
+    rateRequests += 1;
+    if (rateRequests === 1) {
+      return jsonResponse(429, {
+        error: { message: tpmDetail, type: 'tokens', code: 'rate_limit_exceeded' }
+      }, {
+        'retry-after': '0',
+        'x-ratelimit-limit-tokens': '8000',
+        'x-ratelimit-remaining-tokens': '12',
+        'x-ratelimit-reset-tokens': '3s'
+      });
+    }
+    return sse([delta('Window refreshed.'), { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const rateClient = new GroqClient(() => ({ apiKey: 'test' }));
+  rateClient.sleep = async () => {};
+  rateClient.onUsage = (snapshot) => rateEvents.push(snapshot);
+  rateClient.rateBudget = { remainingTokens: 5000, resetAt: Date.now() + 9999 };
+  const rateDone = await new Promise((resolve, reject) => {
+    rateClient.streamChat({
+      messages: [{ role: 'user', content: 'hi' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(rateDone, 'Window refreshed.');
+  const rateWindow = rateEvents.find((event) => event.type === 'rate-window');
+  assert(rateWindow, '429 headers emit a rate-window snapshot');
+  assert.strictEqual(rateWindow.remainingTokens, 12);
+  assert.strictEqual(rateWindow.resetTokensMs, 3000);
+  assert.strictEqual(rateWindow.limitTokens, 8000);
+
+  const quotaClient = new GroqClient(() => ({ apiKey: 'test' }));
+  quotaClient.rateBudget = { remainingTokens: 400, resetAt: Date.now() + 5000 };
+  global.fetch = async () => jsonResponse(429, {
+    error: { message: 'You have exceeded your quota.', type: 'insufficient_quota', code: 'insufficient_quota' }
+  });
+  const quotaCleared = await new Promise((resolve) => {
+    quotaClient.streamChat({
+      messages: [{ role: 'user', content: 'hi' }],
+      model: 'openai/gpt-oss-120b',
+      onDone: () => resolve({ done: true }),
+      onError: (error) => resolve({ done: false, error })
+    });
+  });
+  assert.strictEqual(quotaCleared.done, false);
+  assert.strictEqual(quotaClient.rateBudget, null, 'quota 429 without headers clears stale budget');
+
+  // An image message that also carries an attached document keeps both the
+  // vision part and the extracted PDF context.
+  const payloadRequests = [];
+  global.fetch = async (_url, options) => {
+    payloadRequests.push(JSON.parse(options.body));
+    return sse([
+      { choices: [{ index: 0, delta: { content: 'Combined.' }, finish_reason: null }] },
+      { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }
+    ]);
+  };
+  const combinedDone = await new Promise((resolve, reject) => {
+    new GroqClient(() => ({ apiKey: 'test' })).streamChat({
+      messages: [{
+        role: 'user',
+        content: 'Compare the figure with the paper.',
+        imageUrl: 'data:image/jpeg;base64,AAAA',
+        pdf: { title: 'paper.pdf', totalPages: 2, text: '--- PAGE 1 ---\nUnique PDF sentence about photons.' }
+      }],
+      model: 'openai/gpt-oss-120b',
+      onDone: resolve,
+      onError: reject
+    });
+  });
+  assert.strictEqual(combinedDone, 'Combined.');
+  assert.strictEqual(payloadRequests[0].model, 'qwen/qwen3.8-27b', 'image+PDF request uses the vision model');
+  const combinedContent = payloadRequests[0].messages.at(-1).content;
+  assert(Array.isArray(combinedContent) && combinedContent.length === 2, 'image+PDF message keeps image and text parts');
+  assert.strictEqual(combinedContent[0].type, 'image_url');
+  assert.strictEqual(combinedContent[1].type, 'text');
+  assert(combinedContent[1].text.includes('Compare the figure with the paper.'), 'image+PDF keeps the user question');
+  assert(combinedContent[1].text.includes('Unique PDF sentence about photons.'), 'image+PDF keeps the document text');
 })().catch((error) => { console.error(error); process.exit(1); });

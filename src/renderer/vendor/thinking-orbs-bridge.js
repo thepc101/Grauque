@@ -13,12 +13,16 @@ function mountStaticOrbs(root) {
     const size = parseFloat(svg.getAttribute('data-orb-size')) || 20;
     // Tiny orbs need fewer, fatter dots to stay crisp.
     const density = size <= 14 ? 0.45 : size <= 22 ? 0.7 : 1;
+    // Decorative orbs stay decorative. Without this guard the bridge turned
+    // every aria-hidden orb into role="img" aria-label="Status", polluting the
+    // accessible names of buttons such as the model selector.
+    const decorative = svg.getAttribute('aria-hidden') === 'true';
     mountOrb(svg, {
       state: svg.getAttribute('data-orb') || 'idle',
       variant: svg.getAttribute('data-orb-variant') || undefined,
       size,
       density,
-      label: svg.getAttribute('aria-label') || 'Status'
+      label: decorative ? undefined : (svg.getAttribute('aria-label') || 'Status')
     });
   });
 }

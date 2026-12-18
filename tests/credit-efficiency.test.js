@@ -72,6 +72,15 @@ async function captureRequest(prompt, settings) {
   });
   assert.strictEqual(quiz.max_completion_tokens, 900 + 8 * 520, 'quiz budget scales with requested question count');
 
+  const bigQuiz = await captureRequest('Quiz me on organic chemistry. 20 questions.', {
+    apiKey: 'test', model: 'openai/gpt-oss-120b', temperature: 0.7, maxTokens: 4096
+  });
+  assert.strictEqual(bigQuiz.max_completion_tokens, 900 + 20 * 520, '20-question quizzes get their full budget');
+  const tinyQuiz = await captureRequest('Quiz me on organic chemistry. 1 question.', {
+    apiKey: 'test', model: 'openai/gpt-oss-120b', temperature: 0.7, maxTokens: 1000
+  });
+  assert.strictEqual(tinyQuiz.max_completion_tokens, 900 + 3 * 520, 'quiz count clamps at three');
+
   const low = await captureRequest('What is 2 + 2?', {
     apiKey: 'test', model: 'allam-2-7b', temperature: 0.7, maxTokens: 2048
   });
