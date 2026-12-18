@@ -306,10 +306,20 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       return { answeredCount, score, missed };
     };
 
+    const CHECK_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    const X_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    const TINY_CHECK_ICON = '<svg class="quiz-tab-status" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    const TINY_X_ICON = '<svg class="quiz-tab-status" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+    const CHEVRON_LEFT_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>';
+    const CHEVRON_RIGHT_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>';
+    const HINT_ICON = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg>';
+    const DIFFICULTY_LABELS = { Beginner: 'Easier', Intermediate: 'Standard', Advanced: 'Harder' };
+
     const renderQuestionCard = (q, qIndex) => {
       const picked = answers[qIndex];
       const isAnswered = picked !== null;
       const hintVisible = hintsShown.has(qIndex);
+      const isLast = qIndex >= totalQuestions - 1;
 
       const qCard = document.createElement('div');
       qCard.className = 'quiz-q-card';
@@ -318,7 +328,7 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       headerRow.className = 'quiz-q-meta';
       headerRow.innerHTML = `
         <span class="q-step-label">Question ${qIndex + 1} of ${totalQuestions}</span>
-        ${(!isAnswered && q.hint) ? `<button type="button" class="quiz-hint-btn">${hintVisible ? 'Hide hint' : 'Hint'}</button>` : ''}
+        ${(!isAnswered && q.hint) ? `<button type="button" class="quiz-hint-btn">${HINT_ICON}<span>${hintVisible ? 'Hide hint' : 'Hint'}</span></button>` : ''}
       `;
       headerRow.querySelector('.quiz-hint-btn')?.addEventListener('click', () => {
         if (hintsShown.has(qIndex)) hintsShown.delete(qIndex);
@@ -335,7 +345,7 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       if (hintVisible && q.hint && !isAnswered) {
         const hintEl = document.createElement('div');
         hintEl.className = 'quiz-hint-box';
-        hintEl.textContent = q.hint;
+        hintEl.innerHTML = `${HINT_ICON}<span>${this.escapeHtml(q.hint)}</span>`;
         qCard.appendChild(hintEl);
       }
 
@@ -352,13 +362,16 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
           optBtn.disabled = true;
           if (optIndex === picked && picked === q.answerIndex) {
             optBtn.classList.add('correct');
-            iconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+            optBtn.setAttribute('aria-label', 'Correct answer');
+            iconHtml = CHECK_ICON;
           } else if (optIndex === picked && picked !== q.answerIndex) {
             optBtn.classList.add('incorrect');
-            iconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+            optBtn.setAttribute('aria-label', 'Your answer, incorrect');
+            iconHtml = X_ICON;
           } else if (optIndex === q.answerIndex) {
             optBtn.classList.add('correct-revealed');
-            iconHtml = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+            optBtn.setAttribute('aria-label', 'Correct answer');
+            iconHtml = CHECK_ICON;
           }
         }
 
@@ -403,10 +416,15 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       if (!viewAll) {
         const navRow = document.createElement('div');
         navRow.className = 'quiz-step-nav';
+        const keyHint = isAnswered
+          ? (isLast
+            ? '<span class="quiz-key-hint">All answers saved</span>'
+            : '<span class="quiz-key-hint"><span class="quiz-key-group"><kbd class="spell-kbd">↵</kbd><span>next</span></span></span>')
+          : '<span class="quiz-key-hint"><span class="quiz-key-group"><kbd class="spell-kbd">1</kbd><span>–</span><kbd class="spell-kbd">4</kbd><span>answer</span></span></span>';
         navRow.innerHTML = `
-          <button type="button" class="quiz-step-btn" id="${container.id}-prev" ${qIndex === 0 ? 'disabled' : ''}>Previous</button>
-          <span class="quiz-key-hint">${isAnswered ? 'Enter for next' : 'Press 1–4 to answer'}</span>
-          <button type="button" class="quiz-step-btn primary" id="${container.id}-next" ${qIndex >= totalQuestions - 1 ? 'disabled' : ''}>Next</button>
+          <button type="button" class="quiz-step-btn" id="${container.id}-prev" ${qIndex === 0 ? 'disabled' : ''}>${CHEVRON_LEFT_ICON}<span>Previous</span></button>
+          ${keyHint}
+          <button type="button" class="quiz-step-btn primary" id="${container.id}-next" ${isLast ? 'disabled' : ''}><span>Next</span>${CHEVRON_RIGHT_ICON}</button>
         `;
         navRow.querySelector(`#${container.id}-prev`)?.addEventListener('click', () => {
           if (activeIndex > 0) {
@@ -430,51 +448,61 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       const { answeredCount, score, missed } = computeStats();
       persistQuiz(answeredCount === totalQuestions);
       const pct = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+      const answeredPct = answeredCount > 0 ? Math.round((score / answeredCount) * 100) : 0;
       const hadFocus = document.activeElement === container || container.contains(document.activeElement);
 
       container.replaceChildren();
 
-      // Top bar: difficulty, score, view toggle, pill navigator
+      // Top bar: quiet stats, a difficulty badge, and a two-option view switch.
       const header = document.createElement('div');
-      header.className = 'quiz-header';
+      header.className = 'quiz-topbar';
+      const difficulty = DIFFICULTY_LABELS[quizData.difficulty] || quizData.difficulty || 'Standard';
       header.innerHTML = `
-        <div class="quiz-score-bar">
-          <span><b>${answeredCount}</b> of ${totalQuestions}</span>
-          <span>Score: <b>${score}</b>${answeredCount > 0 ? ` (${Math.round((score / answeredCount) * 100)}%)` : ''}</span>
-          <button type="button" class="quiz-view-toggle">${viewAll ? 'One by one' : 'All questions'}</button>
+        <div class="quiz-stats">
+          <span class="quiz-difficulty-badge">${this.escapeHtml(String(difficulty))}</span>
+          <span class="quiz-stat"><b>${answeredCount}</b> / ${totalQuestions} answered</span>
+          <span class="quiz-stat"><b>${score}</b> correct${answeredCount > 0 ? ` · ${answeredPct}%` : ''}</span>
         </div>
-        <div class="quiz-progress-track">
-          <div class="quiz-progress-fill" style="width:${Math.round((answeredCount / totalQuestions) * 100)}%;"></div>
+        <div class="quiz-view-switch" role="tablist" aria-label="Quiz view">
+          <button type="button" role="tab" class="quiz-view-switch-btn${viewAll ? '' : ' active'}" data-quiz-view="focus" aria-selected="${!viewAll}">One by one</button>
+          <button type="button" role="tab" class="quiz-view-switch-btn${viewAll ? ' active' : ''}" data-quiz-view="all" aria-selected="${viewAll}">All questions</button>
         </div>
-        <div class="quiz-pills-row"></div>
       `;
-
-      header.querySelector('.quiz-view-toggle')?.addEventListener('click', () => {
-        viewAll = !viewAll;
-        paint();
-      });
-
-      const pillsRow = header.querySelector('.quiz-pills-row');
-      quizData.questions.forEach((q, idx) => {
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = 'quiz-step-pill';
-        if (!viewAll && idx === activeIndex) pill.classList.add('active');
-        if (answers[idx] !== null) {
-          pill.classList.add(answers[idx] === q.answerIndex ? 'correct' : 'incorrect');
-        }
-        pill.textContent = String(idx + 1);
-        pill.addEventListener('click', () => {
-          activeIndex = idx;
-          if (viewAll) {
-            viewAll = false;
-          }
+      header.querySelectorAll('.quiz-view-switch-btn').forEach((button) => {
+        button.addEventListener('click', () => {
+          const nextAll = button.getAttribute('data-quiz-view') === 'all';
+          if (nextAll === viewAll) return;
+          viewAll = nextAll;
           paint();
         });
-        pillsRow.appendChild(pill);
       });
-
       container.appendChild(header);
+
+      // Linear question rail: rectangular tabs with status icons, not circles.
+      const rail = document.createElement('div');
+      rail.className = 'quiz-question-rail';
+      rail.setAttribute('role', 'group');
+      rail.setAttribute('aria-label', 'Questions');
+      quizData.questions.forEach((q, idx) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'quiz-question-tab';
+        const answered = answers[idx] !== null;
+        const isCorrect = answered && answers[idx] === q.answerIndex;
+        if (idx === activeIndex) tab.classList.add('active');
+        if (answered) tab.classList.add(isCorrect ? 'correct' : 'incorrect');
+        tab.setAttribute('aria-current', idx === activeIndex ? 'true' : 'false');
+        tab.setAttribute('aria-label', `Question ${idx + 1}${answered ? (isCorrect ? ', correct' : ', incorrect') : ', unanswered'}`);
+        tab.title = `Question ${idx + 1}`;
+        tab.innerHTML = `<span class="quiz-tab-num">${idx + 1}</span>${answered ? (isCorrect ? TINY_CHECK_ICON : TINY_X_ICON) : ''}`;
+        tab.addEventListener('click', () => {
+          activeIndex = idx;
+          if (viewAll) viewAll = false;
+          paint();
+        });
+        rail.appendChild(tab);
+      });
+      container.appendChild(rail);
 
       const questionsList = document.createElement('div');
       questionsList.className = 'quiz-questions-list';
@@ -521,9 +549,11 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
         summaryBox.innerHTML = `
           <div class="summary-score-large">
             <span class="quiz-grade-badge ${badgeClass}">${grade}</span>
-            <span class="quiz-score-num">${score} of ${totalQuestions} correct</span>
+            <div class="summary-score-copy">
+              <div class="quiz-score-num">${score} of ${totalQuestions} correct</div>
+              <div class="summary-feedback">${this.escapeHtml(feedback)}</div>
+            </div>
           </div>
-          <div class="summary-feedback">${this.escapeHtml(feedback)}</div>
           <div class="quiz-summary-actions">
             ${missed.length > 0 ? `<button type="button" class="retake-quiz-btn primary" id="${container.id}-retry-missed">Retry ${missed.length} missed</button>` : ''}
             <button type="button" class="retake-quiz-btn" id="${container.id}-retake">Retake all</button>
@@ -589,6 +619,14 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
 
         container.appendChild(summaryBox);
       }
+
+      // Keep the active question tab in view on long quizzes.
+      requestAnimationFrame(() => {
+        const activeTab = rail.querySelector('.quiz-question-tab.active');
+        if (!activeTab || !rail.isConnected) return;
+        const target = activeTab.offsetLeft - (rail.clientWidth - activeTab.offsetWidth) / 2;
+        rail.scrollLeft = Math.max(0, target);
+      });
 
       // Replacing the DOM drops focus onto <body>, which silently disables
       // the keyboard path. Keep it on the quiz while the panel is open.

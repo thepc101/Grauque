@@ -3238,6 +3238,7 @@ class GrauqueApp {
   openCodePanelFromMessage(msg, idx) {
     if (!this.codePanel || !this.codePanelBody) return;
     this.closeCanvas();
+    this.closeQuizPanel();
     const blocks = this.extractCodeBlocks(msg?.content);
     if (blocks.length === 0) return;
 
@@ -3678,6 +3679,7 @@ class GrauqueApp {
 
     this.renderCanvasContent(filePath, content);
     this.closeCodePanel();
+    this.closeQuizPanel();
     this.canvasPanel?.classList.add('open');
     this.canvasPanel?.setAttribute('aria-hidden', 'false');
   }
@@ -4136,6 +4138,8 @@ class GrauqueApp {
 
   openQuizPanel(quizData) {
     if (!quizData || !this.quizPanel || !this.quizPanelBody) return;
+    this.closeCodePanel();
+    this.closeCanvas();
     if (this.quizPanelTitle) {
       this.quizPanelTitle.textContent = quizData.title || 'Quiz';
     }

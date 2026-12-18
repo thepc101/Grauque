@@ -556,9 +556,14 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
           </div>
         </div>
 
+        <!-- Wave scrubber adapted from BeUI "Wave Slider" (MIT, Copyright (c) 2026 Saurabh Chauhan; design contributed by Avinit). -->
         <div class="audio-scrubber-row">
           <span class="audio-time-label" id="${audioId}-current">0:00</span>
-          <input type="range" class="audio-scrubber" id="${audioId}-scrubber" min="0" max="1000" value="0" aria-label="Seek audio" />
+          <div class="audio-wave-slider">
+            <div class="audio-wave-bars" id="${audioId}-wave" aria-hidden="true">${Array.from({ length: 32 }, () => '<span class="audio-wave-bar"></span>').join('')}</div>
+            <span class="audio-wave-playhead" id="${audioId}-playhead" aria-hidden="true"></span>
+            <input type="range" class="audio-scrubber audio-wave-input" id="${audioId}-scrubber" min="0" max="1000" value="0" aria-label="Seek audio" />
+          </div>
           <span class="audio-time-label" id="${audioId}-duration">~${this.formatTime(estSec)}</span>
         </div>
 
@@ -632,6 +637,8 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
     const downloadBtn = byId('download');
     const quizBtn = byId('quiz');
     const scrubber = byId('scrubber');
+    const waveBars = Array.from((root || document).querySelectorAll(`#${audioId} .audio-wave-bar`));
+    const playhead = byId('playhead');
     const currentEl = byId('current');
     const durationEl = byId('duration');
     const pulseEl = byId('pulse');
@@ -641,6 +648,32 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
     let currentRate = 1.0;
     let loading = false;
     let scrubbing = false;
+
+    // BeUI Wave Slider adaptation: equalizer bars crest around the handle,
+    // bars up to the value stay filled, and the native range input keeps
+    // pointer, touch, keyboard, and screen-reader behavior.
+    const reduceMotion = Boolean(
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+    const WAVE_SPREAD = 2.6;
+    const paintWave = () => {
+      const percent = Math.max(0, Math.min(100, Number(scrubber?.value || 0) / 10));
+      const head = (percent / 100) * Math.max(0, waveBars.length - 1);
+      waveBars.forEach((bar, index) => {
+        const distance = Math.abs(index - head);
+        const crest = Math.exp(-(distance * distance) / (2 * WAVE_SPREAD * WAVE_SPREAD));
+        const contour = 0.28 + 0.16 * Math.sin(index * 0.9) ** 2 + 0.1 * Math.sin(index * 1.73 + 0.7) ** 2;
+        const scale = reduceMotion ? 0.4 : Math.min(0.95, contour + crest * 0.42);
+        bar.style.transform = `scaleY(${scale.toFixed(3)})`;
+        bar.classList.toggle('filled', index <= Math.round(head));
+      });
+      if (playhead) playhead.style.left = `${percent}%`;
+      if (scrubber && currentEl) {
+        scrubber.setAttribute('aria-valuetext', currentEl.textContent || '0:00');
+      }
+    };
 
     const paint = () => {
       const playing = Boolean(audio && !audio.paused && !audio.ended);
@@ -692,6 +725,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
             if (scrubber && !scrubbing) {
               scrubber.value = String(Math.round((audio.currentTime / audio.duration) * 1000));
             }
+            if (!scrubbing) paintWave();
           }
         });
 
@@ -711,6 +745,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
           if (currentEl) currentEl.textContent = '0:00';
           audio.currentTime = 0;
           if (this.activeAudioStop === stop) this.activeAudioStop = null;
+          paintWave();
           paint();
         });
 
@@ -759,6 +794,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
         const target = (Number(scrubber.value) / 1000) * audio.duration;
         if (currentEl) currentEl.textContent = this.formatTime(target);
       }
+      paintWave();
     });
 
     scrubber?.addEventListener('change', async () => {
@@ -767,6 +803,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
         player.currentTime = (Number(scrubber.value) / 1000) * player.duration;
       }
       scrubbing = false;
+      paintWave();
     });
 
     speedButtons.forEach(btn => {
@@ -809,6 +846,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       }
     });
 
+    paintWave();
     paint();
   }
 

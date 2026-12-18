@@ -329,6 +329,26 @@ assert(html.includes('d="M18 9a9 9 0 0 1-9 9"') && html.includes('<circle cx="18
 assert(!css.includes('.branch-row.selected::after'), 'branch menu no longer draws a CSS check glyph');
 assert(app.includes('branch-check-icon') && app.includes('polyline points="20 6 9 17 4 12"'), 'branch menu renders a real check icon');
 
+// 4.5.2: quiz redesign, docked side sectors, and wave audio scrubber.
+const shellStart = html.indexOf('<div class="app-container">');
+const shellEnd = html.indexOf('<!-- Update ready modal -->');
+const appShell = html.slice(shellStart, shellEnd);
+assert(appShell.includes('id="code-panel"') && appShell.includes('id="canvas-panel"') && appShell.includes('id="quiz-panel"'), 'code, canvas, and quiz panels dock inside the app shell');
+const quizManagerSrc = read('src/renderer/js/quiz-manager.js');
+assert(quizManagerSrc.includes('quiz-question-rail') && quizManagerSrc.includes('quiz-question-tab') && !quizManagerSrc.includes('quiz-step-pill') && !quizManagerSrc.includes('quiz-pills-row'), 'quiz questions use a linear rail, not circular pills');
+assert(quizManagerSrc.includes('quiz-view-switch') && quizManagerSrc.includes('quiz-difficulty-badge'), 'quiz top bar uses a segmented view switch and difficulty badge');
+assert(quizManagerSrc.includes('kbd class="spell-kbd"') && quizManagerSrc.includes('1</kbd>') && quizManagerSrc.includes('4</kbd>'), 'quiz keyboard hints use Spell UI keycaps');
+assert(css.includes('.quiz-question-tab') && css.includes('.quiz-question-rail') && !css.includes('.quiz-step-pill'), 'old circular quiz pills are removed');
+assert(/\.code-panel\.open\s*\{[^}]*width:\s*clamp\(360px,\s*40vw,\s*540px\)/s.test(css) && /\.canvas-panel\.open\s*\{[^}]*width:\s*clamp\(380px,\s*44vw,\s*580px\)/s.test(css) && /\.quiz-panel\.open:not\(\.minimized\)\s*\{[^}]*width:\s*clamp\(360px,\s*38vw,\s*460px\)/s.test(css), 'side panels dock as flexible sectors');
+assert(/\.code-panel,\s*\.canvas-panel,\s*\.quiz-panel\s*\{[^}]*position:\s*relative/s.test(css), 'side panels are in-flow sectors, not fixed overlays');
+const openCodeFn = app.slice(app.indexOf('openCodePanelFromMessage(msg, idx) {'), app.indexOf('renderCodePanelBlock(block) {'));
+assert(openCodeFn.includes('this.closeQuizPanel()'), 'opening the code panel closes the quiz sector');
+const openQuizFn = app.slice(app.indexOf('openQuizPanel(quizData) {'), app.indexOf('minimizeQuizPanel() {'));
+assert(openQuizFn.includes('this.closeCodePanel()') && openQuizFn.includes('this.closeCanvas()'), 'opening the quiz closes other side sectors');
+const studioSrc = read('src/renderer/js/student-studio.js');
+assert(studioSrc.includes('audio-wave-slider') && studioSrc.includes('audio-wave-bars') && studioSrc.includes('paintWave') && studioSrc.includes('length: 32'), 'audio overview uses the 32-bar wave scrubber');
+assert(css.includes('.audio-wave-slider') && css.includes('.audio-wave-bar.filled') && css.includes('.audio-wave-playhead'), 'wave scrubber styles exist');
+
 // Hidden means hidden: no CSS display rule may resurrect a hidden shell.
 assert(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), 'hidden attribute always wins over display rules');
 

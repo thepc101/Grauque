@@ -270,7 +270,6 @@
         <div class="composer-fineprint">Grauque can make mistakes. Check important info.</div>
       </footer>
     </main>
-  </div>
 
   <!-- Code panel — long code opens beside the chat, like ChatGPT -->
   <aside class="code-panel" id="code-panel" aria-hidden="true">
@@ -353,7 +352,36 @@
     <div class="canvas-body" id="canvas-body"></div>
   </aside>
 
-  <!-- Canvas — files the agent creates open here, like ChatGPT -->
+
+  <!-- Quiz side panel — opens beside the chat, minimizes to a small pill -->
+  <div class="quiz-panel" id="quiz-panel" aria-hidden="true">
+    <div class="quiz-panel-header">
+      <div class="quiz-panel-title-group">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+          <path d="m9 14 2 2 4-4"></path>
+        </svg>
+        <span class="quiz-panel-title" id="quiz-panel-title">Quiz</span>
+      </div>
+      <button class="quiz-panel-btn" id="btn-minimize-quiz" title="Minimize" aria-label="Minimize quiz">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+      <button class="quiz-panel-btn" id="btn-close-quiz" title="Close" aria-label="Close quiz">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="quiz-panel-body" id="quiz-panel-body"></div>
+  </div>
+
+  </div>
+
+  <!-- Update ready modal -->
   <div class="modal-overlay" id="update-restart-modal">
     <div class="modal-dialog update-restart-dialog">
       <div class="modal-header">
@@ -414,25 +442,6 @@
         <button class="btn-primary" id="btn-start-quiz">Start quiz</button>
       </div>
     </div>
-  </div>
-
-  <!-- Quiz side panel — opens beside the chat, minimizes to a small pill -->
-  <div class="quiz-panel" id="quiz-panel" aria-hidden="true">
-    <div class="quiz-panel-header">
-      <span class="quiz-panel-title" id="quiz-panel-title">Quiz</span>
-      <button class="quiz-panel-btn" id="btn-minimize-quiz" title="Minimize" aria-label="Minimize quiz">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-      </button>
-      <button class="quiz-panel-btn" id="btn-close-quiz" title="Close" aria-label="Close quiz">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <line x1="18" y1="6" x2="6" y2="18"></line>
-          <line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
-    </div>
-    <div class="quiz-panel-body" id="quiz-panel-body"></div>
   </div>
 
   <!-- Shown only while the quiz panel is minimized, so it always has a way back -->

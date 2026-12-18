@@ -64,9 +64,12 @@ assert(credits.includes('diff') && /BSD-3-Clause/i.test(credits), 'diff credited
 assert(credits.includes('Thinking Orbs') && credits.includes('thinkingorbs.com'), 'Thinking Orbs credited');
 assert(credits.includes('BeUI') && credits.includes('Saurabh Chauhan'), 'BeUI credited');
 assert(credits.includes('Magic UI'), 'Magic UI credited');
-for (const component of ['Morphing Tabs', 'Thinking Shimmer', 'Agent Progress', 'Animated Toast Stack', 'Shine Border']) {
+for (const component of ['Morphing Tabs', 'Thinking Shimmer', 'Agent Progress', 'Animated Toast Stack', 'Wave Slider', 'Shine Border']) {
   assert(credits.includes(component), `README credits ${component}`);
 }
+const studentStudio = read('src/renderer/js/student-studio.js');
+assert(studentStudio.includes('BeUI "Wave Slider"') && studentStudio.includes('Copyright (c) 2026 Saurabh Chauhan'), 'audio wave scrubber credits BeUI Wave Slider');
+assert(css.includes('BeUI "Wave Slider"'), 'CSS credits the BeUI Wave Slider adaptation');
 assert(credits.includes('craftwork.design/components/beui/morphing-tabs'), 'README links the Morphing Tabs source');
 assert(credits.includes('craftwork.design/components/magic-ui/shine-border'), 'README links the Shine Border source');
 assert(credits.includes('Spell UI') && credits.includes('spell.sh'), 'Spell UI credited');
