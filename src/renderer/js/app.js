@@ -1709,11 +1709,12 @@ class GrauqueApp {
     const active = project.branch || '';
     this.branchPopRows.replaceChildren();
 
+    const branchCheck = `<svg class="branch-check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
     const main = document.createElement('button');
     main.type = 'button';
     main.className = 'workspace-menu-row branch-row' + (active === '' ? ' selected' : '');
     main.setAttribute('data-branch', '');
-    main.innerHTML = `<span class="workspace-menu-name">main</span><span class="workspace-menu-sub">The project folder itself</span>`;
+    main.innerHTML = `<span class="workspace-menu-name">main</span><span class="workspace-menu-sub">The project folder itself</span>${active === '' ? branchCheck : ''}`;
     this.branchPopRows.appendChild(main);
 
     for (const name of branches) {
@@ -1721,7 +1722,7 @@ class GrauqueApp {
       row.type = 'button';
       row.className = 'workspace-menu-row branch-row' + (active === name ? ' selected' : '');
       row.setAttribute('data-branch', name);
-      row.innerHTML = `<span class="workspace-menu-name">${this.escapeHtml(name)}</span>`;
+      row.innerHTML = `<span class="workspace-menu-name">${this.escapeHtml(name)}</span>${active === name ? branchCheck : ''}`;
       this.branchPopRows.appendChild(row);
     }
   }

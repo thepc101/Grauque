@@ -320,6 +320,15 @@ assert(html.indexOf('js/keycaps.js') !== -1 && html.indexOf('js/keycaps.js') < h
 assert(html.indexOf('js/copy-button.js') !== -1 && html.indexOf('js/copy-button.js') < html.indexOf('js/app.js'), 'copy button helper loads before app');
 assert(html.includes('data-shortcut="cmd+k"') && html.includes('id="btn-copy-skills-path"') && html.includes('id="btn-copy-workspace"'), 'settings carries Spell UI shortcuts and copy buttons');
 
+// 4.5.0 follow-up: sidebar joins the app's blue-black palette and the branch
+// selector uses a standard git-branch icon + real check icon (no CSS glyphs).
+assert(/\.sidebar\s*\{[^}]*--sidebar-bg:\s*#0c0d14/s.test(css) && /\.sidebar\s*\{[^}]*--sidebar-hover:\s*rgba\(232,\s*235,\s*247,\s*0\.055\)/s.test(css) && /\.sidebar\s*\{[^}]*--sidebar-border:\s*rgba\(232,\s*235,\s*247,\s*0\.07\)/s.test(css), 'sidebar matches the app blue-black palette');
+assert(!css.includes('--sidebar-bg: #171717') && !css.includes('--sidebar-bg: #212121'), 'old warm-grey sidebar palette is gone');
+assert(!html.includes('M15 12H9c0-3 3-3 6-3'), 'malformed branch icon path is removed');
+assert(html.includes('d="M18 9a9 9 0 0 1-9 9"') && html.includes('<circle cx="18" cy="6" r="3">') && html.includes('<circle cx="6" cy="18" r="3">'), 'branch selector uses a standard git-branch icon');
+assert(!css.includes('.branch-row.selected::after'), 'branch menu no longer draws a CSS check glyph');
+assert(app.includes('branch-check-icon') && app.includes('polyline points="20 6 9 17 4 12"'), 'branch menu renders a real check icon');
+
 // Hidden means hidden: no CSS display rule may resurrect a hidden shell.
 assert(/\[hidden\]\s*\{[^}]*display:\s*none\s*!important/.test(css), 'hidden attribute always wins over display rules');
 
