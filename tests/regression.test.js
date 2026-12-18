@@ -480,4 +480,12 @@ assert(app.includes("this.settings.model !== 'qwen/qwen3.8-27b'") && mainProc.in
 assert(read('src/renderer/js/markdown-renderer.js').includes('safeLangAttr'), 'markdown code fence language is escaped');
 assert(!read('index.html').includes('petalyx') && read('index.html').toLowerCase().includes('grauque'), 'landing page is branded for Grauque');
 
+// Quick prompt: no clipped transparent-window backdrop/shadow halo; larger,
+// higher-contrast text for quick reading.
+const quickPromptHtml = read('src/renderer/quick-prompt.html');
+assert(!quickPromptHtml.includes('backdrop-filter'), 'quick prompt has no rectangular backdrop-filter halo');
+assert(!/\.quick-box\s*\{[^}]*0 24px 64px/.test(quickPromptHtml), 'quick prompt has no clipped outer drop shadow');
+assert(quickPromptHtml.includes('background: #1b1c20') && quickPromptHtml.includes('font-size: 19px'), 'quick prompt uses a solid surface and larger input text');
+assert(quickPromptHtml.includes('color: #d0d1d8') && quickPromptHtml.includes('color: #b0b1ba'), 'quick prompt footer text has readable contrast');
+
 console.log('PASS release regression checks');
