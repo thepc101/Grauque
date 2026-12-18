@@ -58,6 +58,55 @@ assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 
 assert.strictEqual(store.quizMatches(null, quiz), false, 'no saved state');
 assert.strictEqual(store.quizMatches({ title: 'Basic Chemistry', questionCount: 3, answers: 'x', finished: false }, quiz), false, 'corrupt answers never resume');
 
+// Question fingerprint: two quizzes with the same title and question count
+// still must not share saved answers, and a roundtrip save keeps the match.
+const quizA = {
+  title: 'Basic Chemistry',
+  questions: [
+    { question: 'What is H2O?', options: ['Water', 'Salt'], answerIndex: 0 },
+    { question: 'What is NaCl?', options: ['Salt', 'Water'], answerIndex: 0 },
+    { question: 'What is CO2?', options: ['Carbon dioxide', 'Oxygen'], answerIndex: 0 }
+  ]
+};
+const quizB = {
+  title: 'Basic Chemistry',
+  questions: [
+    { question: 'What is the atomic number of carbon?', options: ['6', '12'], answerIndex: 0 },
+    { question: 'What is the atomic number of oxygen?', options: ['8', '16'], answerIndex: 0 },
+    { question: 'What is the atomic number of nitrogen?', options: ['7', '14'], answerIndex: 0 }
+  ]
+};
+const keyA = store.quizFingerprint(quizA);
+assert.strictEqual(typeof keyA, 'string');
+assert(keyA.length > 0, 'fingerprint is non-empty');
+assert.notStrictEqual(keyA, store.quizFingerprint(quizB), 'different questions with same title/count have different fingerprints');
+assert.strictEqual(keyA, store.quizFingerprint(quizA), 'fingerprint is stable');
+store.saveQuizState('chat_fp', { title: quizA.title, questionCount: 3, questionsKey: keyA, answers: [0, null, null], finished: false });
+const savedFp = store.loadQuizState('chat_fp');
+assert.strictEqual(store.quizMatches(savedFp, quizA), true, 'matching fingerprint resumes');
+assert.strictEqual(store.quizMatches(savedFp, quizB), false, 'same title/count but different questions never resumes');
+
+// Deck fingerprint: a regenerated flashcard answer in the same chat slot must
+// not inherit the old deck's progress when the cards differ.
+const deckA = { cards: [{ front: 'H2O', back: 'Water', category: 'Chemistry' }, { front: 'NaCl', back: 'Salt', category: 'Chemistry' }] };
+const deckB = { cards: [{ front: 'CO2', back: 'Carbon dioxide', category: 'Chemistry' }, { front: 'O2', back: 'Oxygen', category: 'Chemistry' }] };
+const deckKeyA = store.deckFingerprint(deckA);
+assert.strictEqual(typeof deckKeyA, 'string');
+assert(deckKeyA.length > 0, 'deck fingerprint is non-empty');
+assert.strictEqual(deckKeyA, store.deckFingerprint(deckA), 'deck fingerprint is stable');
+assert.notStrictEqual(deckKeyA, store.deckFingerprint(deckB), 'different cards have different fingerprints');
+assert.strictEqual(store.deckMatches({ cardsKey: deckKeyA, currentIndex: 1 }, deckA), true, 'same deck resumes');
+assert.strictEqual(store.deckMatches({ cardsKey: deckKeyA, currentIndex: 1 }, deckB), false, 'different deck never resumes in same slot');
+assert.strictEqual(store.deckMatches({ currentIndex: 1 }, deckA), true, 'legacy saved deck without key still resumes');
+
+// A corrupted storage entry that parses as an array is discarded rather than
+// swallowing writes as named properties on the array.
+const arrayStorage = makeStorage();
+arrayStorage.setItem('grauque_quiz_state', '[]');
+const arrayStore = new StateStore(arrayStorage);
+arrayStore.saveQuizState('chat_arr', { answers: [1], finished: false });
+assert.deepStrictEqual(arrayStore.loadQuizState('chat_arr'), { answers: [1], finished: false }, 'array map is replaced with a clean object');
+
 // Deleting a chat clears every trace of its saved state — quiz, decks
 // (composite keys included), drafts — and leaves other chats alone.
 store.saveQuizState('chat_z', { finished: false });

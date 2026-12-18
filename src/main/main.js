@@ -56,7 +56,7 @@ function loadSettings() {
         parsed.model.includes('deepseek') ||
         parsed.model.includes('gemma') ||
         parsed.model.includes('mixtral') ||
-        parsed.model.includes('qwen')
+        (parsed.model.includes('qwen') && parsed.model !== 'qwen/qwen3.8-27b')
       )) {
         parsed.model = 'openai/gpt-oss-120b';
       }
@@ -345,9 +345,12 @@ Rename this file, change the header, and it becomes a real skill.
   }
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    // A hidden quick-prompt window can still exist while the main window is
+    // closed; only reuse the main window when it is actually alive.
+    if (!mainWindow || mainWindow.isDestroyed()) {
       createMainWindow();
-    } else if (mainWindow) {
+    } else {
+      if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
     }
@@ -371,7 +374,8 @@ ipcMain.on('quick-prompt:submit', (_event, prompt) => {
     quickPromptWindow.hide();
   }
 
-  if (!mainWindow || mainWindow.isDestroyed()) {
+  const createdWindow = !mainWindow || mainWindow.isDestroyed();
+  if (createdWindow) {
     createMainWindow();
   }
 
@@ -381,7 +385,18 @@ ipcMain.on('quick-prompt:submit', (_event, prompt) => {
 
   mainWindow.show();
   mainWindow.focus();
-  mainWindow.webContents.send('prompt:from-quick-box', { prompt });
+
+  const sendPrompt = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send('prompt:from-quick-box', { prompt });
+  };
+  // A freshly created window has not loaded the renderer yet, so wait for
+  // did-finish-load instead of dropping the prompt into an empty page.
+  if (createdWindow || mainWindow.webContents.isLoading()) {
+    mainWindow.webContents.once('did-finish-load', sendPrompt);
+  } else {
+    sendPrompt();
+  }
 });
 
 ipcMain.on('quick-prompt:close', () => {

@@ -186,7 +186,10 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
     const chatId = this.app ? this.app.activeConversationId : null;
     if (store && chatId) {
       const saved = store.loadDeckState(`${chatId}::${deckId}`);
-      if (saved && Number.isInteger(saved.currentIndex) && saved.currentIndex >= 0 && saved.currentIndex < allCards.length) {
+      const matchesDeck = saved && (typeof store.deckMatches === 'function'
+        ? store.deckMatches(saved, { cards: allCards })
+        : !saved.cardsKey || saved.cardsKey === (typeof store.deckFingerprint === 'function' ? store.deckFingerprint({ cards: allCards }) : ''));
+      if (matchesDeck && Number.isInteger(saved.currentIndex) && saved.currentIndex >= 0 && saved.currentIndex < allCards.length) {
         const deck = this.activeDecks.get(deckId);
         deck.currentIndex = saved.currentIndex;
         deck.flipped = Boolean(saved.flipped);
@@ -324,6 +327,7 @@ Respond with one \`\`\`flashcard-json code block and nothing else:
       const chatId = this.app ? this.app.activeConversationId : null;
       if (!store || !chatId) return;
       store.saveDeckState(`${chatId}::${deckId}`, {
+        cardsKey: typeof store.deckFingerprint === 'function' ? store.deckFingerprint({ cards: state.allCards }) : '',
         currentIndex: state.currentIndex,
         flipped: state.flipped,
         mastered: [...state.mastered],

@@ -4,8 +4,12 @@ const fs = require('fs');
 
 let listenerProcess = null;
 let isTrusted = false;
+let spawnProcess = spawn;
+let helperPathOverride = null;
 
 function getHelperBinaryPath() {
+  if (helperPathOverride) return helperPathOverride;
+
   const prodPath = path.join(process.resourcesPath, 'bin', 'opt-tap-listener');
   const devPath = path.join(__dirname, '..', '..', 'bin', 'opt-tap-listener');
   
@@ -32,36 +36,60 @@ function startDoubleOptionListener(onDoubleOption, options = {}) {
     // ignore
   }
 
+  // Never run two helpers at once (e.g. the accessibility prompt restarting a
+  // listener that is already active). Stop the old one before spawning.
+  stopDoubleOptionListener();
+
   const args = [];
   if (options.promptAx) {
     args.push('--prompt-ax');
   }
 
   try {
-    listenerProcess = spawn(helperPath, args, {
+    const child = spawnProcess(helperPath, args, {
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    listenerProcess = child;
 
-    listenerProcess.stdout.on('data', (chunk) => {
-      const lines = chunk.toString().split('\n');
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line) continue;
+    const handleLine = (rawLine) => {
+      if (listenerProcess !== child) return;
+      const line = rawLine.trim();
+      if (!line) return;
 
-        if (line === 'DOUBLE_OPTION') {
-          if (typeof onDoubleOption === 'function') {
-            onDoubleOption();
-          }
-        } else if (line.startsWith('STATUS:')) {
-          isTrusted = line === 'STATUS:TRUSTED';
-          console.log('[Grauque] Accessibility status:', isTrusted ? 'Trusted' : 'Untrusted');
-        } else if (line.startsWith('LISTENER_RUNNING:')) {
-          console.log('[Grauque] Option listener running mode:', line.replace('LISTENER_RUNNING:', ''));
+      if (line === 'DOUBLE_OPTION') {
+        if (typeof onDoubleOption === 'function') {
+          onDoubleOption();
         }
+      } else if (line.startsWith('STATUS:')) {
+        isTrusted = line === 'STATUS:TRUSTED';
+        console.log('[Grauque] Accessibility status:', isTrusted ? 'Trusted' : 'Untrusted');
+      } else if (line.startsWith('LISTENER_RUNNING:')) {
+        console.log('[Grauque] Option listener running mode:', line.replace('LISTENER_RUNNING:', ''));
       }
+    };
+
+    // Keep partial stdout lines between chunks so split commands still parse.
+    let pending = '';
+    const consume = (text) => {
+      pending += text;
+      const lines = pending.split('\n');
+      pending = lines.pop();
+      for (const rawLine of lines) handleLine(rawLine);
+    };
+
+    child.stdout.on('data', (chunk) => {
+      if (listenerProcess !== child) return;
+      consume(chunk.toString());
     });
 
-    listenerProcess.stderr.on('data', (chunk) => {
+    child.stdout.on('end', () => {
+      if (listenerProcess !== child) return;
+      if (pending.trim()) handleLine(pending);
+      pending = '';
+    });
+
+    child.stderr.on('data', (chunk) => {
+      if (listenerProcess !== child) return;
       const text = chunk.toString().trim();
       if (text.includes('NOT_TRUSTED')) {
         isTrusted = false;
@@ -70,13 +98,14 @@ function startDoubleOptionListener(onDoubleOption, options = {}) {
       }
     });
 
-    listenerProcess.on('error', (err) => {
+    child.on('error', (err) => {
       console.warn('[Grauque] Failed to run opt-tap-listener:', err.message);
+      if (listenerProcess === child) listenerProcess = null;
     });
 
-    listenerProcess.on('exit', (code) => {
+    child.on('exit', (code) => {
       console.log('[Grauque] opt-tap-listener exited with code', code);
-      listenerProcess = null;
+      if (listenerProcess === child) listenerProcess = null;
     });
 
     return true;
@@ -88,12 +117,13 @@ function startDoubleOptionListener(onDoubleOption, options = {}) {
 
 function stopDoubleOptionListener() {
   if (listenerProcess) {
+    const child = listenerProcess;
+    listenerProcess = null;
     try {
-      listenerProcess.kill('SIGTERM');
+      child.kill('SIGTERM');
     } catch (e) {
       // ignore
     }
-    listenerProcess = null;
   }
 }
 
@@ -101,8 +131,14 @@ function getAccessibilityStatus() {
   return isTrusted;
 }
 
+function __setTestHooksForTests(hooks = {}) {
+  if (Object.prototype.hasOwnProperty.call(hooks, 'spawn')) spawnProcess = hooks.spawn || spawn;
+  if (Object.prototype.hasOwnProperty.call(hooks, 'helperPath')) helperPathOverride = hooks.helperPath || null;
+}
+
 module.exports = {
   startDoubleOptionListener,
   stopDoubleOptionListener,
-  getAccessibilityStatus
+  getAccessibilityStatus,
+  __setTestHooksForTests
 };

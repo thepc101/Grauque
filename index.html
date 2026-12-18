@@ -3,2693 +3,1325 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b0b0a">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#ffffff">
 <title>Grauque — The assistant your Mac deserves</title>
-<meta name="description" content="Grauque is a native macOS assistant that reads documents, searches the web, writes and ships code, and helps you study — local-first, private, and open source.">
+<meta name="description" content="Grauque reads documents, searches the web, writes and ships code, and helps you study — a local-first, private, open-source AI assistant for macOS.">
 <link rel="canonical" href="https://thepc.is-a.dev/Grauque/">
 <meta property="og:title" content="Grauque — The assistant your Mac deserves">
-<meta property="og:description" content="Ask anything. Grauque reads, searches, writes, quizzes, and explains — in one native Mac app that keeps your key, files, and memory on your Mac.">
+<meta property="og:description" content="Ask anything. Grauque reads, searches, writes, quizzes, and explains — in one calm native Mac app that keeps your key, files, and memory on your Mac.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://thepc.is-a.dev/Grauque/">
-<meta property="og:image" content="https://thepc.is-a.dev/Grauque/assets/screenshots/grauque-chat.png">
+<meta property="og:image" content="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_b7826239-e451-4e15-b42b-d6bcf9497a32.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" href="src/renderer/assets/icon.png">
-<link rel="preload" href="assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/geistmono.woff2" as="font" type="font/woff2" crossorigin>
-
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
 <style>
-@font-face {
-  font-family: "Geist";
-  src: url("assets/fonts/geist.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Geist Mono";
-  src: url("assets/fonts/geistmono.woff2") format("woff2");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
-  --bg: #0b0b0a;
-  --surface: #111110;
-  --surface-2: #161615;
-  --ink: #f0efe9;
-  --ink-2: #c3c2ba;
-  --muted: #9b9a92;
-  --dim: #817f78;
-  --line: #242421;
-  --line-strong: #383833;
-  --accent: #8fa2ff;
-  --green: #56d364;
-  --green-bg: rgba(46, 160, 67, 0.14);
-  --red: #ff7b72;
-  --red-bg: rgba(248, 81, 73, 0.12);
-  --sidebar: 252px;
-  --page-pad: clamp(26px, 5vw, 78px);
-  --font-sans: "Geist", "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "Geist Mono", "SFMono-Regular", Consolas, monospace;
+  --ink: #121410;
+  --olive: #4d6a10;
+  --green: #6f9a0c;
+  --lime: #b4cd52;
+  --pill: #e7efcf;
+  --line: #eef0ea;
+  --bg: #fff;
+  --radius: 22px;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#e9eee0}
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+body{font-family:"Inter Tight",system-ui,sans-serif;color:var(--ink);background:transparent;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+img,video{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
 
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 24px;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.55;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-::selection {
-  background: var(--ink);
-  color: var(--bg);
-}
-
-img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-button {
-  font: inherit;
-}
-
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.skip-link {
+/* Landing shell + intro backdrop */
+.backdrop {
   position: fixed;
-  top: -80px;
-  left: 14px;
-  z-index: 100;
-  padding: 10px 14px;
-  background: var(--ink);
-  color: #0d0d0c;
-  font-size: 13px;
-  font-weight: 550;
-  border-radius: 2px;
-  transition: top 0.15s;
+  inset: -40px;
+  z-index: 0;
+  background: url("https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_b7826239-e451-4e15-b42b-d6bcf9497a32.png") center 70%/cover no-repeat;
+  filter: blur(18px) saturate(1.1);
+  transform: scale(1.3);
+  pointer-events: none;
 }
 
-.skip-link:focus {
-  top: 14px;
+#app {
+  position: relative;
+  z-index: 1;
+  background: #fff;
+  transform-origin: 50% 50vh;
+  overflow: clip;
 }
 
-/* Shared type */
-
-.mono-label,
-.k {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--muted);
+body.intro {
+  overflow: hidden;
 }
 
-h1,
-h2,
-h3,
-h4,
-p {
-  margin-top: 0;
+body.intro #app {
+  transform: scale(.9);
+  border-radius: 28px;
 }
 
-h2 {
-  margin-bottom: 0;
-  font-size: clamp(2.35rem, 4.8vw, 4.7rem);
-  font-weight: 560;
-  line-height: 0.98;
-  letter-spacing: -0.052em;
-  color: var(--ink);
-}
-
-code {
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  color: var(--ink-2);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  padding: 1px 4px;
-}
-
-/* Sidebar */
-
-.sidebar {
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 30;
-  width: var(--sidebar);
-  display: flex;
-  flex-direction: column;
-  padding: 26px 22px 24px;
-  background: var(--bg);
-  border-right: 1px solid var(--line);
-}
-
-.brand {
+/* Shared components */
+.pill {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
-  width: max-content;
-  max-width: 100%;
-}
-
-.brand img {
-  width: 36px;
-  height: 36px;
-  flex: none;
-}
-
-.brand-name {
-  display: block;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.035em;
-  color: var(--ink);
-}
-
-.brand-sub {
-  display: block;
-  margin-top: 5px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.side-nav {
-  display: flex;
-  flex-direction: column;
-  margin-top: 52px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-}
-
-.side-link {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 9px 0;
-  font-size: 14px;
-  color: var(--muted);
-  transition: color 0.15s;
-}
-
-.side-link .index {
-  flex: none;
-  width: 32px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: var(--dim);
-  transition: color 0.15s;
-}
-
-.side-link:hover,
-.side-link.is-active {
-  color: var(--ink);
-}
-
-.side-link:hover .index,
-.side-link.is-active .index {
-  color: var(--accent);
-}
-
-.side-link.is-active::before {
-  content: "";
-  position: absolute;
-  left: -22px;
-  top: 9px;
-  bottom: 9px;
-  width: 2px;
-  background: var(--accent);
-}
-
-.side-foot {
-  margin-top: auto;
-  padding-top: 22px;
-  border-top: 1px solid var(--line);
-}
-
-.side-release .label {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-#side-version {
-  display: block;
-  margin: 5px 0 9px;
-  font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: 11px;
   font-weight: 500;
-  color: var(--ink);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--pill);
+  color: #2c3a10;
+  letter-spacing: .01em;
+  line-height: 1.2;
 }
 
-.side-release a {
-  display: inline-block;
-  padding-bottom: 1px;
-  font-size: 12px;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line-strong);
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.side-release a:hover {
-  color: var(--ink);
-  border-color: var(--ink);
-}
-
-.side-meta {
-  margin-top: 20px;
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  line-height: 1.85;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-/* Mobile bar */
-
-.topbar {
-  display: none;
-}
-
-/* Main layout */
-
-main {
-  margin-left: var(--sidebar);
-  min-width: 0;
-}
-
-.page {
-  container-type: inline-size;
-  max-width: 1480px;
-  margin: 0 auto;
-  padding: 0 var(--page-pad);
-}
-
-.section {
-  padding-top: clamp(86px, 10vw, 142px);
-}
-
-.section-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 16px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.section-bar .idx {
-  color: var(--ink);
-}
-
-.section-bar .right {
-  color: var(--dim);
-  text-align: right;
-}
-
-.hero .section-bar {
-  padding-top: 22px;
-  border-top: 0;
-}
-
-/* Hero */
-
-.hero-copy {
-  padding: clamp(54px, 7vw, 98px) 0 clamp(38px, 4.5vw, 58px);
-}
-
-.hero h1 {
-  max-width: 1080px;
-  margin: 0;
-  font-size: clamp(3.2rem, 7.3vw, 7.25rem);
-  font-weight: 600;
-  line-height: 0.93;
-  letter-spacing: -0.058em;
-  color: var(--ink);
-}
-
-.hero-line {
-  display: block;
-}
-
-.hero-dot {
-  color: var(--accent);
-}
-
-.hero-lead-row {
-  display: grid;
-  grid-template-columns: minmax(0, 590px) minmax(300px, 430px);
-  justify-content: space-between;
-  align-items: start;
-  gap: clamp(32px, 6vw, 96px);
-  margin-top: clamp(30px, 4vw, 42px);
-}
-
-.hero-lead {
-  margin: 0;
-  max-width: 58ch;
-  font-size: clamp(1.04rem, 1.3vw, 1.25rem);
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-.hero-actions {
-  width: 100%;
-  justify-self: end;
-}
-
-.button-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.h2 {
+  font-size: clamp(26px, 3.1vw, 44px);
+  font-weight: 400;
+  letter-spacing: -.03em;
+  line-height: 1.12;
+  text-align: center;
 }
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 0 17px;
-  border: 1px solid var(--line-strong);
-  border-radius: 2px;
-  font-size: 13.5px;
-  font-weight: 520;
-  line-height: 1;
-  letter-spacing: -0.005em;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--olive);
+  color: #f3f8e4;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -.01em;
   white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 2px 6px rgba(60,80,10,.25);
+  transition: transform .3s, background .3s;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
-.btn .arrow {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1;
+.btn:hover {
+  transform: translateY(-1px);
+  background: #5a7c14;
 }
 
-.btn-primary {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #0d0d0c;
+.w {
+  display: inline-block;
+  will-change: transform, filter, opacity;
 }
 
-.btn-primary:hover {
-  background: #d7d6cf;
-  border-color: #d7d6cf;
-}
-
-.btn-ghost {
-  background: transparent;
-  color: var(--ink);
-}
-
-.btn-ghost:hover {
-  background: var(--surface-2);
-  border-color: #4a4a44;
-}
-
-.action-note {
-  margin: 13px 0 0;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.7;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.action-note a {
-  color: var(--muted);
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-}
-
-.action-note a:hover {
-  color: var(--ink);
-}
-
-.shot-frame {
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  background: #050505;
-}
-
-.shot-frame img {
-  width: 100%;
-}
-
-.hero-shot {
-  margin: 0;
-}
-
-.hero-shot figcaption,
-.study-gallery figcaption,
-.quick-shot figcaption {
-  display: flex;
-  gap: 12px;
-  margin: 0;
-  padding-top: 12px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.6;
-  letter-spacing: 0.04em;
-  color: var(--dim);
-}
-
-.hero-shot figcaption {
-  justify-content: space-between;
-}
-
-.hero-shot figcaption .caption-index,
-.study-gallery figcaption span,
-.quick-shot figcaption span {
-  flex: none;
-  color: var(--accent);
-}
-
-/* Principles strip */
-
-.principles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: clamp(56px, 7vw, 92px);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.principle {
-  padding: 23px 24px 25px;
-  border-left: 1px solid var(--line);
-}
-
-.principle:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.principle:last-child {
-  padding-right: 0;
-}
-
-.principle .k {
-  display: block;
-  margin-bottom: 10px;
-  color: var(--accent);
-}
-
-.principle p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-/* Feature section */
-
-.section-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
-  align-items: end;
-  gap: clamp(28px, 6vw, 90px);
-  padding: clamp(44px, 6vw, 78px) 0 clamp(34px, 4.5vw, 56px);
-}
-
-.section-intro > p {
-  margin: 0 0 4px;
-  max-width: 46ch;
-  color: var(--ink-2);
-  font-size: 15.5px;
-  line-height: 1.68;
-}
-
-.feature-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-  align-items: start;
-  gap: clamp(36px, 6vw, 84px);
-}
-
-.feature-list {
-  border-top: 1px solid var(--line);
-}
-
-.feature-item {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  gap: 0 14px;
-  padding: 20px 0 21px;
-  border-bottom: 1px solid var(--line);
-}
-
-.feature-num {
-  padding-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  color: var(--dim);
-}
-
-.feature-item h3 {
-  margin: 0 0 6px;
-  font-size: 16px;
-  font-weight: 560;
-  letter-spacing: -0.018em;
-  color: var(--ink);
-}
-
-.feature-item p {
-  margin: 0;
-  max-width: 58ch;
-  font-size: 13.5px;
-  line-height: 1.64;
-  color: var(--muted);
-}
-
-/* Permission card example */
-
-.demo-col {
-  min-width: 0;
-}
-
-.demo-shell {
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-}
-
-.demo-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.demo-head span:first-child {
-  color: var(--muted);
-}
-
-.approval-card {
-  background: #14151b;
-}
-
-.approval-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 13px 14px 12px;
-}
-
-.approval-heading {
-  flex: 1;
-  min-width: 0;
-}
-
-.approval-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 7px;
-  font-size: 12.5px;
-  font-weight: 550;
-  line-height: 1.4;
-  color: var(--ink);
-}
-
-.approval-target {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 400;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-
-.approval-stats {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.approval-summary {
-  margin-top: 2px;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-.approval-actions {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.approval-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 5px 9px;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1.3;
-  color: var(--muted);
-}
-
-.approval-btn.primary {
-  padding: 5px 11px;
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(255, 255, 255, 0.2);
-  color: var(--ink);
-}
-
-.approval-diff-details {
-  border-top: 1px solid var(--line);
-}
-
-.approval-diff-details summary {
-  padding: 7px 14px;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.approval-diff-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.approval-diff-details summary::before {
-  content: "▸ ";
-  color: var(--dim);
-}
-
-.approval-diff-details[open] summary::before {
-  content: "▾ ";
-}
-
-.approval-diff-details[open] summary {
-  padding-bottom: 4px;
-}
-
-.approval-diff {
-  overflow: auto;
-  max-height: 240px;
-  margin: 0 12px 12px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.03);
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.55;
-}
-
-.diff-line {
-  white-space: pre-wrap;
-  word-break: break-all;
-  color: var(--ink-2);
-}
-
-.diff-line.hunk {
-  margin: 2px 0 4px;
-  color: var(--dim);
-}
-
-.diff-line.add {
-  color: var(--green);
-  background: var(--green-bg);
-}
-
-.diff-line.del {
-  color: var(--red);
-  background: var(--red-bg);
-}
-
-.demo-caption {
-  margin: 0;
-  padding: 12px 0 0;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.7;
-  letter-spacing: 0.03em;
-  color: var(--dim);
-}
-
-/* Capability columns */
-
-.capability-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: clamp(48px, 6vw, 80px);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.capability {
-  padding: 26px 26px 29px;
-  border-left: 1px solid var(--line);
-}
-
-.capability:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.capability:last-child {
-  padding-right: 0;
-}
-
-.capability .k {
-  color: var(--accent);
-}
-
-.capability h3 {
-  margin: 11px 0 9px;
-  font-size: 20px;
-  font-weight: 550;
-  letter-spacing: -0.028em;
-  color: var(--ink);
-}
-
-.capability p {
-  margin: 0 0 17px;
-  max-width: 42ch;
-  font-size: 13.5px;
-  line-height: 1.64;
-  color: var(--muted);
-}
-
-.capability ul {
-  display: grid;
-  gap: 7px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.capability li {
-  position: relative;
-  padding-left: 14px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.capability li::before {
-  content: "";
+.glass {
   position: absolute;
-  left: 0;
-  top: 0.68em;
-  width: 6px;
-  height: 1px;
-  background: var(--dim);
+  border-radius: 12px;
+  background: rgba(255,255,255,.16);
+  border: 1px solid rgba(255,255,255,.55);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4);
 }
 
-/* Study section */
-
-.study-gallery {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+.grid-sq {
+  position: absolute;
+  border: 1px solid #edf0e8;
+  border-radius: 10px;
+  pointer-events: none;
 }
 
-.study-gallery figure {
-  margin: 0;
-  min-width: 0;
+@keyframes driftA {
+  to { transform: translateX(26px) translateY(4px); }
 }
 
-.study-gallery figcaption {
-  padding-right: 18px;
+@keyframes driftB {
+  to { transform: translateX(-30px) translateY(6px); }
 }
 
-.study-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 38px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+.drift-a { animation: driftA 14s ease-in-out infinite alternate; }
+.drift-b { animation: driftB 17s ease-in-out infinite alternate; }
+
+/* 4a. HERO */
+.hero {
+  position: relative;
+  height: 100vh;
+  min-height: 620px;
+  overflow: hidden;
+  background: #fff;
 }
 
-.study-item {
-  padding: 22px 22px 24px;
-  border-left: 1px solid var(--line);
-}
-
-.study-item:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.study-item:last-child {
-  padding-right: 0;
-}
-
-.study-item .num {
-  display: block;
-  margin-bottom: 13px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--dim);
-}
-
-.study-item h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 550;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-}
-
-.study-item p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.64;
-  color: var(--muted);
-}
-
-/* Details / anywhere */
-
-.anywhere-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+.nav {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
   align-items: center;
-  gap: clamp(34px, 6vw, 84px);
-  padding: clamp(44px, 6vw, 78px) 0 0;
+  gap: 44px;
+  padding: 5px 5px 5px 16px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.9);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
 }
 
-.anywhere-copy h2 {
-  margin-bottom: 22px;
-}
-
-.anywhere-copy > p {
-  margin: 0;
-  max-width: 46ch;
-  font-size: 15.5px;
-  line-height: 1.68;
-  color: var(--ink-2);
-}
-
-.key-row {
+.brand {
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px 28px;
-  margin: 27px 0 16px;
-  padding-top: 22px;
-  border-top: 1px solid var(--line);
-}
-
-.key-group {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  line-height: 1;
+  color: var(--ink);
 }
 
-kbd {
+
+
+.cloud {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.cloud-l {
+  top: -3%;
+  left: -5%;
+  width: min(44vw, 640px);
+}
+
+.cloud-r {
+  top: 2%;
+  right: -6%;
+  width: min(42vw, 620px);
+}
+
+.cloud img {
+  width: 100%;
+  height: auto;
+}
+
+#heroTitle {
+  position: absolute;
+  z-index: 6;
+  top: 31%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: clamp(34px, 5.2vw, 76px);
+  font-weight: 400;
+  letter-spacing: -.045em;
+  line-height: 1.04;
+  padding: 0 16px;
+  color: var(--ink);
+}
+
+#heroTitle em {
+  color: var(--olive);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.hero-media {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 72%;
+  z-index: 2;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+}
+
+.hero-media video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 70%;
+}
+
+
+/* 4b. STATS */
+.stats {
+  position: relative;
+  height: 100vh;
+  min-height: 680px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.sq-field {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 42%;
+  z-index: 1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000, transparent);
+  mask-image: linear-gradient(#000, transparent);
+}
+
+.tree-wrap {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: -2%;
+  transform: translateX(-50%);
+  width: min(340px, 58vw);
+  pointer-events: none;
+}
+
+.tree {
+  width: 100%;
+  height: auto;
+}
+
+.stats-inner {
+  position: relative;
+  z-index: 3;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.stats-inner .h2 {
+  margin-bottom: 18px;
+}
+
+.cards {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  width: min(880px, 100%);
+}
+
+.card {
+  height: 150px;
+  padding: 18px 22px;
+  border-radius: 22px;
+  background: var(--lime);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: left;
+  -webkit-mask:
+    radial-gradient(circle 17px at 0 55%, #0000 97%, #000) left/51% 100% no-repeat,
+    radial-gradient(circle 17px at 100% 55%, #0000 97%, #000) right/51% 100% no-repeat;
+  mask:
+    radial-gradient(circle 17px at 0 55%, #0000 97%, #000) left/51% 100% no-repeat,
+    radial-gradient(circle 17px at 100% 55%, #0000 97%, #000) right/51% 100% no-repeat;
+}
+
+.card small {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #2a3410;
+  line-height: 1.25;
+}
+
+.card b {
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -.04em;
+  color: #151a08;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.cards-shadow {
+  position: relative;
+  z-index: 3;
+  width: min(820px, 94%);
+  height: 10px;
+  margin-top: -18px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0,0,0,.08), transparent);
+}
+
+.logos-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(860px, 100%);
+}
+
+.band {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: -6px;
+  transform: translateX(-50%);
+  width: min(340px, 58vw);
+  height: 64px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  background: rgba(255,255,255,.12);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  pointer-events: none;
+}
+
+.logos {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: min(860px, 100%);
+  padding: 6px 10px;
+  color: #151515;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.logo svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.logo.mac {
+  font-weight: 400;
+  letter-spacing: -.04em;
+}
+
+.logo.pdf {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* 4c. HUMAN-IN-THE-LOOP HOVER ACCORDION */
+.loop {
+  position: relative;
+  height: 100vh;
+  min-height: 680px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.loop-cloud {
+  position: absolute;
+  z-index: 3;
+  top: 4vh;
+  left: -4vw;
+  width: min(36vw, 520px);
+  pointer-events: none;
+}
+
+.loop-cloud > img {
+  width: 100%;
+  height: auto;
+}
+
+.loop-cloud .glass {
+  aspect-ratio: 1;
+}
+
+.loop-head {
+  position: absolute;
+  z-index: 4;
+  top: 9vh;
+  left: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.track {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+}
+
+.panel {
+  position: relative;
+  flex: 0 0 clamp(96px, 11vw, 170px);
+  height: 100%;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  cursor: pointer;
+  outline: none;
+  transition: flex-grow .9s cubic-bezier(.77,0,.18,1);
+}
+
+.panel:last-child {
+  border-right: none;
+}
+
+.panel.is-active {
+  flex-grow: 1;
+  cursor: default;
+}
+
+.panel-in {
+  position: absolute;
+  left: clamp(14px, 1.8vw, 28px);
+  bottom: 10vh;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(16px, 2vw, 30px);
+  width: max-content;
+}
+
+.num {
+  font-size: clamp(170px, 36vh, 380px);
+  font-weight: 600;
+  line-height: .74;
+  letter-spacing: -.07em;
+}
+
+.panel:nth-child(1) .num { color: var(--olive); }
+.panel:nth-child(2) .num { color: var(--green); }
+.panel:nth-child(3) .num { color: var(--lime); }
+
+.step {
+  position: relative;
+  width: min(400px, 30vw);
+  padding-bottom: 4px;
+  opacity: 0;
+  transform: translateX(-24px);
+  filter: blur(6px);
+  transition: opacity .4s, transform .5s, filter .4s;
+}
+
+.panel.is-active .step {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: opacity .7s .4s, transform .9s .35s cubic-bezier(.2,.8,.2,1), filter .7s .4s;
+}
+
+.step h3 {
+  font-size: clamp(20px, 1.7vw, 26px);
+  font-weight: 400;
+  letter-spacing: -.03em;
+  margin-bottom: 12px;
+}
+
+.step p {
+  font-size: 14px;
+  line-height: 1.4;
+  color: #2b2e27;
+}
+
+.mini-cloud {
+  position: absolute;
+  left: -10%;
+  bottom: calc(100% + clamp(70px, 13vh, 150px));
+  width: min(18vw, 250px);
+  max-width: none;
+  animation: driftA 9s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+/* 4d. CTA */
+.cta {
+  position: relative;
+  height: 110vh;
+  min-height: 720px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.cta-img {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 78%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 24%);
+}
+
+#ctaImg {
+  width: 100%;
+  height: 118%;
+  object-fit: cover;
+  object-position: center 60%;
+}
+
+.petals {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.petal {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 8px;
+  border-radius: 80% 0 80% 0;
+  background: #f6c4d6;
+  opacity: .85;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  to { transform: translate(var(--dx), 110vh) rotate(540deg); }
+}
+
+.cta-card {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 32px));
+  padding: 46px 28px 54px;
+  text-align: center;
+  border-radius: 26px;
+  background: linear-gradient(to bottom, rgba(255,255,255,.96) 0%, rgba(255,255,255,.75) 35%, rgba(255,255,255,.12) 100%);
+  border: 1px solid rgba(255,255,255,.7);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  backdrop-filter: blur(16px) saturate(1.1);
+  box-shadow: 0 30px 60px rgba(10,20,60,.18);
+}
+
+.cta-card .h2 {
+  margin: 16px 0 10px;
+  font-size: clamp(24px, 2.8vw, 38px);
+}
+
+.cta-card p {
+  font-size: 14px;
+  line-height: 1.45;
+  color: #1d2230;
+  margin-bottom: 20px;
+}
+
+/* 4e. FOOTER */
+#footer {
+  position: relative;
+  z-index: 2;
+  background: var(--lime);
+  padding: 34px 4vw 22px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  row-gap: 22px;
+}
+
+.f-brand {
+  justify-self: start;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.04em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.f-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  font-size: 13px;
+  color: #1d240c;
+}
+
+.f-links a:hover {
+  text-decoration: underline;
+}
+
+.f-social {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  justify-self: end;
+}
+
+.f-social a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 31px;
-  min-height: 30px;
-  padding: 0 9px;
-  background: var(--surface-2);
-  border: 1px solid var(--line-strong);
-  border-bottom-color: #4c4c46;
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink);
+  width: 18px;
+  height: 18px;
+  color: #111;
+  transition: opacity .2s, transform .2s;
 }
 
-.key-group span {
-  margin-left: 3px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--dim);
+.f-social a:hover {
+  opacity: .7;
+  transform: translateY(-1px);
 }
 
-.anywhere-copy .fine {
-  margin: 0;
-  max-width: 50ch;
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: var(--muted);
-}
-
-.quick-shot {
-  margin: 0;
-  min-width: 0;
-}
-
-.quick-shot .shot-frame {
-  padding: clamp(10px, 2vw, 26px) 0;
-  background: #050505;
-}
-
-.details-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(36px, 6vw, 84px);
-  margin-top: clamp(52px, 7vw, 88px);
-  padding-top: clamp(34px, 4vw, 48px);
-  border-top: 1px solid var(--line);
-}
-
-.detail-col .k {
+.f-social svg {
+  width: 18px;
+  height: 18px;
   display: block;
-  margin-bottom: 15px;
-  color: var(--accent);
 }
 
-.detail-col h3 {
-  margin: 0 0 12px;
-  font-size: clamp(1.5rem, 2.3vw, 2.05rem);
-  font-weight: 560;
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-  color: var(--ink);
+.f-copy {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 11px;
+  color: #2a330f;
+  line-height: 1.4;
 }
 
-.detail-col > p {
-  margin: 0 0 20px;
-  max-width: 48ch;
-  font-size: 14px;
-  line-height: 1.68;
-  color: var(--muted);
+/* 6. RESPONSIVE */
+@media (max-width: 900px) {
+  .nav { gap: 24px; }
+  .cards { grid-template-columns: repeat(2, 1fr); }
+  .card { height: 120px; }
+  .logos { flex-wrap: wrap; justify-content: center; gap: 14px 26px; }
+  .logo { font-size: 17px; }
+  .stats { height: auto; min-height: 100vh; padding: 90px 0 300px; }
+  .tree-wrap { bottom: 0; }
+  .band { display: none; }
 }
 
-.fact-list {
-  margin: 0;
-  border-top: 1px solid var(--line);
-}
-
-.fact-list > div {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  gap: 14px;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.fact-list dt {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.8;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.fact-list dd {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.62;
-  color: var(--ink-2);
-}
-
-.model-table {
-  width: 100%;
-  border-collapse: collapse;
-  border-top: 1px solid var(--line);
-  font-size: 13px;
-}
-
-.model-table th,
-.model-table td {
-  padding: 11px 10px 11px 0;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--line);
-}
-
-.model-table th {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.model-table td {
-  color: var(--ink-2);
-  line-height: 1.55;
-}
-
-.model-table td:first-child {
-  color: var(--ink);
-  font-weight: 550;
-  white-space: nowrap;
-}
-
-.model-table td:nth-child(2) {
-  white-space: nowrap;
-}
-
-.model-note {
-  margin: 16px 0 0;
-  font-size: 12.5px;
-  line-height: 1.68;
-  color: var(--muted);
-}
-
-/* Download */
-
-.download-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-  align-items: end;
-  gap: clamp(28px, 6vw, 90px);
-  padding: clamp(44px, 6vw, 78px) 0 clamp(34px, 4.5vw, 52px);
-}
-
-.download-intro-copy > p:first-child {
-  margin: 0 0 16px;
-  max-width: 48ch;
-  font-size: 15.5px;
-  line-height: 1.68;
-  color: var(--ink-2);
-}
-
-.release-meta {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.8;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.release-meta a {
-  color: var(--muted);
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-}
-
-.release-meta a:hover {
-  color: var(--ink);
-}
-
-.download-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line-strong);
-  background: var(--surface);
-}
-
-.download-option {
-  padding: clamp(22px, 3vw, 32px);
-  border-left: 1px solid var(--line);
-}
-
-.download-option:first-child {
-  border-left: 0;
-}
-
-.option-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.option-top .option-num {
-  color: var(--muted);
-}
-
-.option-top .option-tag {
-  color: var(--dim);
-}
-
-.download-option h3 {
-  margin: 26px 0 10px;
-  font-size: clamp(1.65rem, 2.7vw, 2.35rem);
-  font-weight: 560;
-  line-height: 1.04;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-}
-
-.download-option > p {
-  margin: 0 0 25px;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--muted);
-}
-
-.download-btn {
-  min-width: 168px;
-  justify-content: space-between;
-}
-
-.release-status {
-  margin-top: 13px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1.65;
-  letter-spacing: 0.02em;
-  color: var(--dim);
-  overflow-wrap: anywhere;
-}
-
-.install-block {
-  margin-top: clamp(44px, 6vw, 70px);
-}
-
-.install-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 18px;
-}
-
-.install-head h3 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 550;
-  letter-spacing: -0.03em;
-  color: var(--ink);
-}
-
-.install-steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.install-steps li {
-  padding: 21px 22px 24px;
-  border-left: 1px solid var(--line);
-}
-
-.install-steps li:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.install-steps li:last-child {
-  padding-right: 0;
-}
-
-.step-num {
-  display: block;
-  margin-bottom: 13px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-}
-
-.install-steps h4 {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 550;
-  letter-spacing: -0.012em;
-  color: var(--ink);
-}
-
-.install-steps p {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.64;
-  color: var(--muted);
-}
-
-.install-steps a,
-.gatekeeper-note a {
-  color: var(--ink-2);
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-}
-
-.install-steps a:hover,
-.gatekeeper-note a:hover {
-  color: var(--ink);
-}
-
-.gatekeeper-note {
-  border-bottom: 1px solid var(--line);
-}
-
-.gatekeeper-note summary {
-  padding: 14px 0;
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.gatekeeper-note summary::-webkit-details-marker {
-  display: none;
-}
-
-.gatekeeper-note summary::before {
-  content: "+ ";
-  color: var(--dim);
-}
-
-.gatekeeper-note[open] summary::before {
-  content: "− ";
-}
-
-.gatekeeper-note summary:hover {
-  color: var(--ink);
-}
-
-.gatekeeper-note p {
-  margin: 0;
-  padding: 0 0 18px;
-  max-width: 84ch;
-  font-size: 13px;
-  line-height: 1.68;
-  color: var(--muted);
-}
-
-/* Source and footer */
-
-.source-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-  align-items: start;
-  gap: clamp(34px, 7vw, 104px);
-  padding: clamp(44px, 6vw, 76px) 0 clamp(48px, 6vw, 76px);
-}
-
-.source-grid h2 {
-  margin-bottom: 22px;
-}
-
-.source-grid > div > p {
-  margin: 0 0 27px;
-  max-width: 48ch;
-  font-size: 15.5px;
-  line-height: 1.68;
-  color: var(--ink-2);
-}
-
-.source-facts {
-  margin: 0;
-  border-top: 1px solid var(--line);
-}
-
-.source-facts > div {
-  display: grid;
-  grid-template-columns: 108px minmax(0, 1fr);
-  gap: 14px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.source-facts dt {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  line-height: 1.8;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.source-facts dd {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-
-.site-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 24px;
-  padding: 19px 0 28px;
-  border-top: 1px solid var(--line);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--dim);
-}
-
-.site-footer .footer-mid {
-  color: var(--dim);
-}
-
-/* Content-width breakpoints keep the layout balanced beside the fixed sidebar */
-
-@container (max-width: 920px) {
-  .hero-lead-row,
-  .section-intro,
-  .download-intro {
-    grid-template-columns: 1fr;
-    justify-content: start;
-    align-items: start;
-    gap: 24px;
+@media (max-width: 760px) {
+  .hero { height: 100svh; min-height: 560px; }
+  #heroTitle { top: 26%; }
+  .hero-media {
+    height: 66%;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 14%);
   }
-
-  .hero-actions {
-    justify-self: start;
-    max-width: 480px;
+  .hero-media video {
+    object-position: 38% 100%;
+    transform: scale(1.12);
+    transform-origin: 50% 100%;
   }
+  .cloud-l { width: 70vw; left: -18vw; top: 6%; }
+  .cloud-r { width: 66vw; right: -20vw; top: 10%; }
+  .nav { top: 16px; gap: 18px; padding-left: 12px; }
+  .brand { font-size: 19px; }
 
-  .section-intro > p,
-  .download-intro-copy > p:first-child {
-    max-width: 56ch;
-  }
-}
-
-@container (max-width: 880px) {
-  .principles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .principle {
-    padding: 21px 24px 23px;
-  }
-
-  .principle:nth-child(1),
-  .principle:nth-child(2) {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .principle:nth-child(1) {
-    padding-left: 0;
-  }
-
-  .principle:nth-child(2) {
-    padding-right: 0;
-  }
-
-  .principle:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .principle:nth-child(4) {
-    padding-right: 0;
-  }
-
-  .feature-split,
-  .anywhere-grid,
-  .details-grid,
-  .source-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .feature-split {
-    gap: 38px;
-  }
-
-  .demo-col,
-  .quick-shot {
-    max-width: 700px;
-  }
-
-  .anywhere-grid {
-    align-items: start;
-    gap: 32px;
-  }
-
-  .study-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .study-item:nth-child(1),
-  .study-item:nth-child(2) {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .study-item:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .study-item:nth-child(2),
-  .study-item:nth-child(4) {
-    padding-right: 0;
-  }
-
-  .details-grid,
-  .source-grid {
-    gap: 42px;
-  }
-
-  .install-steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .install-steps li:nth-child(1),
-  .install-steps li:nth-child(2) {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .install-steps li:nth-child(1) {
-    padding-left: 0;
-  }
-
-  .install-steps li:nth-child(2) {
-    padding-right: 0;
-  }
-
-  .install-steps li:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .install-steps li:nth-child(4) {
-    padding-right: 0;
-  }
-}
-
-@container (max-width: 760px) {
-  .capability-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .capability {
-    padding: 23px 0 25px;
-    border-left: 0;
-  }
-
-  .capability + .capability {
+  .loop { height: auto; min-height: 0; padding: 12vh 0 40px; }
+  .loop-head { position: relative; top: auto; }
+  .loop-cloud { width: 62vw; left: -14vw; top: 2vh; opacity: .9; }
+  .track { position: relative; inset: auto; flex-direction: column; margin-top: 40px; }
+  .panel,
+  .panel.is-active {
+    flex: none;
+    height: auto;
+    overflow: visible;
+    border-right: none;
     border-top: 1px solid var(--line);
+    cursor: auto;
   }
-}
-
-@container (max-width: 720px) {
-  .study-gallery {
-    grid-template-columns: 1fr;
-    gap: 26px;
-  }
-}
-
-/* Responsive */
-
-@media (max-width: 1120px) {
-  .principles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .principle {
-    padding: 21px 24px 23px;
-  }
-
-  .principle:nth-child(1),
-  .principle:nth-child(2) {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .principle:nth-child(1) {
-    padding-left: 0;
-  }
-
-  .principle:nth-child(2) {
-    padding-right: 0;
-  }
-
-  .principle:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .principle:nth-child(4) {
-    padding-right: 0;
-  }
-
-  .study-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .study-item:nth-child(1),
-  .study-item:nth-child(2) {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .study-item:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .study-item:nth-child(2),
-  .study-item:nth-child(4) {
-    padding-right: 0;
-  }
-
-  .install-steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .install-steps li:nth-child(1),
-  .install-steps li:nth-child(2) {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .install-steps li:nth-child(1) {
-    padding-left: 0;
-  }
-
-  .install-steps li:nth-child(2) {
-    padding-right: 0;
-  }
-
-  .install-steps li:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
-  }
-
-  .install-steps li:nth-child(4) {
-    padding-right: 0;
-  }
-}
-
-@media (max-width: 980px) {
-  html {
-    scroll-padding-top: 74px;
-  }
-
-  .sidebar {
-    display: none;
-  }
-
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .panel-in {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    width: auto;
+    padding: 28px 16px;
     gap: 18px;
-    height: 58px;
-    padding: 0 clamp(18px, 4vw, 32px);
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
   }
-
-  .topbar .brand {
-    gap: 9px;
+  .num { font-size: 150px; }
+  .step,
+  .panel.is-active .step {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    width: auto;
+    transition: none;
   }
+  .mini-cloud { display: none; }
 
-  .topbar .brand img {
-    width: 28px;
-    height: 28px;
+  .cta { height: auto; min-height: 0; padding: 60px 0 0; }
+  .cta-img {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    height: 92vh;
+    min-height: 620px;
   }
+  .cta-img img { object-position: 30% 60%; }
+  .cta-card { top: 120px; padding: 34px 18px 42px; }
 
-  .topbar .brand-name {
-    font-size: 16px;
-  }
-
-  .topbar-nav {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    margin-left: auto;
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .topbar-nav a:hover {
-    color: var(--ink);
-  }
-
-  .topbar-download {
-    flex: none;
-    padding: 7px 11px;
-    border: 1px solid var(--line-strong);
-    border-radius: 2px;
-    font-size: 12px;
-    font-weight: 520;
-    line-height: 1.2;
-  }
-
-  .topbar-download:hover {
-    background: var(--surface-2);
-  }
-
-  main {
-    margin-left: 0;
-  }
-
-  .hero .section-bar {
-    padding-top: 18px;
-  }
-
-  .feature-split {
+  #footer {
     grid-template-columns: 1fr;
-    gap: 38px;
+    justify-items: center;
+    text-align: center;
+    row-gap: 18px;
   }
-
-  .demo-col {
-    max-width: 640px;
-  }
-
-  .anywhere-grid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
-
-  .quick-shot {
-    max-width: 700px;
-  }
-}
-
-@media (max-width: 820px) {
-  .hero-lead-row,
-  .section-intro,
-  .download-intro {
-    grid-template-columns: 1fr;
-    align-items: start;
-    gap: 24px;
-  }
-
-  .hero-actions {
-    justify-self: start;
-    max-width: 470px;
-  }
-
-  .section-intro > p,
-  .download-intro-copy > p:first-child {
-    max-width: 56ch;
-  }
-
-  .capability-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .capability {
-    padding: 23px 0 25px;
-    border-left: 0;
-  }
-
-  .capability + .capability {
-    border-top: 1px solid var(--line);
-  }
-
-  .details-grid,
-  .source-grid {
-    grid-template-columns: 1fr;
-    gap: 42px;
-  }
-
-  .download-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .download-option {
-    border-left: 0;
-  }
-
-  .download-option + .download-option {
-    border-top: 1px solid var(--line);
-  }
-
-  .download-btn {
-    min-width: 190px;
-  }
-}
-
-@media (max-width: 640px) {
-  .topbar-nav {
-    display: none;
-  }
-
-  .section-bar {
-    gap: 12px;
-    font-size: 9.5px;
-    letter-spacing: 0.08em;
-  }
-
-  .hero-copy {
-    padding: 44px 0 34px;
-  }
-
-  .hero h1 {
-    font-size: clamp(2.65rem, 13.2vw, 4.2rem);
-    line-height: 0.96;
-    letter-spacing: -0.05em;
-  }
-
-  .hero-actions .btn,
-  .source-grid .btn,
-  .download-btn {
-    width: 100%;
-  }
-
-  .section-intro {
-    padding: 36px 0 30px;
-  }
-
-  .principles {
-    grid-template-columns: 1fr;
-  }
-
-  .principle,
-  .principle:first-child,
-  .principle:nth-child(2),
-  .principle:nth-child(3),
-  .principle:nth-child(4) {
-    padding: 19px 0 20px;
-    border-left: 0;
-  }
-
-  .principle + .principle {
-    border-top: 1px solid var(--line);
-  }
-
-  .study-gallery {
-    grid-template-columns: 1fr;
-    gap: 26px;
-  }
-
-  .study-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .study-item,
-  .study-item:first-child,
-  .study-item:nth-child(2),
-  .study-item:nth-child(3),
-  .study-item:nth-child(4) {
-    padding: 19px 0 21px;
-    border-left: 0;
-  }
-
-  .study-item + .study-item {
-    border-top: 1px solid var(--line);
-  }
-
-  .study-item:nth-child(2) {
-    border-bottom: 0;
-  }
-
-  .approval-head {
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .approval-actions {
-    align-self: flex-start;
-  }
-
-  .details-grid {
-    gap: 38px;
-  }
-
-  .fact-list > div,
-  .source-facts > div {
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .model-table,
-  .model-table tbody,
-  .model-table tr,
-  .model-table td {
-    display: block;
-    width: 100%;
-  }
-
-  .model-table thead {
-    display: none;
-  }
-
-  .model-table tr {
-    padding: 13px 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .model-table td {
-    padding: 0;
-    border: 0;
-    white-space: normal;
-  }
-
-  .model-table td:first-child {
-    margin-bottom: 5px;
-    font-size: 13px;
-  }
-
-  .model-table td:nth-child(2),
-  .model-table td:nth-child(3) {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    margin-top: 4px;
-    font-size: 12.5px;
-  }
-
-  .model-table td:nth-child(2)::before,
-  .model-table td:nth-child(3)::before {
-    content: attr(data-label);
-    flex: none;
-    width: 58px;
-    font-family: var(--font-mono);
-    font-size: 9px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--dim);
-  }
-
-  .install-head {
-    flex-direction: column;
-    gap: 7px;
-  }
-
-  .install-steps {
-    grid-template-columns: 1fr;
-  }
-
-  .install-steps li,
-  .install-steps li:nth-child(1),
-  .install-steps li:nth-child(2),
-  .install-steps li:nth-child(3),
-  .install-steps li:nth-child(4) {
-    padding: 19px 0 21px;
-    border-left: 0;
-  }
-
-  .install-steps li + li {
-    border-top: 1px solid var(--line);
-  }
-
-  .install-steps li:nth-child(1),
-  .install-steps li:nth-child(2) {
-    border-bottom: 0;
-  }
-
-  .site-footer {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-  }
-}
-
-@media (max-width: 420px) {
-  .section-bar .right {
-    display: none;
-  }
-
-  .hero-shot figcaption {
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .btn {
-    font-size: 13px;
-    white-space: normal;
-  }
+  .f-brand { justify-self: center; }
+  .f-links { gap: 18px; flex-wrap: wrap; justify-content: center; }
+  .f-social { justify-self: center; justify-content: center; }
+  .f-copy { grid-column: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  .drift-a,
+  .drift-b,
+  .petal {
+    animation: none;
   }
 }
 </style>
 </head>
 
-<body>
+<body class="intro">
+<div class="backdrop" aria-hidden="true"></div>
 
-<a class="skip-link" href="#main">Skip to content</a>
+<div id="app">
+  <!-- 4a. HERO -->
+  <section class="hero" id="hero" aria-labelledby="heroTitle">
+    <nav class="nav" aria-label="Primary">
+      <a class="brand" href="#hero" aria-label="Grauque home">
+        <span>grauque</span>
+      </a>
+      <a class="btn" href="#cta">Download free</a>
+    </nav>
 
-<header class="topbar" aria-label="Mobile navigation">
-  <a class="brand" href="#overview" aria-label="Grauque home">
-    <img src="src/renderer/assets/icon.png" width="28" height="28" alt="">
-    <span class="brand-name">Grauque</span>
-  </a>
-  <nav class="topbar-nav" aria-label="Sections">
-    <a href="#features">Features</a>
-    <a href="#study">Study</a>
-    <a href="#details">Details</a>
-    <a href="https://github.com/thepc101/grauque" target="_blank" rel="noopener">GitHub ↗</a>
-  </nav>
-  <a class="topbar-download" href="#download">Download ↓</a>
-</header>
-
-<aside class="sidebar" aria-label="Grauque">
-  <a class="brand" href="#overview" aria-label="Grauque home">
-    <img src="src/renderer/assets/icon.png" width="36" height="36" alt="">
-    <span>
-      <span class="brand-name">Grauque</span>
-      <span class="brand-sub">for macOS</span>
-    </span>
-  </a>
-
-  <nav class="side-nav" aria-label="Page sections">
-    <a class="side-link is-active" href="#overview" aria-current="true"><span class="index">[01]</span>Overview</a>
-    <a class="side-link" href="#features"><span class="index">[02]</span>Features</a>
-    <a class="side-link" href="#study"><span class="index">[03]</span>Study</a>
-    <a class="side-link" href="#details"><span class="index">[04]</span>Details</a>
-    <a class="side-link" href="#download"><span class="index">[05]</span>Download</a>
-    <a class="side-link" href="#source"><span class="index">[06]</span>Source</a>
-  </nav>
-
-  <div class="side-foot">
-    <div class="side-release">
-      <span class="label">Latest release</span>
-      <span id="side-version">v4.5.3</span>
-      <a id="side-release-link" href="https://github.com/thepc101/grauque/releases/latest" target="_blank" rel="noopener">Release notes ↗</a>
+    <div class="cloud cloud-l" data-par="-60" aria-hidden="true">
+      <img class="drift-a" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093216_44218665-b15e-4566-a2d4-2676ab03609d.png" alt="">
     </div>
-    <div class="side-meta">
-      MIT License<br>
-      macOS 11+<br>
-      Apple Silicon + Intel
+    <div class="cloud cloud-r" data-par="-90" aria-hidden="true">
+      <img class="drift-b" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_0f37c0c3-f82c-485b-87dd-5a35b75a8782.png" alt="">
     </div>
-  </div>
-</aside>
 
-<main id="main">
-  <div class="page">
+    <h1 id="heroTitle" class="split">The assistant<br>your Mac <em>deserves.</em></h1>
 
-    <!-- 01 / Overview -->
+    <div class="hero-media">
+      <video id="heroVideo" autoplay muted loop playsinline preload="auto"
+        poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_b7826239-e451-4e15-b42b-d6bcf9497a32.png"
+        src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093331_5998f443-1b9c-4b62-820c-8219c73c72c4.mp4"
+        aria-label="Cherry blossoms drifting over a sunlit river valley">
+      </video>
+    </div>
+  </section>
 
-    <section class="hero" id="overview" aria-labelledby="hero-title">
-      <div class="section-bar">
-        <span><span class="idx">01</span> / Overview</span>
-        <span class="right">macOS 11+ · Apple Silicon + Intel</span>
-      </div>
+  <!-- 4b. STATS -->
+  <section class="stats" id="stats" aria-labelledby="statsTitle">
+    <div class="sq-field" data-count="22" aria-hidden="true"></div>
 
-      <div class="hero-copy">
-        <h1 id="hero-title">
-          <span class="hero-line">The assistant</span>
-          <span class="hero-line">your Mac deserves<span class="hero-dot">.</span></span>
-        </h1>
+    <div class="tree-wrap" aria-hidden="true">
+      <img id="tree" class="tree" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_95f11900-c4a0-49ad-bb2d-bb927dd594ee.png" alt="">
+    </div>
 
-        <div class="hero-lead-row">
-          <p class="hero-lead">
-            Ask anything. Grauque reads your documents, searches the web, writes and ships code, and quizzes you before an exam — in one native Mac app that keeps your key, files, and memory on your Mac.
-          </p>
+    <div class="stats-inner">
+      <span class="pill reveal">Built for your Mac</span>
+      <h2 class="h2 split" id="statsTitle">Read, build, and study —<br>all in one calm app.</h2>
 
-          <div class="hero-actions">
-            <div class="button-row">
-              <a class="btn btn-primary" data-download="arm64" href="https://github.com/thepc101/grauque/releases/latest">
-                Download for Apple Silicon <span class="arrow" aria-hidden="true">↓</span>
-              </a>
-              <a class="btn btn-ghost" data-download="x64" href="https://github.com/thepc101/grauque/releases/latest">
-                Intel build <span class="arrow" aria-hidden="true">↓</span>
-              </a>
-            </div>
-            <p class="action-note">
-              <span data-release-version>Latest release</span> · Free &amp; open source · <a href="#download">All downloads</a>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <figure class="hero-shot">
-        <div class="shot-frame">
-          <img src="assets/screenshots/grauque-chat.png" width="2880" height="1762" fetchpriority="high" alt="Grauque chat with a PDF attached, next to a quiz panel open on oxidative phosphorylation">
-        </div>
-        <figcaption>
-          <span><span class="caption-index">FIG. 01</span> — PDF chat, quiz panel, and study tools in one window.</span>
-          <span>Grauque / macOS</span>
-        </figcaption>
-      </figure>
-    </section>
-
-    <section class="principles" aria-label="Product principles">
-      <div class="principle">
-        <span class="k">01 / Local first</span>
-        <p>Your key, chats, projects, and memory live on your Mac. No accounts. No telemetry.</p>
-      </div>
-      <div class="principle">
-        <span class="k">02 / Your call</span>
-        <p>Grauque reads your files, but writes, deletes, and pushes only after you approve the diff.</p>
-      </div>
-      <div class="principle">
-        <span class="k">03 / Fast by design</span>
-        <p>Native UI at display refresh. Agent rounds paced to Groq's token window.</p>
-      </div>
-      <div class="principle">
-        <span class="k">04 / Open source</span>
-        <p>MIT licensed, built in the open with Electron, Canvas 2D, and Groq inference.</p>
-      </div>
-    </section>
-
-    <!-- 02 / Features -->
-
-    <section class="section" id="features" aria-labelledby="features-title">
-      <div class="section-bar">
-        <span><span class="idx">02</span> / What it does</span>
-        <span class="right">Ask · Read · Write · Find</span>
-      </div>
-
-      <div class="section-intro">
-        <h2 id="features-title">From a question<br>to a shipped repository.</h2>
-        <p>
-          Pick a folder or a project. Grauque reads the files, answers with them in context, and proposes changes as a reviewable diff. Nothing is written, deleted, or pushed until you say so.
-        </p>
-      </div>
-
-      <div class="feature-split">
-        <div class="feature-list">
-          <article class="feature-item">
-            <span class="feature-num">01</span>
-            <div>
-              <h3>Workspace agent</h3>
-              <p>Choose a folder, or a Project with branches. Grauque reads files, answers with them in context, and proposes edits as a diff. Nothing changes until you approve.</p>
-            </div>
-          </article>
-
-          <article class="feature-item">
-            <span class="feature-num">02</span>
-            <div>
-              <h3>Terminal and git, without a shell</h3>
-              <p><code>pwd</code>, <code>ls</code>, <code>cat</code>, <code>cd</code>, plus <code>git status</code>, diff, log, branch, show, remote, init, clone, pull, checkout, add, commit, and push. Confined to the workspace; no shell, pipes, or arbitrary commands.</p>
-            </div>
-          </article>
-
-          <article class="feature-item">
-            <span class="feature-num">03</span>
-            <div>
-              <h3>Publish in one approval</h3>
-              <p>Stage, commit, and push as a single reviewed step. Or use Create GitHub repo to initialize, create a private repository with the GitHub CLI, and push.</p>
-            </div>
-          </article>
-
-          <article class="feature-item">
-            <span class="feature-num">04</span>
-            <div>
-              <h3>Projects keep their context</h3>
-              <p>Every project is a folder with its own chats and branches. Open a project chat and its workspace, terminal, and git tools come back automatically.</p>
-            </div>
-          </article>
-
-          <article class="feature-item">
-            <span class="feature-num">05</span>
-            <div>
-              <h3>Token-efficient rounds</h3>
-              <p>Compact tool schemas, reused results, and pacing against Groq's per-minute token window keep longer coding tasks moving without tripping the speed limit.</p>
-            </div>
-          </article>
-        </div>
-
-        <div class="demo-col">
-          <aside class="demo-shell" aria-label="Example Grauque permission request">
-            <div class="demo-head">
-              <span>Permission request</span>
-              <span>Example</span>
-            </div>
-            <div class="approval-card">
-              <div class="approval-head">
-                <div class="approval-heading">
-                  <div class="approval-title">
-                    <span>Edit file</span>
-                    <span class="approval-target">src/agent.js</span>
-                    <span class="approval-stats">+12 −3</span>
-                  </div>
-                  <div class="approval-summary">Restore the project workspace before a chat opens.</div>
-                </div>
-                <div class="approval-actions">
-                  <span class="approval-btn">Cancel</span>
-                  <span class="approval-btn primary">Allow</span>
-                </div>
-              </div>
-              <details class="approval-diff-details" open>
-                <summary>View changes</summary>
-                <div class="approval-diff">
-                  <div class="diff-line hunk">@@ -18,4 +18,6 @@</div>
-                  <div class="diff-line del">- loadChats(project.id);</div>
-                  <div class="diff-line add">+ await restoreWorkspace(project);</div>
-                  <div class="diff-line add">+ applyBranch(project.branch);</div>
-                  <div class="diff-line">  loadChats(project.id);</div>
-                </div>
-              </details>
-            </div>
-          </aside>
-          <p class="demo-caption">The quiet permission prompt in Grauque 4.5.3. Additions are green; deletions are red.</p>
-        </div>
-      </div>
-
-      <div class="capability-grid">
-        <article class="capability">
-          <span class="k">Read</span>
-          <h3>Read anything</h3>
-          <p>Drop in a PDF, a screenshot, a diagram, or your handwriting. Grauque samples long documents instead of losing the middle.</p>
-          <ul>
-            <li>Typed and scanned PDFs</li>
-            <li>Vision switches automatically for images</li>
-            <li>Plain-language answers at any depth</li>
-          </ul>
+      <div class="cards">
+        <article class="card" data-to="4" data-dec="0" data-suf="">
+          <small>Native model levels</small>
+          <b>0</b>
         </article>
-
-        <article class="capability">
-          <span class="k">Find</span>
-          <h3>Search without another key</h3>
-          <p>Ask Grauque to search and it queries the web from your Mac. No search API subscription, no middleman.</p>
-          <ul>
-            <li>Top pages read, answers with citations</li>
-            <li>Sources panel to check the work</li>
-            <li><code>/browse</code> toggles web tools per run</li>
-          </ul>
+        <article class="card" data-to="13" data-dec="0" data-suf="">
+          <small>Agent tools</small>
+          <b>0</b>
         </article>
-
-        <article class="capability">
-          <span class="k">Remember</span>
-          <h3>Remember what matters</h3>
-          <p>Grauque keeps durable facts from normal conversation, so you do not have to repeat yourself.</p>
-          <ul>
-            <li>Say “remember…” or “forget…”</li>
-            <li>Review or forget in the Memory panel</li>
-            <li>Export your data from Settings</li>
-          </ul>
+        <article class="card" data-to="0" data-dec="0" data-suf="">
+          <small>Search API keys needed</small>
+          <b>0</b>
         </article>
-      </div>
-    </section>
-
-    <!-- 03 / Study -->
-
-    <section class="section" id="study" aria-labelledby="study-title">
-      <div class="section-bar">
-        <span><span class="idx">03</span> / Study</span>
-        <span class="right">Quizzes · Flashcards · Audio</span>
-      </div>
-
-      <div class="section-intro">
-        <h2 id="study-title">A study partner<br>that doesn't just summarize.</h2>
-        <p>
-          Turn a chapter, a paper, or messy notes into something you can actually use: a scored quiz, a flashcard deck, a focused exam guide, or a narrated audio overview that plays beside your chat.
-        </p>
-      </div>
-
-      <div class="study-gallery">
-        <figure>
-          <div class="shot-frame">
-            <img src="assets/screenshots/grauque-study.png" width="2880" height="1762" loading="lazy" decoding="async" alt="Flashcards and a narrated Audio Overview open beside a Grauque chat">
-          </div>
-          <figcaption><span>FIG. 02</span> Flashcards and narrated Audio Overviews, generated in one session.</figcaption>
-        </figure>
-        <figure>
-          <div class="shot-frame">
-            <img src="assets/screenshots/grauque-quiz.png" width="2880" height="1762" loading="lazy" decoding="async" alt="An interactive chemistry quiz open beside the Grauque chat">
-          </div>
-          <figcaption><span>FIG. 03</span> Interactive quizzes open beside the chat and score as you go.</figcaption>
-        </figure>
-      </div>
-
-      <div class="study-grid">
-        <article class="study-item">
-          <span class="num">01</span>
-          <h3>Quizzes</h3>
-          <p>Say “quiz me on the French Revolution.” Choose length and difficulty, then answer in a panel beside the chat. It scores as you go.</p>
-        </article>
-        <article class="study-item">
-          <span class="num">02</span>
-          <h3>Flashcards</h3>
-          <p>Generate a deck from a topic or a document. Flip and move through cards from the keyboard; mark what you know and what to review.</p>
-        </article>
-        <article class="study-item">
-          <span class="num">03</span>
-          <h3>Study guides and tutor mode</h3>
-          <p>Turn a chapter into a focused exam guide, or work through a problem step by step with the reasoning shown rather than just the answer.</p>
-        </article>
-        <article class="study-item">
-          <span class="num">04</span>
-          <h3>Audio overviews</h3>
-          <p>Grauque writes a spoken-style script and plays it in a real player with scrubbing, speed, and download. Voices come from macOS speech, locally.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- 04 / Details -->
-
-    <section class="section" id="details" aria-labelledby="details-title">
-      <div class="section-bar">
-        <span><span class="idx">04</span> / Details</span>
-        <span class="right">Quick prompt · Privacy · Models</span>
-      </div>
-
-      <div class="anywhere-grid">
-        <div class="anywhere-copy">
-          <h2 id="details-title">Tap Option twice.<br>Ask from anywhere.</h2>
-          <p>
-            Two taps of Option open a command bar over whatever you are doing. Type the question, press Return, and Grauque takes it from there. Escape dismisses it and puts you back to work.
-          </p>
-          <div class="key-row" aria-label="Double-tap Option, or Option Space as a fallback">
-            <div class="key-group">
-              <kbd>⌥</kbd><kbd>⌥</kbd><span>anywhere in macOS</span>
-            </div>
-            <div class="key-group">
-              <kbd>⌥</kbd><kbd>Space</kbd><span>fallback without Accessibility</span>
-            </div>
-          </div>
-          <p class="fine">
-            Optional Accessibility permission enables double-Option. The ⌥ Space fallback opens the same prompt without it. Voice input uses Groq Whisper, straight from the mic.
-          </p>
-        </div>
-
-        <figure class="quick-shot">
-          <div class="shot-frame">
-            <img src="assets/screenshots/grauque-quick-prompt.png" width="1520" height="544" loading="lazy" decoding="async" alt="The Grauque quick prompt bar with a question field and Return to ask, Escape to dismiss">
-          </div>
-          <figcaption><span>FIG. 04</span> The ⌥⌥ command bar, over any app.</figcaption>
-        </figure>
-      </div>
-
-      <div class="details-grid">
-        <div class="detail-col">
-          <span class="k">Privacy / By default</span>
-          <h3>Local first is not a setting.</h3>
-          <p>Grauque is an app on your Mac, not an account in the cloud. Your conversations, files, and memory stay where you can see them.</p>
-          <dl class="fact-list">
-            <div>
-              <dt>Your API key</dt>
-              <dd>Stored in Grauque's local settings file and sent only to Groq when you make a request.</dd>
-            </div>
-            <div>
-              <dt>Your files</dt>
-              <dd>Read-only until you approve a diff. The terminal stays inside the workspace and cannot run a shell.</dd>
-            </div>
-            <div>
-              <dt>Your work</dt>
-              <dd>Chats, projects, memories, and skills live under <code>~/Library/Application Support/Grauque/</code>. No telemetry, analytics, or accounts.</dd>
-            </div>
-            <div>
-              <dt>Web search</dt>
-              <dd>Queries leave from your Mac, and the pages Grauque reads are the ones cited in the answer.</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="detail-col">
-          <span class="k">Models / Groq</span>
-          <h3>Four levels. One sensible default.</h3>
-          <p>Grauque Max is the everyday default. Switch from the composer, or choose a default in Settings.</p>
-          <table class="model-table">
-            <thead>
-              <tr>
-                <th scope="col">Level</th>
-                <th scope="col">Groq model</th>
-                <th scope="col">Best at</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Grauque Max</td>
-                <td data-label="Model"><code>openai/gpt-oss-120b</code></td>
-                <td data-label="Best at">Reasoning, documents, everyday default</td>
-              </tr>
-              <tr>
-                <td>Medium</td>
-                <td data-label="Model"><code>openai/gpt-oss-20b</code></td>
-                <td data-label="Best at">Fast answers and code</td>
-              </tr>
-              <tr>
-                <td>Low</td>
-                <td data-label="Model"><code>allam-2-7b</code></td>
-                <td data-label="Best at">Lightweight lookups</td>
-              </tr>
-              <tr>
-                <td>Image</td>
-                <td data-label="Model"><code>qwen/qwen3.8-27b</code></td>
-                <td data-label="Best at">Photos, screenshots, diagrams, handwriting</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="model-note">
-            Voice input runs on <code>whisper-large-v3-turbo</code>. The living ASCII backdrop is paced at 30 fps while typing, scrolling, and buttons stay at native display refresh. Reduce Motion keeps the drift gentle, and the field pauses behind Settings so it never competes with a panel you are reading.
-          </p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 05 / Download -->
-
-    <section class="section" id="download" aria-labelledby="download-title">
-      <div class="section-bar">
-        <span><span class="idx">05</span> / Download</span>
-        <span class="right">Free · Open source · macOS 11+</span>
-      </div>
-
-      <div class="download-intro">
-        <h2 id="download-title">Get Grauque<br>for your Mac.</h2>
-        <div class="download-intro-copy">
-          <p>
-            Pick the build that matches your chip. Open the DMG, drag Grauque into Applications, and launch it. One free Groq API key is all it needs.
-          </p>
-          <p class="release-meta">
-            <span data-release-version>Latest release</span> ·
-            <a id="latest-release-link" href="https://github.com/thepc101/grauque/releases/latest" target="_blank" rel="noopener">Release notes ↗</a> ·
-            <a href="https://github.com/thepc101/grauque/releases" target="_blank" rel="noopener">All releases ↗</a>
-          </p>
-        </div>
-      </div>
-
-      <div class="download-grid">
-        <article class="download-option">
-          <div class="option-top">
-            <span class="option-num">01 / Apple Silicon</span>
-            <span class="option-tag">Arm64</span>
-          </div>
-          <h3>M1, M2, M3, M4<br>and newer.</h3>
-          <p>Native Apple Silicon build for every current Mac.</p>
-          <a class="btn btn-primary download-btn" data-download="arm64" href="https://github.com/thepc101/grauque/releases/latest">
-            Download DMG <span class="arrow" aria-hidden="true">↓</span>
-          </a>
-          <div id="arm-status" class="release-status" aria-live="polite">Looking up latest release…</div>
-        </article>
-
-        <article class="download-option">
-          <div class="option-top">
-            <span class="option-num">02 / Intel</span>
-            <span class="option-tag">x64</span>
-          </div>
-          <h3>Intel-based<br>Macs.</h3>
-          <p>Compatible x64 installer for Intel Mac computers.</p>
-          <a class="btn btn-ghost download-btn" data-download="x64" href="https://github.com/thepc101/grauque/releases/latest">
-            Download DMG <span class="arrow" aria-hidden="true">↓</span>
-          </a>
-          <div id="intel-status" class="release-status" aria-live="polite">Looking up latest release…</div>
+        <article class="card" data-to="100" data-dec="0" data-suf="%">
+          <small>Local-first storage</small>
+          <b>0%</b>
         </article>
       </div>
 
-      <div class="install-block">
-        <div class="install-head">
-          <span class="k">Install / Four steps</span>
-          <h3>From DMG to first question.</h3>
+      <div class="cards-shadow" aria-hidden="true"></div>
+
+      <div class="logos-wrap">
+        <div class="band" id="band" aria-hidden="true"></div>
+        <div class="logos" aria-label="Works with Groq, macOS, GitHub, Markdown, and PDF">
+          <span class="logo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.4 2.5 4.8 13.3h5.6l-1 8.2 8.8-11.2h-5.7l.9-7.8Z"/></svg>
+            groq
+          </span>
+          <span class="logo mac">macOS</span>
+          <span class="logo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.16-.02-2.1-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 2.88-.39c.98 0 1.96.13 2.88.39 2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .3.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            GitHub
+          </span>
+          <span class="logo">Markdown</span>
+          <span class="logo pdf">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9h8M8 12h6M8 15h4"/></svg>
+            PDF
+          </span>
         </div>
-
-        <ol class="install-steps">
-          <li>
-            <span class="step-num">01</span>
-            <h4>Download your DMG</h4>
-            <p>Choose Apple Silicon or Intel above. Links always resolve to the latest release.</p>
-          </li>
-          <li>
-            <span class="step-num">02</span>
-            <h4>Drag Grauque to Applications</h4>
-            <p>Open the DMG and move the app into your Applications folder.</p>
-          </li>
-          <li>
-            <span class="step-num">03</span>
-            <h4>Open once with right-click</h4>
-            <p>Grauque is unsigned. Right-click → Open in Applications, then confirm. macOS remembers your choice.</p>
-          </li>
-          <li>
-            <span class="step-num">04</span>
-            <h4>Add a free Groq API key</h4>
-            <p>Open Settings (⌘,) and paste a key from <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.</p>
-          </li>
-        </ol>
-
-        <details class="gatekeeper-note">
-          <summary>If “Grauque can't be opened” appears</summary>
-          <p>
-            Launch Grauque once, then open System Settings → Privacy &amp; Security. Find the message that Grauque was blocked because it is not from an identified developer and click Open Anyway, then Open. Grauque is free and open source and is not signed with a paid Apple Developer certificate. <a href="https://support.apple.com/en-us/HT202491" target="_blank" rel="noopener">Apple's Gatekeeper note ↗</a>
-          </p>
-        </details>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <!-- 06 / Source -->
+  <!-- 4c. HUMAN-IN-THE-LOOP HOVER ACCORDION -->
+  <section class="loop" id="loop" aria-labelledby="loopTitle">
+    <div class="loop-cloud" data-par="-50" aria-hidden="true">
+      <img class="drift-a" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093216_44218665-b15e-4566-a2d4-2676ab03609d.png" alt="">
+      <span class="glass" style="left:6%;top:30%;width:15%"></span>
+      <span class="glass" style="left:23%;top:58%;width:13%"></span>
+      <span class="glass" style="left:38%;top:24%;width:13%"></span>
+    </div>
 
-    <section class="section" id="source" aria-labelledby="source-title">
-      <div class="section-bar">
-        <span><span class="idx">06</span> / Source</span>
-        <span class="right">MIT License</span>
-      </div>
+    <div class="loop-head">
+      <span class="pill reveal">Human in the loop</span>
+      <h2 class="h2 split" id="loopTitle">You stay in charge at<br>every single step.</h2>
+    </div>
 
-      <div class="source-grid">
-        <div>
-          <h2 id="source-title">Open source,<br>end to end.</h2>
-          <p>
-            Inspect the code, follow development, or build it yourself. Grauque is MIT licensed and built with Electron, Canvas 2D, and Groq inference.
-          </p>
-          <div class="button-row">
-            <a class="btn btn-primary" href="https://github.com/thepc101/grauque" target="_blank" rel="noopener">
-              GitHub repository <span class="arrow" aria-hidden="true">↗</span>
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/thepc101/grauque/releases" target="_blank" rel="noopener">
-              All releases <span class="arrow" aria-hidden="true">↗</span>
-            </a>
+    <div class="track" id="track">
+      <article class="panel is-active" tabindex="0" aria-label="Step 1: Ask in plain words" aria-expanded="true">
+        <div class="panel-in">
+          <span class="num" aria-hidden="true">1</span>
+          <div class="step">
+            <img class="mini-cloud" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_0f37c0c3-f82c-485b-87dd-5a35b75a8782.png" alt="" aria-hidden="true">
+            <h3>Ask in plain words</h3>
+            <p>Type a question, drop in a PDF, or attach a screenshot. Grauque reads your files, searches the live web from your Mac, and answers with sources — or turns the topic into a quiz, flashcards, or a study guide.</p>
           </div>
         </div>
+      </article>
 
-        <dl class="source-facts">
-          <div>
-            <dt>Repository</dt>
-            <dd>thepc101/grauque</dd>
+      <article class="panel" tabindex="0" aria-label="Step 2: Review every diff" aria-expanded="false">
+        <div class="panel-in">
+          <span class="num" aria-hidden="true">2</span>
+          <div class="step">
+            <img class="mini-cloud" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093216_44218665-b15e-4566-a2d4-2676ab03609d.png" alt="" aria-hidden="true">
+            <h3>Review every diff</h3>
+            <p>When Grauque wants to create, edit, or delete a file — or run a workspace command — the change waits as a reviewable diff above your composer. Your projects and branches stay put; nothing touches disk until you approve.</p>
           </div>
-          <div>
-            <dt>License</dt>
-            <dd>MIT</dd>
-          </div>
-          <div>
-            <dt>Requires</dt>
-            <dd>macOS 11+ · Apple Silicon or Intel</dd>
-          </div>
-          <div>
-            <dt>Default model</dt>
-            <dd>Groq · openai/gpt-oss-120b</dd>
-          </div>
-          <div>
-            <dt>Credits</dt>
-            <dd>KaTeX, markdown-it, Thinking Orbs</dd>
-          </div>
-        </dl>
-      </div>
+        </div>
+      </article>
 
-      <footer class="site-footer">
-        <span>© 2026 Grauque</span>
-        <span class="footer-mid">Built in the open. No accounts, no telemetry.</span>
-        <span id="footer-version">Latest release</span>
-      </footer>
-    </section>
+      <article class="panel" tabindex="0" aria-label="Step 3: Ship, or switch to study" aria-expanded="false">
+        <div class="panel-in">
+          <span class="num" aria-hidden="true">3</span>
+          <div class="step">
+            <img class="mini-cloud" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093215_0f37c0c3-f82c-485b-87dd-5a35b75a8782.png" alt="" aria-hidden="true">
+            <h3>Ship, or switch to study</h3>
+            <p>Apply the change, commit, publish, or create a GitHub repo in one approved step. Then switch gears: narrated audio overviews, step-by-step tutoring, and quiz retakes live in the same calm window.</p>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
 
-  </div>
-</main>
+  <!-- 4d. CTA -->
+  <section class="cta" id="cta" aria-labelledby="ctaTitle">
+    <div class="sq-field" data-count="16" aria-hidden="true"></div>
 
+    <div class="cta-img">
+      <img id="ctaImg" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20261021_093217_cc690198-ad8c-4127-8734-8485bd878351.png" alt="Moonlit cherry blossom valley">
+    </div>
+
+    <div class="petals" id="petals" aria-hidden="true"></div>
+
+    <div class="cta-card" id="ctaCard">
+      <span class="pill">Get started</span>
+      <h2 class="h2 split" id="ctaTitle">Every answer on your Mac,<br>one calm window away.</h2>
+      <p class="reveal">Download Grauque for macOS 11+ on Apple Silicon or Intel. Bring a free Groq API key — your chats, projects, memories, and skills stay on your Mac.</p>
+      <a class="btn reveal" href="https://github.com/thepc101/grauque/releases/latest" target="_blank" rel="noopener">Download for macOS</a>
+    </div>
+  </section>
+
+  <!-- 4e. FOOTER -->
+  <footer id="footer">
+<span class="f-brand">grauque</span>
+
+    <nav class="f-links" aria-label="Footer">
+      <a href="#stats">Features</a>
+      <a href="#loop">Workflow</a>
+      <a href="https://github.com/thepc101/grauque/releases/latest" target="_blank" rel="noopener">Download</a>
+      <a href="https://github.com/thepc101/grauque" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+
+    <div class="f-social" aria-label="Project links">
+      <a href="https://github.com/thepc101/grauque" target="_blank" rel="noopener" aria-label="Grauque on GitHub" title="GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.16-.02-2.1-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.16 1.18a10.9 10.9 0 0 1 2.88-.39c.98 0 1.96.13 2.88.39 2.19-1.49 3.16-1.18 3.16-1.18.62 1.58.23 2.75.11 3.04.73.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .3.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+      </a>
+      <a href="https://github.com/thepc101/grauque/releases/latest" target="_blank" rel="noopener" aria-label="Latest Grauque release" title="Latest release">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5"/><path d="M4.5 17.5v1.2A2.3 2.3 0 0 0 6.8 21h10.4a2.3 2.3 0 0 0 2.3-2.3v-1.2"/></svg>
+      </a>
+      <a href="https://github.com/thepc101/grauque/blob/main/LICENSE" target="_blank" rel="noopener" aria-label="Grauque MIT license" title="MIT License">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg>
+      </a>
+    </div>
+
+    <p class="f-copy">© 2026 Grauque. Free and open source under the MIT License.</p>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
 <script>
-const repository = "thepc101/grauque";
-const api = `https://api.github.com/repos/${repository}/releases/latest`;
+(function () {
+  "use strict";
 
-const downloadLinks = {
-  arm64: Array.from(document.querySelectorAll('[data-download="arm64"]')),
-  x64: Array.from(document.querySelectorAll('[data-download="x64"]'))
-};
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isMobile = window.innerWidth <= 760;
+  const hasGsap = Boolean(window.gsap && window.ScrollTrigger);
 
-function isArmInstaller(name) {
-  return /(arm64|aarch64|apple[-_. ]?silicon)/i.test(name);
-}
-
-function findInstaller(assets, target) {
-  const installers = (assets || []).filter((asset) =>
-    asset && typeof asset.name === "string" && /\.dmg$/i.test(asset.name)
-  );
-
-  if (target === "arm64") {
-    return installers.find((asset) => isArmInstaller(asset.name)) || null;
+  // 2) Split every .split element's text nodes into word spans, recursing into <em> and keeping <br>.
+  function splitWords(root) {
+    const children = Array.from(root.childNodes);
+    children.forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        const parts = node.textContent.split(/(\s+)/);
+        const fragment = document.createDocumentFragment();
+        parts.forEach((part) => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) {
+            fragment.appendChild(document.createTextNode(part));
+          } else {
+            const span = document.createElement("span");
+            span.className = "w";
+            span.textContent = part;
+            fragment.appendChild(span);
+          }
+        });
+        node.parentNode.replaceChild(fragment, node);
+      } else if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== "BR") {
+        splitWords(node);
+      }
+    });
   }
+  document.querySelectorAll(".split").forEach((element) => splitWords(element));
 
-  return installers.find((asset) =>
-    /^Grauque-\d+(?:\.\d+)*\.dmg$/i.test(asset.name) && !isArmInstaller(asset.name)
-  ) || installers.find((asset) => !isArmInstaller(asset.name)) || null;
-}
+  // 3) .sq-field generator: faint drifting grid squares near the top of stats / CTA.
+  document.querySelectorAll(".sq-field").forEach((field) => {
+    field.style.position = "absolute";
+    field.style.inset = "0 0 auto 0";
+    field.style.height = "42%";
+    field.style.zIndex = "1";
+    field.style.pointerEvents = "none";
+    field.style.maskImage = "linear-gradient(#000, transparent)";
+    field.style.webkitMaskImage = "linear-gradient(#000, transparent)";
 
-function formatSize(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "";
-  return `${(bytes / 1048576).toFixed(1)} MB`;
-}
-
-function setReleaseVersion(version) {
-  document.querySelectorAll("[data-release-version]").forEach((element) => {
-    element.textContent = version;
+    const count = Number.parseInt(field.dataset.count, 10) || 0;
+    for (let i = 0; i < count; i++) {
+      const square = document.createElement("div");
+      square.className = "grid-sq";
+      const col = Math.floor(Math.random() * 30);
+      const row = Math.floor(Math.random() * 6);
+      square.style.left = `${col * 48 - 10}px`;
+      square.style.top = `${row * 48 + 6}px`;
+      square.style.width = "46px";
+      square.style.height = "46px";
+      field.appendChild(square);
+      if (hasGsap && !reduce) {
+        gsap.fromTo(square, { opacity: 0 }, {
+          opacity: 1,
+          yoyo: true,
+          repeat: -1,
+          duration: 1.2,
+          delay: Math.random() * 4,
+          repeatDelay: Math.random() * 3
+        });
+      }
+    }
   });
 
-  const sideVersion = document.getElementById("side-version");
-  if (sideVersion) sideVersion.textContent = version;
+  // 5) Falling cherry-blossom petals over the CTA.
+  const petals = document.getElementById("petals");
+  for (let i = 0; i < 18; i++) {
+    const petal = document.createElement("span");
+    petal.className = "petal";
+    petal.style.left = `${Math.random() * 100}%`;
+    petal.style.setProperty("--dx", `${Math.round(Math.random() * 160 - 80)}px`);
+    petal.style.animationDuration = `${(9 + Math.random() * 9).toFixed(2)}s`;
+    petal.style.animationDelay = `-${(Math.random() * 15).toFixed(2)}s`;
+    petal.style.scale = (0.6 + Math.random() * 0.8).toFixed(2);
+    petals.appendChild(petal);
+  }
 
-  const footerVersion = document.getElementById("footer-version");
-  if (footerVersion) footerVersion.textContent = `${version} / macOS`;
-}
-
-function setDownload(target, statusElement, asset) {
-  if (!statusElement) return;
-
-  if (!asset) {
-    statusElement.textContent = "No matching DMG found. Open the latest release page.";
+  if (!hasGsap) {
+    document.body.classList.remove("intro");
+    document.querySelector(".backdrop")?.remove();
+    document.querySelectorAll(".cards .card").forEach((card) => {
+      const value = card.querySelector("b");
+      if (!value) return;
+      const to = Number.parseFloat(card.dataset.to) || 0;
+      const dec = Number.parseInt(card.dataset.dec, 10) || 0;
+      value.textContent = to.toFixed(dec) + (card.dataset.suf || "");
+    });
     return;
   }
 
-  (downloadLinks[target] || []).forEach((link) => {
-    link.href = asset.browser_download_url;
-    link.removeAttribute("aria-disabled");
-  });
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.set("#ctaCard", { xPercent: -50, x: 0 });
 
-  const size = formatSize(asset.size);
-  statusElement.textContent = size ? `${asset.name} · ${size}` : asset.name;
-}
-
-async function loadRelease() {
-  try {
-    const response = await fetch(api, {
-      headers: { Accept: "application/vnd.github+json" }
+  // 6) Lenis smooth scrolling.
+  let lenis = null;
+  if (typeof window.Lenis === "function") {
+    lenis = new Lenis({
+      duration: 1.25,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true
     });
-
-    if (!response.ok) {
-      throw new Error(`GitHub HTTP ${response.status}`);
-    }
-
-    const release = await response.json();
-    const rawVersion = release.tag_name || release.name || "Latest";
-    const version = /^v/i.test(rawVersion) ? rawVersion : `v${rawVersion}`;
-    const assets = release.assets || [];
-
-    setReleaseVersion(version);
-
-    const releaseLinks = [
-      document.getElementById("latest-release-link"),
-      document.getElementById("side-release-link")
-    ];
-
-    releaseLinks.forEach((link) => {
-      if (link && release.html_url) link.href = release.html_url;
+    lenis.on("scroll", ScrollTrigger.update);
+    gsap.ticker.add((time) => {
+      lenis.raf(time * 1000);
     });
-
-    setDownload("arm64", document.getElementById("arm-status"), findInstaller(assets, "arm64"));
-    setDownload("x64", document.getElementById("intel-status"), findInstaller(assets, "x64"));
-  } catch (error) {
-    ["arm-status", "intel-status"].forEach((id) => {
-      const element = document.getElementById(id);
-      if (element) element.textContent = "Open the latest release page to download.";
-    });
-
-    const footerVersion = document.getElementById("footer-version");
-    if (footerVersion) footerVersion.textContent = "Latest release / GitHub";
+    gsap.ticker.lagSmoothing(0);
   }
-}
 
-// Sidebar section highlighting.
-const sideLinks = Array.from(document.querySelectorAll(".side-link"));
-const sections = sideLinks
-  .map((link) => document.querySelector(link.getAttribute("href")))
-  .filter(Boolean);
-
-function setActiveSection(id) {
-  sideLinks.forEach((link) => {
-    const active = link.getAttribute("href") === `#${id}`;
-    link.classList.toggle("is-active", active);
-    if (active) link.setAttribute("aria-current", "true");
-    else link.removeAttribute("aria-current");
+  document.querySelectorAll('a[href^="#"]').forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const id = link.getAttribute("href");
+      if (!id || id === "#") return;
+      const target = document.querySelector(id);
+      if (!target) return;
+      event.preventDefault();
+      if (lenis) lenis.scrollTo(target, { duration: 1.6 });
+      else target.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+    });
   });
-}
 
-function updateActiveSection() {
-  if (!sections.length) return;
+  // 7) Intro — the white page zooms out of the blurred cherry-blossom landscape.
+  if (lenis) lenis.stop();
+  const heroWords = gsap.utils.toArray("#heroTitle .w");
+  gsap.set(heroWords, { opacity: 0, y: 24, filter: "blur(10px)" });
+  gsap.set(".nav", { opacity: 0, y: -16, xPercent: -50, x: 0 });
 
-  let current = sections[0].id;
-  const marker = window.scrollY + window.innerHeight * 0.3;
-
-  sections.forEach((section) => {
-    if (section.getBoundingClientRect().top + window.scrollY <= marker) {
-      current = section.id;
+  const intro = gsap.timeline({
+    delay: 0.25,
+    onComplete: () => {
+      document.body.classList.remove("intro");
+      gsap.set("#app", { clearProps: "all" });
+      document.querySelector(".backdrop")?.remove();
+      if (lenis) lenis.start();
+      setupScroll();
     }
   });
 
-  const atBottom =
-    window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-
-  if (atBottom) current = sections[sections.length - 1].id;
-  setActiveSection(current);
-}
-
-let activeFrame = null;
-window.addEventListener("scroll", () => {
-  if (activeFrame) return;
-  activeFrame = window.requestAnimationFrame(() => {
-    activeFrame = null;
-    updateActiveSection();
+  intro.fromTo("#app", { scale: 0.9, borderRadius: 28 }, {
+    scale: 1,
+    borderRadius: 0,
+    duration: 1.4,
+    ease: "expo.inOut"
   });
-}, { passive: true });
-window.addEventListener("resize", updateActiveSection);
-updateActiveSection();
+  intro.to(".nav", { opacity: 1, y: 0, duration: 0.8, ease: "power3.out" }, "-=.5");
+  intro.to(heroWords, {
+    opacity: 1,
+    y: 0,
+    filter: "blur(0px)",
+    duration: 1,
+    stagger: 0.07,
+    ease: "power3.out"
+  }, "-=.7");
+  intro.fromTo(".cloud-l", { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 1.6, ease: "power3.out" }, 0.4);
+  intro.fromTo(".cloud-r", { x: 120, opacity: 0 }, { x: 0, opacity: 1, duration: 1.6, ease: "power3.out" }, 0.4);
 
-loadRelease();
+  // 8) Scroll-driven choreography.
+  function setupScroll() {
+    gsap.to("#heroTitle", {
+      yPercent: -60,
+      ease: "none",
+      scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: true }
+    });
+    gsap.utils.toArray(".hero [data-par]").forEach((element) => {
+      const par = Number.parseFloat(element.dataset.par) || 0;
+      gsap.to(element, {
+        y: par * 2,
+        ease: "none",
+        scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: true }
+      });
+    });
+    gsap.to(".hero-media", {
+      yPercent: 8,
+      ease: "none",
+      scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom top", scrub: true }
+    });
+
+    gsap.utils.toArray(".reveal").forEach((element) => {
+      gsap.from(element, {
+        opacity: 0,
+        y: 16,
+        duration: 0.8,
+        ease: "power3.out",
+        scrollTrigger: { trigger: element, start: "top 85%" }
+      });
+    });
+
+    document.querySelectorAll("#stats .split, #loop .split, #cta .split").forEach((element) => {
+      gsap.from(element.querySelectorAll(".w"), {
+        opacity: 0,
+        y: 22,
+        filter: "blur(8px)",
+        duration: 0.9,
+        stagger: 0.06,
+        ease: "power3.out",
+        scrollTrigger: { trigger: element, start: "top 80%" }
+      });
+    });
+
+    const cards = gsap.utils.toArray(".card");
+    const setCounters = (progress) => {
+      cards.forEach((card) => {
+        const to = Number.parseFloat(card.dataset.to) || 0;
+        const dec = Number.parseInt(card.dataset.dec, 10) || 0;
+        const suffix = card.dataset.suf || "";
+        const value = card.querySelector("b");
+        if (value) value.textContent = (to * progress).toFixed(dec) + suffix;
+      });
+    };
+    setCounters(0);
+
+    const mm = gsap.matchMedia();
+
+    // Desktop: pin stats, scrub counters, raise the tree behind the cards.
+    mm.add("(min-width: 901px)", () => {
+      gsap.from(cards, {
+        y: 40,
+        opacity: 0,
+        stagger: 0.08,
+        duration: 0.9,
+        ease: "power3.out",
+        scrollTrigger: { trigger: ".cards", start: "top 70%" }
+      });
+
+      const proxy = { p: 0 };
+      const statsTimeline = gsap.timeline({
+        scrollTrigger: {
+          trigger: "#stats",
+          start: "top top",
+          end: "+=120%",
+          pin: true,
+          scrub: 1
+        }
+      });
+      statsTimeline.to(proxy, {
+        p: 1,
+        ease: "none",
+        onUpdate: () => setCounters(proxy.p)
+      }, 0);
+      statsTimeline.fromTo("#tree", { yPercent: 75 }, { yPercent: 6, ease: "none" }, 0);
+      return () => setCounters(0);
+    });
+
+    // Tablet / mobile stats: stacked cards, counters once, gentle tree parallax.
+    mm.add("(max-width: 900px)", () => {
+      gsap.from(cards, {
+        y: 30,
+        opacity: 0,
+        stagger: 0.08,
+        duration: 0.9,
+        ease: "power3.out",
+        scrollTrigger: { trigger: ".cards", start: "top 85%" }
+      });
+
+      const proxy = { p: 0 };
+      const counterTween = gsap.to(proxy, {
+        p: 1,
+        duration: 2,
+        ease: "power2.out",
+        paused: true,
+        onUpdate: () => setCounters(proxy.p)
+      });
+      ScrollTrigger.create({
+        trigger: ".cards",
+        start: "top 80%",
+        once: true,
+        onEnter: () => counterTween.play()
+      });
+      gsap.fromTo("#tree", { yPercent: 40 }, {
+        yPercent: 0,
+        ease: "none",
+        scrollTrigger: { trigger: "#stats", start: "top bottom", end: "bottom top", scrub: true }
+      });
+      return () => counterTween.kill();
+    });
+
+    // Desktop / tablet: hover, focus, and click accordion.
+    mm.add("(min-width: 761px)", () => {
+      const panels = gsap.utils.toArray(".panel");
+      const activate = (activePanel) => {
+        panels.forEach((panel) => {
+          const active = panel === activePanel;
+          panel.classList.toggle("is-active", active);
+          panel.setAttribute("aria-expanded", active ? "true" : "false");
+        });
+      };
+      const cleanups = [];
+      panels.forEach((panel) => {
+        const handle = () => activate(panel);
+        panel.addEventListener("mouseenter", handle);
+        panel.addEventListener("focus", handle);
+        panel.addEventListener("click", handle);
+        cleanups.push(() => {
+          panel.removeEventListener("mouseenter", handle);
+          panel.removeEventListener("focus", handle);
+          panel.removeEventListener("click", handle);
+        });
+      });
+
+      gsap.from(".panel-in", {
+        y: 120,
+        opacity: 0,
+        duration: 1.1,
+        stagger: 0.12,
+        ease: "power3.out",
+        scrollTrigger: { trigger: "#loop", start: "top 60%" }
+      });
+      gsap.to(".loop-cloud", {
+        x: 60,
+        ease: "none",
+        scrollTrigger: { trigger: "#loop", start: "top bottom", end: "bottom top", scrub: true }
+      });
+      return () => cleanups.forEach((off) => off());
+    });
+
+    // Mobile: steps become a simple stacked list.
+    mm.add("(max-width: 760px)", () => {
+      gsap.utils.toArray(".panel").forEach((panel) => {
+        gsap.from(panel.querySelectorAll(".panel-in > *"), {
+          y: 40,
+          opacity: 0,
+          duration: 0.9,
+          stagger: 0.1,
+          ease: "power3.out",
+          scrollTrigger: { trigger: panel, start: "top 85%" }
+        });
+      });
+    });
+
+    // CTA image parallax + frosted card entrance.
+    gsap.fromTo("#ctaImg", { yPercent: -12 }, {
+      yPercent: 0,
+      ease: "none",
+      scrollTrigger: { trigger: "#cta", start: "top bottom", end: "bottom bottom", scrub: true }
+    });
+    gsap.from("#ctaCard", {
+      y: 80,
+      scale: 0.94,
+      opacity: 0,
+      filter: "blur(10px)",
+      duration: 1.2,
+      ease: "power3.out",
+      scrollTrigger: { trigger: "#cta", start: "top 60%" }
+    });
+
+    ScrollTrigger.refresh();
+    window.addEventListener("load", () => ScrollTrigger.refresh());
+  }
+})();
 </script>
-
 </body>
 </html>

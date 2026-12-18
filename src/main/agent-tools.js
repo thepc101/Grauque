@@ -398,7 +398,9 @@ function planEdit({ root, relativePath, oldText, newText, summary = '', now = Da
     throw new AgentToolError('NOT_UNIQUE', 'The text to replace appears more than once. Use write_file with the full content instead.');
   }
 
-  const replacement = current.content.replace(oldText, newText == null ? '' : String(newText));
+  // Function replacement keeps $&, $$, $', etc. literal in file content.
+  const nextText = newText == null ? '' : String(newText);
+  const replacement = current.content.replace(oldText, () => nextText);
   const plan = planWrite({ root, relativePath, content: replacement, summary, now });
   const stored = plans.get(plan.id);
   stored.kind = 'edit';

@@ -271,6 +271,7 @@ Return only one \`\`\`quiz-json code block. Do not add an introduction, conclusi
       store.saveQuizState(chatId, {
         title: quizData.title || '',
         questionCount: totalQuestions,
+        questionsKey: typeof store.quizFingerprint === 'function' ? store.quizFingerprint(quizData) : '',
         questionIndex: activeIndex,
         score,
         answers: [...answers],

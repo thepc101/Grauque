@@ -413,8 +413,9 @@ class GrauqueApp {
 
     this.settings.theme = 'dark';
 
-    // Default to gpt-oss-120b if an old deprecated model was saved
-    if (!this.settings.model || this.settings.model.includes('llama') || this.settings.model.includes('gemma') || this.settings.model.includes('mixtral') || this.settings.model.includes('qwen') || this.settings.model.includes('deepseek')) {
+    // Default to gpt-oss-120b if an old deprecated model was saved. The
+    // current vision model (qwen/qwen3.8-27b) is not legacy — keep it.
+    if (!this.settings.model || this.settings.model.includes('llama') || this.settings.model.includes('gemma') || this.settings.model.includes('mixtral') || (this.settings.model.includes('qwen') && this.settings.model !== 'qwen/qwen3.8-27b') || this.settings.model.includes('deepseek')) {
       this.settings.model = 'openai/gpt-oss-120b';
     }
 
@@ -1440,6 +1441,8 @@ class GrauqueApp {
     // workspace even when the app was closed from the All chats view.
     this.syncProjectWorkspaceForChat(chat);
 
+    // Attachments belong to the composer draft, not the next chat.
+    this.clearAttachedImage();
     this.clearAttachedPdf();
     this.closeSlashMenu();
     this.closeCanvas();
@@ -4378,7 +4381,8 @@ class GrauqueApp {
   async handleSaveSettings() {
     this.settings.apiKey = this.settingApiKey.value.trim();
     this.settings.model = this.settingDefaultModel.value;
-    this.settings.temperature = parseFloat(this.settingTemperature.value) || 0.7;
+    const parsedTemperature = parseFloat(this.settingTemperature.value);
+    this.settings.temperature = Number.isFinite(parsedTemperature) ? parsedTemperature : 0.7;
     this.settings.maxTokens = parseInt(this.settingMaxTokens.value, 10) || 4096;
     this.settings.systemPrompt = this.settingSystemPrompt.value.trim();
     this.settings.enableDoubleOption = this.settingEnableDoubleOpt.checked;

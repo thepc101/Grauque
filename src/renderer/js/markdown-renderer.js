@@ -28,6 +28,8 @@ class MarkdownRenderer {
         }
 
         let highlighted = '';
+        const rawLang = String(lang || 'text');
+        const safeLangAttr = this.escapeHtml(rawLang);
         const validLang = lang && window.Prism && window.Prism.languages[lang];
         if (validLang) {
           const cacheKey = `${lang}:${str}`;
@@ -48,13 +50,13 @@ class MarkdownRenderer {
           highlighted = this.escapeHtml(str);
         }
 
-        const displayLang = (lang || 'code').toUpperCase();
+        const displayLang = this.escapeHtml(rawLang.toUpperCase());
         return `<div class="code-block-container">
           <div class="code-block-header">
             <span class="code-lang-label">${displayLang}</span>
             <button class="code-copy-btn" onclick="MarkdownRenderer.copyCode(this)">Copy</button>
           </div>
-          <pre class="language-${lang || 'text'}"><code>${highlighted}</code></pre>
+          <pre class="language-${safeLangAttr}"><code>${highlighted}</code></pre>
         </div>`;
       }
     });

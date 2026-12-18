@@ -63,6 +63,22 @@ try {
   assert.strictEqual(editApplied.additions, 3);
   assert.strictEqual(fs.readFileSync(readmePath, 'utf8'), '# Demo\n\n## Setup\n\nRun it.\n');
 
+  // Replacement text is literal file content, never a String.replace pattern:
+  // "$&", "$$", "$'" and "`" must survive an edit verbatim.
+  fs.writeFileSync(path.join(root, 'template.txt'), 'value = 1\n');
+  const literalEdit = planEdit({
+    root,
+    relativePath: 'template.txt',
+    oldText: 'value = 1',
+    newText: 'const price = "$& $$ $\' $`";'
+  });
+  applyPlan(literalEdit.id);
+  assert.strictEqual(
+    fs.readFileSync(path.join(root, 'template.txt'), 'utf8'),
+    'const price = "$& $$ $\' $`";\n',
+    'edit replacement keeps dollar patterns literal'
+  );
+
   fs.writeFileSync(path.join(root, 'twice.txt'), 'same same');
   assert.throws(
     () => planEdit({ root, relativePath: 'twice.txt', oldText: 'same', newText: 'once' }),

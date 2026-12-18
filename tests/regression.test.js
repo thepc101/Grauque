@@ -468,4 +468,16 @@ assert(/bareCommand\s*=\s*text\.match\(\/\^\\\/\(new\|folder\|files\|browse\)\$\
 assert(/stopDoubleOptionListener\(\);\s*\n\s*if\s*\(currentSettings\.enableDoubleOption/.test(mainProc), 'disabling Double-tap Option stops the listener');
 assert(read('src/renderer/js/markdown-renderer.js').includes('prismCache'), 'MarkdownRenderer caches Prism highlights');
 
+// 4.5.4 bug bash: state, settings, quick prompt, quiz/deck fingerprints,
+// markdown fence escaping, and model migration pins.
+assert(app.includes('Number.isFinite(parsedTemperature)'), 'saving temperature 0 is not replaced by the default');
+assert(/setActiveConversation\(id\) \{[\s\S]{0,520}clearAttachedImage\(\);[\s\S]{0,80}clearAttachedPdf\(\);/.test(app), 'switching chats clears both image and PDF attachments');
+assert(mainProc.includes('!mainWindow || mainWindow.isDestroyed()'), 'Dock activate recreates a closed main window even when the quick-prompt window exists');
+assert(mainProc.includes("once('did-finish-load', sendPrompt)"), 'quick-prompt submit waits for a recreated window to finish loading');
+assert(read('src/renderer/js/state-store.js').includes('deckMatches'), 'deck resume is content-fingerprinted');
+assert(quizManagerSrc.includes('questionsKey'), 'saved quiz state records a question fingerprint');
+assert(app.includes("this.settings.model !== 'qwen/qwen3.8-27b'") && mainProc.includes("parsed.model !== 'qwen/qwen3.8-27b'"), 'current vision model is not treated as legacy on load');
+assert(read('src/renderer/js/markdown-renderer.js').includes('safeLangAttr'), 'markdown code fence language is escaped');
+assert(!read('index.html').includes('petalyx') && read('index.html').toLowerCase().includes('grauque'), 'landing page is branded for Grauque');
+
 console.log('PASS release regression checks');
