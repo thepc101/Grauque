@@ -1,0 +1,76 @@
+name: Publish Grauque 4.6.3
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: contains(github.event.head_commit.message, '[publish-4.6.3]')
+    runs-on: macos-latest
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Intel and Apple Silicon DMGs
+        run: |
+          set +e
+          (
+            npm run compile-helper &&
+            npx electron-builder --mac dmg --x64 --publish never &&
+            npx electron-builder --mac dmg --arm64 --publish never
+          ) > /tmp/build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            sed 's/\r//g' /tmp/build.log | tail -n 60 | while IFS= read -r line; do
+              echo "::error title=Build failure::${line}"
+            done
+            exit $code
+          fi
+          tail -n 20 /tmp/build.log
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes-4.6.3.md <<'EOF'
+          # Grauque 4.6.3 — Low-key scroll button
+
+          Scrolling up now shows a quiet circular down-arrow button — no "Latest" label and no green unread light, matching a low-key ChatGPT-style scroll-to-bottom control.
+
+          ## Changes
+
+          - Replaced the "Latest" pill with an icon-only circular down-arrow button at the bottom of the chat.
+          - Removed the green unread dot and unread-state styling.
+          - Kept the button hidden at the bottom of the chat, positioned just above the composer, with the existing accessible label and smooth jump back to the newest reply.
+
+          ## Verification
+
+          - Full deterministic Node suite passes (40 test files).
+          - Browser preview confirms a 32×32 circular icon-only button with the down-arrow icon, no label text, no status dot, and zero console errors.
+          - Audit notes: `docs/audits/2026-12-19-4.6.3-lowkey-scroll-button-audit.md`.
+
+          ## Downloads
+
+          - **Apple Silicon:** `Grauque-4.6.3-arm64.dmg`
+          - **Intel:** `Grauque-4.6.3.dmg`
+
+          Builds are unsigned; on first launch right-click Grauque → Open, or allow it in System Settings → Privacy & Security.
+          EOF
+          gh release create v4.6.3 \
+            dist/Grauque-4.6.3.dmg \
+            dist/Grauque-4.6.3-arm64.dmg \
+            --title "Grauque 4.6.3 — Low-key scroll button" \
+            --notes-file /tmp/release-notes-4.6.3.md

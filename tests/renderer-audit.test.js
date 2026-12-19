@@ -102,4 +102,18 @@ assert(/closeSettings\(\) \{[\s\S]{0,360}_settingsReturnFocus/.test(app), 'closi
 assert(/getModelDisplayName\(modelId, isSettings = false\) \{[\s\S]{0,900}Other model/.test(app), 'unknown custom models are labeled explicitly in the app');
 assert(/function getModelDisplayName\(modelId\) \{[\s\S]{0,600}return String\(modelId\)/.test(quick), 'unknown custom models show their real id in quick prompt');
 
+// --- Low-key scroll anchor ---------------------------------------------------
+const anchorStart = html.indexOf('id="scroll-anchor-btn"');
+assert(anchorStart !== -1, 'scroll anchor exists');
+const anchorMarkup = html.slice(html.lastIndexOf('<button', anchorStart), html.indexOf('</button>', anchorStart) + 9);
+assert(/data-iconly="arrow-down"/.test(anchorMarkup), 'scroll anchor keeps its down-arrow icon');
+assert(!/>\s*Latest\s*</.test(anchorMarkup), 'scroll anchor is icon-only with no Latest label');
+assert(!anchorMarkup.includes('scroll-anchor-dot'), 'scroll anchor markup has no status light');
+assert(!css.includes('.scroll-anchor-dot') && !css.includes('.has-unread'), 'scroll anchor dot and unread light styles are removed');
+assert(/\.scroll-anchor-btn\s*\{[^}]*width:\s*32px[^}]*height:\s*32px[^}]*padding:\s*0[^}]*border-radius:\s*50%/s.test(css), 'scroll anchor is a quiet circular icon button');
+assert(!app.includes('has-unread') && !app.includes('scroll-anchor-dot'), 'renderer no longer toggles an unread pill light');
+assert(app.includes('updateScrollAnchor()') && app.includes('scrollToBottom({ force: true, smooth: true })'), 'scroll anchor still tracks reading position and jumps to bottom');
+const readme = read('README.md');
+assert(!readme.includes('quiet **Latest** pill'), 'README no longer advertises the Latest pill');
+
 console.log('PASS renderer audit hardening');

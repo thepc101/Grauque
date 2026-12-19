@@ -7937,24 +7937,21 @@ body.glyph-off .glyph-field {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  width: 32px;
   height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
+  padding: 0;
+  border-radius: 50%;
   border: 1px solid var(--hairline-strong);
-  background: rgba(17, 20, 31, 0.97);
+  background: rgba(17, 20, 31, 0.92);
   color: var(--text-2);
-  box-shadow: var(--inset-light), 0 10px 28px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 550;
-  letter-spacing: -0.005em;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.16s ease;
 }
 
 .scroll-anchor-btn:hover {
-  background: #171b2a;
+  background: #1c2130;
   border-color: rgba(205, 216, 255, 0.22);
   color: var(--text);
   transform: translateX(-50%) translateY(-1px);
@@ -7967,20 +7964,7 @@ body.glyph-off .glyph-field {
 
 .scroll-anchor-btn svg {
   flex-shrink: 0;
-  opacity: 0.85;
-}
-
-.scroll-anchor-dot {
-  display: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
-}
-
-.scroll-anchor-btn.has-unread .scroll-anchor-dot {
-  display: inline-block;
+  opacity: 0.9;
 }
 
 .selection-toolbar {

@@ -44,7 +44,7 @@ with the calm of ChatGPT and the polish of a native Mac app.
 | **Token-efficient agent** | Tool schemas and outputs stay compact, repeated steps reuse their results, and agent rounds pace themselves to Groq's per-minute token window so git tasks finish without tripping the speed limit. |
 | **Ship to GitHub** | Grauque can build an app end to end: read the folder, write, edit, or delete files, verify with git, then **Create GitHub repo** to initialize, commit, create the repository with the GitHub CLI, and push in one approval — or **Publish** to push changes to an existing remote. New repositories default to private. |
 | **Voice** | Tap the mic and talk. Grauque records the note and Groq Whisper transcribes it before it lands in the composer. |
-| **Chat flow** | Scrolling up holds your place with a quiet **Latest** pill and marks new replies while you read. Select text for a Quote/Copy toolbar, press ↑/↓ in an empty composer to recall sent prompts, and see timing plus token estimates under each reply. |
+| **Chat flow** | Scrolling up holds your place with a quiet down-arrow button to jump back to the newest reply. Select text for a Quote/Copy toolbar, press ↑/↓ in an empty composer to recall sent prompts, and see timing plus token estimates under each reply. |
 
 ### Read
 

@@ -19,7 +19,6 @@ class GrauqueApp {
     this.inputHistoryIndex = -1;
     this.inputHistoryDraft = null;
     this._historyNavigating = false;
-    this.scrollUnread = false;
     this._selectionText = '';
 
     // Voice dictation state
@@ -828,8 +827,6 @@ class GrauqueApp {
     }, { passive: true });
     this.scrollAnchorBtn?.addEventListener('click', () => {
       this.scrollToBottom({ force: true, smooth: true });
-      this.scrollUnread = false;
-      this.scrollAnchorBtn?.classList.remove('has-unread');
     });
 
     // Quote / copy a selection within the conversation (assistant-ui Quote).
@@ -4193,18 +4190,12 @@ class GrauqueApp {
     if (show && this.inputArea) {
       this.scrollAnchorBtn.style.bottom = `${this.inputArea.offsetHeight + 10}px`;
     }
-    if (near) {
-      this.scrollUnread = false;
-      this.scrollAnchorBtn.classList.remove('has-unread');
-    }
   }
 
   markScrollUnread() {
     if (!this.scrollAnchorBtn || document.body.classList.contains('state-welcome')) return;
-    this.scrollUnread = true;
     this.updateScrollAnchor();
     window.ScrollShadow?.refresh?.(this.messagesContainer);
-    if (!this.isNearBottom(110)) this.scrollAnchorBtn.classList.add('has-unread');
   }
 
   scrollToBottom({ force = true, smooth = false } = {}) {
@@ -4213,14 +4204,10 @@ class GrauqueApp {
     if (!force && !this.isNearBottom(120)) return;
     if (smooth && typeof scroller.scrollTo === 'function') {
       scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
-      this.scrollUnread = false;
-      this.scrollAnchorBtn?.classList.remove('has-unread');
       if (this.scrollAnchorBtn) this.scrollAnchorBtn.hidden = true;
       return;
     }
     scroller.scrollTop = scroller.scrollHeight;
-    this.scrollUnread = false;
-    this.scrollAnchorBtn?.classList.remove('has-unread');
     this.updateScrollAnchor();
   }
 
